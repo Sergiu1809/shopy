@@ -374,16 +374,10 @@ def _forbidden_openai_client(*args: Any, **kwargs: Any) -> Any:
 @pytest.fixture(autouse=True)
 def _no_real_openai_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """N12: building the real client in any test fails it (A5); tests inject a stub."""
-    try:
-        import openai
+    import openai
 
-        from app.indexing import embeddings
-    except ModuleNotFoundError as exc:
-        # Only before GH-13 is built: the earlier tests must keep running on their own.
-        if not (exc.name or "").startswith(("app.indexing", "openai")):
-            raise
-        yield
-        return
+    from app.indexing import embeddings
+
     monkeypatch.setattr(embeddings, "AsyncOpenAI", _forbidden_openai_client)
     monkeypatch.setattr(openai, "AsyncOpenAI", _forbidden_openai_client)
     yield
