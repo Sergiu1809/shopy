@@ -1,7 +1,8 @@
 """Catalog field types, and the admin product bodies and responses (PATTERN-006).
 
-`Text`, `Key`, `Sku` and `AttributeValue` are defined here once; `seed/schema.py`
-imports them, so the seed and the admin routes accept the same shapes (GH-5, GH-6).
+`Text`, `Key`, `Sku`, `AttributeValue` and the category slugs are defined here once;
+`seed/schema.py` imports them, so the seed, the admin routes and search accept the
+same shapes (GH-5, GH-6, GH-14).
 Bodies reject unknown fields, so `store_id`, `version`, the ratings and
 `content_hash` can never be submitted. Integers are strict: `"100"`, `1.5` and
 `true` are not a price or a stock.
@@ -9,7 +10,7 @@ Bodies reject unknown fields, so `store_id`, `version`, the ratings and
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal, get_args
 
 from pydantic import (
     BaseModel,
@@ -33,6 +34,15 @@ Text = Annotated[StrictStr, StringConstraints(strip_whitespace=True, min_length=
 Key = Annotated[StrictStr, StringConstraints(pattern=r"^[a-z][a-z0-9_]*$")]
 Sku = Annotated[StrictStr, StringConstraints(pattern=r"^[A-Z0-9]+(-[A-Z0-9]+)*$")]
 AttributeValue = StrictStr | StrictInt | StrictBool | list[StrictStr]
+# The five categories of the demo store (brief §8); search filters by them (GH-14).
+CategorySlug = Literal[
+    "clothing",
+    "laundry-and-cleaning",
+    "cosmetics-and-personal-care",
+    "small-electronics",
+    "home",
+]
+CATEGORY_SLUGS: tuple[str, ...] = get_args(CategorySlug)
 
 Id = Annotated[StrictInt, Field(ge=1, le=BIGINT_MAX)]
 Count = Annotated[StrictInt, Field(ge=0, le=INT4_MAX)]  # bani or pieces

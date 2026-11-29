@@ -25,19 +25,12 @@ from pydantic import (
 )
 
 from app.schemas.auth import Email
-from app.schemas.catalog import AttributeValue, Key, Sku, Text
+from app.schemas.catalog import CATEGORY_SLUGS, AttributeValue, Key, Sku, Text
 
 SEED_DIR = Path(__file__).resolve().parent
 CATALOG_PATH = SEED_DIR / "catalog.json"
 USERS_PATH = SEED_DIR / "users.json"
 
-CATEGORY_SLUGS = (
-    "clothing",
-    "laundry-and-cleaning",
-    "cosmetics-and-personal-care",
-    "small-electronics",
-    "home",
-)
 POLICY_KINDS = ("shipping", "returns", "warranty", "payment", "size_guide")
 PRODUCT_FIXTURES = ("out_of_stock", "missing_attribute")
 REVIEW_FIXTURES = ("prompt_injection", "xss")
