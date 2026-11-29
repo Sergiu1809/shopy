@@ -78,3 +78,5 @@
 ## Mechanical fixes by the builder
 | Date | Test | Fix | Checked by reviewer |
 |---|---|---|---|
+| 2026-11-29 | `test_search_schema.py::test_tsv_is_generated_stored_not_null` | the SELECT reads `CAST(a.attgenerated AS text) AS attgenerated`: asyncpg returns Postgres's one-byte `"char"` type as `b's'`, so `== "s"` could never hold; the assertion is unchanged | |
+| 2026-11-29 | `test_search_injection.py::test_injection_in_category_fails_validation` | `# type: ignore[arg-type]` on the `SearchQuery(..., category=injection)` call: the pydantic mypy plugin rejects a `str` for the `CategorySlug` literal, which is the point of the test; runtime and assertion unchanged | |

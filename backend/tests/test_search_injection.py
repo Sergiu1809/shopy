@@ -130,7 +130,7 @@ def test_injection_in_attribute_key_fails_validation(injection: str) -> None:
 @pytest.mark.parametrize("injection", [*INJECTIONS, "clothing' OR '1'='1"])
 def test_injection_in_category_fails_validation(injection: str) -> None:
     with pytest.raises(ValidationError):
-        SearchQuery(query="articol", store_id=1, category=injection)
+        SearchQuery(query="articol", store_id=1, category=injection)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("brand", ["Marca", "marca"])
