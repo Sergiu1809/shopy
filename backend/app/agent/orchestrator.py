@@ -16,6 +16,7 @@ a second rejection sends the safe reply. Caps per utterance and every write of
 `conversations` and `messages` are the caller's.
 """
 
+import asyncio
 import json
 import logging
 from collections.abc import AsyncGenerator, AsyncIterator, Iterable
@@ -25,7 +26,13 @@ from typing import Any, Literal, cast
 
 from sqlalchemy import select
 
-from app.agent.guard import CatalogEntry, GuardFacts, Violation, check_reply, fold
+from app.agent.guard import (
+    CatalogEntry,
+    GuardFacts,
+    Violation,
+    check_reply,
+    normalize,
+)
 from app.agent.llm import LlmError, LlmProvider, LlmResult, TextDelta
 from app.agent.metered import LimitReached, LlmConfigError, metered_llm_stream
 from app.agent.prompt import SYSTEM_PROMPT
@@ -64,7 +71,8 @@ _UNAVAILABLE = (LlmConfigError, LlmError, SearchConfigError, EmbeddingError)
 
 @dataclass
 class SessionKnowledge:
-    """What this session's tool results showed (N6): product ids and folded texts."""
+    """What this session's tool results showed (N6): product ids and texts, each
+    normalized once when learnt (the guard searches them as stored)."""
 
     ids: set[int] = field(default_factory=set)
     texts: list[str] = field(default_factory=list)
@@ -158,7 +166,7 @@ def _learn(content: str, known: SessionKnowledge, facts: _TurnFacts) -> None:
         return
     data = envelope.get("data")
     known.ids.update(_product_ids(str(envelope.get("source")), data))
-    known.texts.append(fold(content))
+    known.texts.append(normalize(content))
     facts.prices.update(_values(data, "price_minor"))
     facts.stocks.update(_values(data, "stock"))
 
@@ -335,7 +343,7 @@ async def run_turn(
                 else:
                     reply = parsed
                     guard = await _guard_facts(ctx, parsed, session.known, facts)
-                    violations = check_reply(parsed, guard)
+                    violations = await asyncio.to_thread(check_reply, parsed, guard)
 
             if reply is not None and not violations:
                 finish(reply.speech)

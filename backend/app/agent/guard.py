@@ -54,7 +54,7 @@ class CatalogEntry:
 class GuardFacts:
     existing_ids: set[int]  # of the ids the reply names, those in the store
     known_ids: set[int]  # every product id in this session's tool results
-    session_text: str  # this session's tool-result contents (folded or not)
+    session_text: str  # this session's tool results, each `normalize`d, one per line
     catalog: list[CatalogEntry]  # every product of the store
     prices: set[int]  # every `price_minor` in this turn's tool results
     stocks: set[int]  # every `stock` in this turn's tool results
@@ -270,10 +270,12 @@ def check_reply(reply: AgentReply, facts: GuardFacts) -> list[Violation]:
         elif product_id not in facts.known_ids:
             add("unseen_product", str(product_id))
 
-    session = f" {normalize(facts.session_text)} "
-
     def in_session(*texts: str) -> bool:
-        return any(f" {text} " in session for text in texts)
+        """Whole words of the session text, searched as stored (never re-folded)."""
+        return any(
+            re.search(rf"(?<!\S){re.escape(text)}(?!\S)", facts.session_text)
+            for text in texts
+        )
 
     speech = reply.speech
     words = _words(speech)
