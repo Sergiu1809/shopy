@@ -31,6 +31,7 @@ then.
 - PATTERN-019 · Tests guard against real provider clients · candidate
 - PATTERN-020 · Migration DDL that autogenerate cannot see: by hand, pinned by catalog tests · candidate
 - PATTERN-021 · Transaction-local settings through `set_config(…, true)` with bound values · candidate
+- PATTERN-022 · An LLM turn with replayed thinking is append-only · candidate
 
 ---
 
@@ -65,7 +66,7 @@ then.
 - **Status:** approved
 - **Use when:** the orchestrator finishes an LLM turn.
 - **How:** parse the final message as the Pydantic model `{speech, product_refs, ui, refused}`; a `refused` reply skips the guard and sends the fixed refusal text; otherwise check product IDs and names against this session's tool results and every amount and stock number against this turn's tool results or policy constants; on failure regenerate once with the violation as feedback, then fall back to the safe template and log the incident. Nothing is spoken or shown before the guard passes.
-- **Example:** `shopy_brief.md` §10.3, §10.4 (no code yet)
+- **Example:** `backend/app/agent/guard.py` (`check_reply`), `backend/app/agent/orchestrator.py` (`run_turn`: guard, one regeneration, safe reply, events after the guard), `backend/tests/test_guard.py` (brief tests 1 and 2)
 - **Why:** grounding is enforced in code, not only in the prompt (D-010).
 - **Source:** user (project brief) · confidence high
 - **Confirmed:** 2026-11-29
@@ -220,3 +221,11 @@ then.
 - **Example:** `backend/app/search/service.py` (`hybrid_search`)
 - **Why:** `SET LOCAL` takes no bind parameters; `set_config` does, and is scoped the same way.
 - **Source:** GH-14 plan, A3 (approved at gate B, 2026-11-29) · confidence medium
+
+## PATTERN-022 · An LLM turn with replayed thinking is append-only
+- **Status:** candidate
+- **Use when:** a loop calls a thinking model (Claude Haiku 5.5 and later) several times within one turn and sends its content blocks back (tool rounds, regeneration).
+- **How:** every call of the turn sends the same `system`, `tools` and output format; the turn only appends: the assistant content exactly as returned (thinking blocks included), then one user message with every `tool_result` of that response in order (an `is_error` result for any `tool_use` that is not run, then any feedback text). To stop tool use, keep `tools` and send `tool_choice: {"type": "none"}`; never drop or edit `tools`, `system` or an earlier message. Earlier turns go back as plain text only (user text, the text sent), so no thinking block crosses a turn.
+- **Example:** `backend/app/agent/orchestrator.py` (`run_turn`), `backend/tests/test_orchestrator.py` (`assert_every_call_is_the_turn_request`, `test_six_call_bound_*`, `test_regeneration_passes`)
+- **Why:** Haiku 5.5 returns a 400 when a replayed thinking block follows a change to `system`, `tools` or earlier messages (shared/model-migration.md, Migrating to Claude Haiku 5.5, breaking change 5); `tool_choice` is outside that check.
+- **Source:** GH-21 plan, A2 and A11 (approved at gate B, 2026-11-29) and build · confidence medium
