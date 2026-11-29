@@ -5,19 +5,23 @@ parsed reply against what the orchestrator gathered (`GuardFacts`):
 - ids: each id in `product_refs` and `ui` exists in the store and appeared in this
   session's tool results;
 - names and brands: catalog names and store brands found in the speech (folded,
-  fuzzy over a window as long as the name in words, ratio ≥ 0.85) must belong to a
-  product of this session or occur in its tool results;
+  fuzzy over a window as long as the name in words, ratio ≥ 0.85; a fuzzy brand
+  window at least as long as the brand in characters) must belong to a product of
+  this session or occur in its tool results;
 - money: each amount (digits next to `lei`, `leu`, `RON`, or `… lei și … bani`) must
   equal, in bani, a price in this turn's tool results or a policy constant;
-- stock: a number right next to `bucată/bucăți/buc.` or `(în|pe) stoc`, or right
-  after `stoc(ul)`, must equal a stock value in this turn's tool results.
+- stock: a number right before `bucată/bucăți/buc.`, `N (în|pe) stoc` right after a
+  verb (`avem`, `are`, `sunt`, `e`, `este`), or `stoc: N` / `stoc(ul) e/este (de) N`
+  must equal a stock value in this turn's tool results, unless the phrase is part of
+  a matched catalog name or occurs, as whole words, in this session's tool results
+  (quoted data, such as a variant's `pack: "8 bucăți"`).
 Known limit: an invented name that resembles no catalog name is not caught.
 """
 
 import difflib
 import re
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -27,6 +31,9 @@ from app.orders.pricing import FREE_SHIPPING_THRESHOLD_MINOR, SHIPPING_FEE_MINOR
 RATIO = 0.85
 # Brands this short match only as the exact words (A7): "Lee", "Omo", "JBL", "Sony".
 SHORT_BRAND_CHARS = 4
+# Brands that are also Romanian words once folded match only exactly (A7):
+# "adidași" (sneakers) folds to "adidasi", one letter from "adidas".
+EXACT_BRANDS = frozenset({"adidas"})
 # Store brands that are everyday Romanian words: their products' names are still
 # scanned, the brand alone is not ("pur și simplu", "un hobby").
 NOT_SCANNED_BRANDS = frozenset({"pur", "hobby"})
@@ -160,11 +167,12 @@ def extract_amounts(text: str) -> list[Amount]:
 
 # --- stock (N4, A9) -------------------------------------------------------------------
 
-_STOCK_NUMBER = r"(?<![\w.,])(\d+)"
+# Option (b), user 2026-11-29: the bare `stoc N` ("Avem în stoc 3 culori") is no
+# claim; `N în stoc` is one only right after a verb ("Mărimea 42 în stoc" is not).
 _STOCK = re.compile(
-    rf"{_STOCK_NUMBER}[ ]+(?:de[ ]+)?(?:bucată|bucata|bucăți|bucati|buc\.)"
-    rf"|{_STOCK_NUMBER}[ ]+(?:(?:în|in|pe)[ ]+)?stoc\b"
-    r"|\bstoc(?:ul)?[ ]*:?[ ]*(?:(?:este|e)[ ]+)?(?:de[ ]+)?(\d+)(?![\d,.]\d)",
+    r"(?<![\w.,])(\d+)[ ]+(?:de[ ]+)?(?:bucată|bucata|bucăți|bucati|buc\.)"
+    r"|\b(?:avem|are|sunt|e|este)[ ]+(\d+)[ ]+(?:(?:în|in|pe)[ ]+)?stoc\b"
+    r"|\bstoc(?:ul)?(?:[ ]*:[ ]*|[ ]+(?:este|e)[ ]+(?:de[ ]+)?)(\d+)(?![\d,.]\d)",
     re.IGNORECASE,
 )
 
@@ -214,12 +222,9 @@ def _windows(
             yield first, first + size, window
 
 
-def _scan(words: Sequence[str], facts: GuardFacts) -> list[_Match]:
-    session = f" {normalize(facts.session_text)} "
-
-    def in_session(*texts: str) -> bool:
-        return any(f" {text} " in session for text in texts)
-
+def _scan(
+    words: Sequence[str], facts: GuardFacts, in_session: Callable[..., bool]
+) -> list[_Match]:
     matches = []
     known_brands = {
         _catalog_form(e.brand) for e in facts.catalog if e.id in facts.known_ids
@@ -235,8 +240,10 @@ def _scan(words: Sequence[str], facts: GuardFacts) -> list[_Match]:
     for brand, shown in brands.items():
         if not brand or brand in NOT_SCANNED_BRANDS:
             continue
-        fuzzy = len(brand) > SHORT_BRAND_CHARS
+        fuzzy = len(brand) > SHORT_BRAND_CHARS and brand not in EXACT_BRANDS
         for first, last, window in _windows(words, brand, fuzzy=fuzzy):
+            if len(window) < len(brand):
+                continue  # "lumina" is not "luminarc" (A7)
             known = brand in known_brands or in_session(brand, window)
             matches.append(_Match(first, last, "unseen_brand", shown, known))
     return matches
@@ -263,9 +270,14 @@ def check_reply(reply: AgentReply, facts: GuardFacts) -> list[Violation]:
         elif product_id not in facts.known_ids:
             add("unseen_product", str(product_id))
 
+    session = f" {normalize(facts.session_text)} "
+
+    def in_session(*texts: str) -> bool:
+        return any(f" {text} " in session for text in texts)
+
     speech = reply.speech
     words = _words(speech)
-    matches = _scan([w.text for w in words], facts)
+    matches = _scan([w.text for w in words], facts, in_session)
     known_spans = [(m.first, m.last) for m in matches if m.known]
     for m in matches:
         inside_known = any(a <= m.first and m.last <= b for a, b in known_spans)
@@ -287,6 +299,8 @@ def check_reply(reply: AgentReply, facts: GuardFacts) -> list[Violation]:
         start, end = claim.span
         if any(a <= start and end <= b for a, b in name_spans):
             continue
+        if in_session(normalize(claim.text)):
+            continue  # quoted data, such as a variant's `pack: "8 bucăți"` (A9)
         if claim.value not in facts.stocks:
             add("stock", claim.text)
     return violations
