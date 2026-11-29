@@ -64,10 +64,11 @@ then.
 ## PATTERN-004 · Every agent turn passes the output guard
 - **Status:** approved
 - **Use when:** the orchestrator finishes an LLM turn.
-- **How:** parse the final message as the Pydantic model `{speech, product_refs, ui}`; check product IDs and names against this session's tool results and every amount and stock number against this turn's tool results or policy constants; on failure regenerate once with the violation as feedback, then fall back to the safe template and log the incident. Nothing is spoken or shown before the guard passes.
+- **How:** parse the final message as the Pydantic model `{speech, product_refs, ui, refused}`; a `refused` reply skips the guard and sends the fixed refusal text; otherwise check product IDs and names against this session's tool results and every amount and stock number against this turn's tool results or policy constants; on failure regenerate once with the violation as feedback, then fall back to the safe template and log the incident. Nothing is spoken or shown before the guard passes.
 - **Example:** `shopy_brief.md` §10.3, §10.4 (no code yet)
 - **Why:** grounding is enforced in code, not only in the prompt (D-010).
 - **Source:** user (project brief) · confidence high
+- **Confirmed:** 2026-11-29
 
 ## PATTERN-005 · Fixed texts are deterministic templates
 - **Status:** approved

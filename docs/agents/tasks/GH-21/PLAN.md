@@ -362,4 +362,4 @@ PROPOSAL: change
 Suggestions (not built): a candidate pattern "ASGI WebSocket tests on the test's event loop" (`tests/ws.py`) after GH-26; a candidate "append-only turn context for thinking models (same `system`/`tools`, `tool_choice` for the last call)" after GH-21; a `session.started` acknowledgement event (would change C-002); a per-minute utterance rate limit (N17).
 
 ## Gate B
-- Decision: approved | adjusted | dropped — YYYY-MM-DD — <notes>
+- Decision: approved — 2026-11-29 — the user: "aprob tot". Every knowledge-used call confirmed; A1–A31 approved as written (no existing assertion changes; A3 extends the stub only); PROPOSAL 1 (C-003 final message `refused` and the 6-call rule) and PROPOSAL 2 (PATTERN-004 How) approved and applied by the conductor at gate B (the builder points their Evidence/Example at the code); PROPOSAL 3 (C-002) approved, applied on the GH-26 branch with its Confirmed line. Confirmed 2026-11-29: PATTERN-004, C-003 (after the edit); C-002 when applied; C-001 and External · Anthropic re-confirmed after the builders' Evidence edits. GH-26 ticket text with the concrete B3 decision confirmed by the user. MT-003 approved (GH-27).

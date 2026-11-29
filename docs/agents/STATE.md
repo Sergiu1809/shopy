@@ -15,7 +15,7 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 ## In flight
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
-| GH-21 | P3b: Agent turn: orchestrator, output guard, refusal and the text WebSocket | gate A answered (all recommendations accepted; split into 3); plan next | feat/agent-turn-GH-21 | #25 | docs/agents/tasks/GH-21/ |
+| GH-21 | P3b: Agent turn: orchestrator, output guard, refusal and the text WebSocket | gate B approved (core L, GH-26 M, GH-27 S; A1–A31); tests first next | feat/agent-turn-GH-21 | #25 | docs/agents/tasks/GH-21/ |
 
 ## Recently done (last 10)
 | Ticket | Title | Done | PR |
