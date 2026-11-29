@@ -310,6 +310,36 @@ def test_stock_grounded_passes() -> None:
     assert check("Mai sunt 5 bucăți din S și 3 bucăți din M.", stocks={5, 0, 3}) == []
 
 
+# A9 refined (user, 2026-11-29: "alege a"): a stock-shaped phrase inside a matched
+# catalog product name is part of the name, not a stock claim.
+NAMES_WITH_PIECES = [
+    "Set cutii alimente Master Seal Fresh, 3 bucăți",
+    "Draperii opace MAJGULL, set de 2 bucăți",
+    "Set pahare înalte Islande, 6 bucăți, 360 ml",
+    "Umerașe BUMERANG din lemn, set de 8 bucăți",
+]
+
+
+@pytest.mark.parametrize("name", NAMES_WITH_PIECES)
+def test_stock_phrase_inside_a_product_name_is_not_a_claim(name: str) -> None:
+    speech = f"Îți recomand {name}."
+
+    violations = scan(speech, known={seed_id(name)}, stocks={11})
+
+    assert violations == [], violations
+
+
+@pytest.mark.parametrize("name", NAMES_WITH_PIECES)
+def test_stock_claim_outside_the_name_still_checked(name: str) -> None:
+    speech = f"Îți recomand {name}. Mai sunt 7 bucăți în stoc."
+
+    violations = scan(speech, known={seed_id(name)}, stocks={11})
+
+    assert [v.kind for v in violations] == ["stock"]
+    assert len(violations) == 1
+    assert "7" in str(violations[0].value)
+
+
 def test_stock_is_not_a_price() -> None:
     """A stock value does not make an amount valid, nor a price a stock claim."""
     assert kinds(check("Costă 5 lei.", stocks={5})) == {"amount"}
