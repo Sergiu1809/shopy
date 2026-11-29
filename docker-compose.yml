@@ -29,6 +29,7 @@ services:
     build: ./backend
     command: ["python", "-m", "worker"]
     env_file: .env
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
