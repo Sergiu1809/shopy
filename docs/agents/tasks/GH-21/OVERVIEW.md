@@ -123,6 +123,7 @@ Plan: `docs/agents/tasks/GH-21/PLAN.md` (one plan, three parts, stacked PRs).
 GH-27: one MT- entry for the first real eval run (desktop, real keys). GH-21 and GH-26: none planned (no manual-test path changes).
 
 ## Decisions log 🧭
+- **2026-11-29 — A7/A9 tuned after review round 1 (user: "da")** — (1) a fuzzy brand match counts only when the matched window is at least as long as the brand, and "adidas" matches exactly only (Romanian "adidași" must not read as Adidas; "lumină" must not read as Luminarc); (2) a stock-shaped phrase whose folded text occurs in this session's tool results (e.g. a variant `pack: "8 bucăți"`) is quoted data, not a claim; (3) the `stoc … N` form is dropped and `N în stoc` needs a verb (`e`/`este`). Test author first, then the builder. Rejected: leaving the false positives to the evals.
 - **2026-11-29 — A9 refined (user: "alege a")** — a stock-shaped phrase ("N bucăți") inside a matched catalog product name is not a stock claim (seed names: "Master Seal Fresh, 3 bucăți", "MAJGULL, set de 2 bucăți", "Islande, 6 bucăți", "BUMERANG …, set de 8 bucăți"). Rejected: leaving it to the evals. Test author first, then the builder.
 - **2026-11-29 — Gate A (user: "accept tot")** — every recommendation accepted:
   - B1 (a): the guard runs on the complete reply; the approved speech is sent as `agent.text.delta` afterwards. Rejected: token streaming with retraction (contradicts PATTERN-004).
