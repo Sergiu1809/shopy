@@ -14,7 +14,7 @@ from collections.abc import Mapping
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.indexing.embeddings import EmbeddingProvider, check_vectors
+from app.indexing.embeddings import PRICE_VARIABLE, EmbeddingProvider, check_vectors
 from app.usage.ledger import (
     ConfigError,
     CostCapReached,
@@ -26,8 +26,6 @@ from app.usage.ledger import (
 )
 
 CACHE_SIZE = 100
-# The same variable the reindex worker reads (worker/process.py).
-PRICE_VARIABLE = "PRICE_OPENAI_EMBEDDING_EUR_PER_1M_TOKENS"
 
 _WHITESPACE = re.compile(r"\s+")
 

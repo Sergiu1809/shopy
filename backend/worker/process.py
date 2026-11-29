@@ -25,7 +25,12 @@ from app.indexing.chunking import (
     product_text,
     review_chunks,
 )
-from app.indexing.embeddings import EmbeddingError, EmbeddingProvider, check_vectors
+from app.indexing.embeddings import (
+    PRICE_VARIABLE,
+    EmbeddingError,
+    EmbeddingProvider,
+    check_vectors,
+)
 from app.models import (
     Category,
     KbChunk,
@@ -52,7 +57,6 @@ BACKOFF_BASE_SECONDS = 30
 # The loop's wait when nothing is due or the due row is blocked (N7).
 IDLE_SECONDS = 2
 LAST_ERROR_MAX_CHARS = 500
-PRICE_VARIABLE = "PRICE_OPENAI_EMBEDDING_EUR_PER_1M_TOKENS"
 
 Sessionmaker = async_sessionmaker[AsyncSession]
 
