@@ -15,7 +15,7 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 ## In flight
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
-| GH-15 | P2c: Admin index status and reindex | gate A answered (all recommendations accepted); plan next | feat/index-admin-GH-15 | — | docs/agents/tasks/GH-15/ |
+| GH-15 | P2c: Admin index status and reindex | gate A answered (all recommendations accepted); plan next | feat/index-admin-GH-15 | #19 | docs/agents/tasks/GH-15/ |
 
 ## Recently done (last 10)
 | Ticket | Title | Done | PR |
