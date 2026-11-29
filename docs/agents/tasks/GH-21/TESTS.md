@@ -112,6 +112,28 @@ Satisfiable together with every existing assertion: a throwaway guard in the scr
 - `("Fierbătorul Philips Seria 5000 e în stoc.", [])`: if `N e în stoc` is a claim, this reads 5000.
 Options: (a) the user OKs changing those rows to the literal rule; (b) keep them, and the rule becomes: drop only the bare `stoc N` (keep `stoc: N` and `stoc(ul) e/este (de) N`), and `N (în|pe) stoc` is a claim only right after a verb (`avem`, `are`, `sunt`, `e`, `este`); `Seria 5000 e în stoc` and `Mărimea 42 e în stoc` stay non-claims. The new rows above hold under both. The conductor's "5 sunt în stoc" row is not written until this is settled (`sunt` after N is neither `e`/`este` nor a verb before N).
 
+## Review round 2 (core)
+Trigger: the user approved two guard changes on 2026-11-30 ("go with the recommended one for both"; OVERVIEW.md Decisions log "Core review round 2 decisions"). Fast lane: the builder wrote the tests first. Added: **8 test functions, 22 cases** (7 functions / 21 cases in `test_guard.py`, unit; 1 in `test_orchestrator.py`, integration). Existing assertions changed: **0**.
+
+What counts, exactly (as the new tests pin it):
+- **Quoted stock phrases, this turn only (1):** `GuardFacts.turn_text` holds this turn's tool results, normalized once when learnt (the same strings as `SessionKnowledge.texts`); the quoted-data skip searches only it. Names and brands still use the whole session text.
+- **Adverbs (2):** `mai`/`doar`/`numai`/`încă` (also folded `inca`) may sit between the verb (`avem`, `are`, `sunt`, `e`, `este`) and N, or stand before N with no verb, in the `N (în|pe) stoc` form.
+
+| # | Ticket | Point | File | Test(s) | Red reason before the fix |
+|---|---|---|---|---|---|
+| S1 | GH-21 | MAJGULL ("set de 2 bucăți") shown in an earlier turn, the Nike hoodie this turn (`stocks={15}`): "Din hanoracul Nike mai avem doar 2 bucăți." is a `stock` violation | `test_guard.py` | `test_stock_phrase_quoted_from_an_earlier_turn_is_a_claim` | `assert [] == ['stock']` (skipped as quoted data from the session) |
+| S2 | GH-21 | The same session, Gillette Mach3 (`pack: "8 bucăți"`) read this turn: the quoted phrase passes | `test_guard.py` | `test_stock_phrase_quoted_from_this_turn_still_passes` | **green by design** (guard) |
+| S3 | GH-21 | Whole words in this turn's text ("18 bucati" is not "8 bucăți") | `test_guard.py` | `test_stock_phrase_in_this_turn_matches_whole_words` | **green by design** (guard) |
+| S4 | GH-21 | `turn_text` is only searched, never folded or split again (spy, as R9) | `test_guard.py` | `test_turn_text_is_not_normalized_again` | **green by design** once the field exists (guard) |
+| S5 | GH-21 | Stock claims with adverbs (extraction) | `test_guard.py` | `test_stock_claims_with_adverbs[9]` | each `assert [] == [N]` |
+| S6 | GH-21 | Stock claims with adverbs (check) | `test_guard.py` | `test_stock_claims_with_adverbs_are_checked[4]` | each `assert [] == ['stock']` |
+| S7 | GH-21 | No new false claim ("Mărimea 42 în stoc.", "Fierbătorul Philips Seria 5000 e în stoc.", "Avem în stoc 3 culori.", "… Seria 5000 e încă în stoc.") | `test_guard.py` | `test_stock_adverbs_add_no_false_claim[4]` | **green by design** (guards) |
+| S8 | GH-21 | The orchestrator gives the guard this turn's texts only; the session text keeps every turn's | `test_orchestrator.py` | `test_guard_turn_text_is_this_turns_results_only` | `AttributeError: 'GuardFacts' object has no attribute 'turn_text'` |
+
+Test fixture change (no assertion changed): the `facts()` helper takes `turn_text` (default `""`), and `pack_facts()` passes the product's text as `turn_text` too, since R4/R5 model a product read this turn.
+
+Red evidence (2026-11-30, Docker running, branch at c8202ab plus these tests): with the committed tests alone every `test_guard.py` case fails at `facts()` (`TypeError: GuardFacts.__init__() got an unexpected keyword argument 'turn_text'`). With a throwaway `turn_text` field added to `GuardFacts` and the guard otherwise unchanged (not committed), `test_guard.py` + `test_orchestrator.py` → **15 failed, 420 passed**: exactly S1, S5 (9), S6 (4), S8; every other test passes. After the fix: `test_guard.py` 381 passed, `test_orchestrator.py` 54 passed.
+
 ## Not automated
 | Acceptance point | Why | Covered by |
 |---|---|---|
