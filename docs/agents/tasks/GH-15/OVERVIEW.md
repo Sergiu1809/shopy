@@ -5,7 +5,7 @@ parent:
 covers: []
 delivered_in:
 title: "P2c: Admin index status and reindex"
-status: in-progress
+status: in-review
 lane: full
 branch: feat/index-admin-GH-15
 pr: https://github.com/Sergiu1809/shopy/pull/19
@@ -61,7 +61,7 @@ Ticket: https://github.com/Sergiu1809/shopy/issues/15
 - **Verify with:** the new tests `cd backend && uv run pytest tests/test_admin_index.py tests/test_admin_index_worker.py tests/test_admin_access.py tests/test_admin_products.py tests/test_worker.py`, then the full suite: `cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run pytest` (DB tests need Docker) · `python3 docs/agents/tools/ledger-lint.py`
 
 ## Resume here ⏯
-At gate C. Built and reviewed (round 1: pass, no findings); 1039 passed. The user says when to mark PR #19 ready. See `log_2026-11-29_1730.md`.
+In review: PR #19 marked ready on 2026-11-29. Merging is the developer's; then move GH-15 to done in STATE (first commit of the next ticket). P2 is complete with it.
 
 ## Summary of work so far
 - 2026-11-29 — Product owner coverage report; gate A answered ("accept tot"): every recommendation (B1–B4, N1–N7) accepted; no subtasks.
@@ -69,6 +69,7 @@ At gate C. Built and reviewed (round 1: pass, no findings); 1039 passed. The use
 - 2026-11-29 — tests first: 53 tests, red; exactly the A1 assertion changed; found the admin access matrix checked only `/admin/__probe` (2024032). The user approved fixing it in this PR (05ead78).
 - 2026-11-29 — builder: matrix fix (5e82641), MAX_ATTEMPTS move (40dcffe), index status read (c8e572a), routes (1450a93), API docs and C-001 evidence (006991e), architecture and layout (b2695db); 1039 passed; 0 assertions changed; no mechanical fixes.
 - 2026-11-29 — review round 1: pass, no findings.
+- 2026-11-29 — gate C: PR #19 marked ready; GH-15 in review.
 
 ## Approach
 See `PLAN.md`. Three routes on the `/admin` router: `POST /admin/reindex` (`enqueue_full_reindex`, 202 `{"enqueued": n}`), `POST /admin/products/{id}/reindex` (`_product` 404 check, two `enqueue` rows with reason `full`, 202 `{"enqueued": 2}`), `GET /admin/index-status` (`read_index_status` in new `app/indexing/status.py`: six bound-parameter reads; pending/given-up as SQL expressions over `MAX_ATTEMPTS`, given up only without a later finished row by `(enqueued_at, id)`; `last_error` via `DISTINCT ON`). Response models in new `app/schemas/indexing.py`. `MAX_ATTEMPTS` moves to `app/indexing/outbox.py` (worker re-exports). Tests on the rolled-back session plus one committed-database test with the stub worker for the P2 done-when. One builder. Size M (lower end).
