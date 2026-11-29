@@ -26,8 +26,9 @@ Q-001 to Q-006 are the brief's OQ-01 to OQ-06 (`shopy_brief.md` §22), in order.
 - Q-013 · Does the 1 EUR daily cap fit the monthly budget?
 - Q-014 · Will the web app and the API share one site in production?
 - Q-015 · Who seeds the demo customers' Stripe test cards, and how?
-- Q-016 · How should the attribute values the seed schema keeps as text become typed? · _deferred_
+- Q-016 · How should the attribute values the seed schema keeps as text become typed? · _answered_
 - Q-017 · When orders or carts reference a variant, does DELETE become archive, or 409?
+- Q-018 · Who owns the 90-day message purge?
 
 ---
 
@@ -120,7 +121,8 @@ Q-001 to Q-006 are the brief's OQ-01 to OQ-06 (`shopy_brief.md` §22), in order.
 - **Proposed answer:** the P4 payments ticket extends the seed (insert only what is missing, as GH-5) to create a test-mode Stripe Customer and attach a test payment method per demo customer, behind the payments provider interface (PATTERN-012), skipped with a clear message when no Stripe test key is set.
 
 ## Q-016 · How should the attribute values the seed schema keeps as text become typed?
-- **Status:** deferred (to the P3 `search_products` ticket, only if it needs numeric range filters; the developer, 2026-11-29, GH-14 gate A B2 (c); first deferred to P2 at GH-5 gate C, 2026-11-26)
+- **Status:** answered 2026-11-29 (the developer, GH-20 gate A N16; before that deferred to the P3 `search_products` ticket at GH-14 gate A B2 (c), 2026-11-29, and to P2 at GH-5 gate C, 2026-11-26)
+- **Answer (2026-11-29, GH-20 gate A N16):** numeric range filters on attributes are not needed in v1: the brief §10.2 filters are exact-match attributes plus `max_price_minor`. With the partial answer below, attribute values stay as the seed schema has them; no typed conversion in v1.
 - **Answer (partial, 2026-11-29, GH-14 gate A B2 (c)):** v1 attribute filters are exact-match only: `{key: value}` compared as JSON (string, int, bool, or list contains the value) against the product's attributes or the qualifying variant's attributes. No typed conversion and no seed or schema change for them. Still open: **numeric range filters** (min/max on numeric attributes), owned by the P3 `search_products` ticket if it needs them.
 - **Blocks:** nothing today. Numeric range filters on attributes (none in brief §10.2). Under the approved GH-5 schema some values cannot follow PATTERN-016: `capacities_l` and comb lengths are `list[str]`; variant attributes are text only (`spf` is "SPF 30" at variant level, an int at product level); `dimensions_cm` is free text on 10 home products. Related: the same measure under different unit keys (`battery_hours` / `battery_days`, `charge_time_hours` / `_minutes`, `burn_time_h`).
 - **Who answers:** the developer, when the P2 search ticket is planned
@@ -130,3 +132,9 @@ Q-001 to Q-006 are the brief's OQ-01 to OQ-06 (`shopy_brief.md` §22), in order.
 - **Status:** open
 - **Blocks:** the foreign keys from `cart_items`, `proposal_items` and `order_items` to `product_variants` (P4), and then the admin DELETE routes. Until then GH-6 hard-deletes products and variants (gate A, 2026-11-26): no table references a variant yet, and a product delete cascades to its variants, images and reviews.
 - **Who answers:** the developer, when the P4 tickets are written
+
+## Q-018 · Who owns the 90-day message purge?
+- **Status:** open
+- **Blocks:** D-020's 90-day retention of `messages`. GH-20 (P3a) creates `conversations` and `messages` but no purge (GH-20 gate A N6, 2026-11-29); no ticket holds it yet.
+- **Who answers:** the developer, when the P6 tickets are written
+- **Proposed answer:** a daily purge in the worker deletes `messages` older than 90 days, under the P6 admin conversations ticket.
