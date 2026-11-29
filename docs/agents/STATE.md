@@ -10,16 +10,17 @@ Updated 2026-11-29.
 
 ## The product
 Shopy: a Romanian voice shopping assistant (iPhone PWA + admin) for one demo store.
-P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-6); P2a done (GH-13); P2 in flight: GH-14 (P2b), then GH-15 (P2c). Structure: `docs/agents/ARCHITECTURE.md`.
+P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-6); P2a done (GH-13); P2b done (GH-14); P2 in flight: GH-15 (P2c). Structure: `docs/agents/ARCHITECTURE.md`.
 
 ## In flight
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
-| GH-14 | P2b: Hybrid search | in review: PR ready, 950 passed; merge is the developer's | feat/hybrid-search-GH-14 | #17 | docs/agents/tasks/GH-14/ |
+| GH-15 | P2c: Admin index status and reindex | gate A answered (all recommendations accepted); plan next | feat/index-admin-GH-15 | — | docs/agents/tasks/GH-15/ |
 
 ## Recently done (last 10)
 | Ticket | Title | Done | PR |
 |---|---|---|---|
+| GH-14 | P2b: Hybrid search | 2026-11-29 | #17 |
 | GH-13 | P2a: Reindex outbox, worker, chunking and embeddings | 2026-11-29 | #16 |
 | GH-6 | P1d: Admin product CRUD API | 2026-11-26 | #12 |
 | GH-5 | P1c: Catalog and seed | 2026-11-26 | #11 |
