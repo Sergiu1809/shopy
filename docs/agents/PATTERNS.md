@@ -117,6 +117,7 @@ then.
 - **Example:** `backend/app/indexing/outbox.py` (`enqueue`, `enqueue_full_reindex`), `backend/app/api/admin.py` (the six hooks), `backend/seed/seed.py` (`_insert_catalog`)
 - **Why:** the index never misses a change, and only the changed source is rebuilt (D-006).
 - **Source:** user (project brief) · confidence high
+- **Confirmed:** 2026-11-29
 
 ## PATTERN-011 · Paid calls go through the cost ledger
 - **Status:** approved
@@ -125,6 +126,7 @@ then.
 - **Example:** `backend/app/usage/ledger.py` (cap, prices, cost, `record`), `backend/worker/process.py` (`_embed`: gate before the call, ledger row after it)
 - **Why:** the budget is fixed, and a reached cap must stop every paid call (D-019, test 22).
 - **Source:** user (project brief) · confidence high
+- **Confirmed:** 2026-11-29
 
 ## PATTERN-012 · External providers sit behind interfaces
 - **Status:** approved
@@ -133,6 +135,7 @@ then.
 - **Example:** `backend/app/indexing/embeddings.py` (`EmbeddingProvider`, `OpenAIEmbeddingProvider`), `backend/tests/stubs.py` (`StubEmbeddingProvider`), `backend/tests/conftest.py` (`_no_real_openai_client`)
 - **Why:** CI runs without real API calls; providers can be swapped (Mailpit/Resend, MinIO/R2).
 - **Source:** user (project brief) · confidence high
+- **Confirmed:** 2026-11-29
 
 ## PATTERN-013 · Secrets only in .env
 - **Status:** approved
