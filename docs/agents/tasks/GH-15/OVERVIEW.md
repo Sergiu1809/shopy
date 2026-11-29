@@ -61,11 +61,14 @@ Ticket: https://github.com/Sergiu1809/shopy/issues/15
 - **Verify with:** the new tests `cd backend && uv run pytest tests/test_admin_index.py tests/test_admin_index_worker.py tests/test_admin_access.py tests/test_admin_products.py tests/test_worker.py`, then the full suite: `cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run pytest` (DB tests need Docker) · `python3 docs/agents/tools/ledger-lint.py`
 
 ## Resume here ⏯
-Gate A answered; next: `/plan` (planner completes the context brief, PLAN.md), then gate B.
-Branch `feat/index-admin-GH-15`, draft PR #19.
+At gate C. Built and reviewed (round 1: pass, no findings); 1039 passed. The user says when to mark PR #19 ready. See `log_2026-11-29_1730.md`.
 
 ## Summary of work so far
 - 2026-11-29 — Product owner coverage report; gate A answered ("accept tot"): every recommendation (B1–B4, N1–N7) accepted; no subtasks.
+- 2026-11-29 — planner: PLAN.md (size M, lower end); gate B approved ("aprob tot") with A1–A10; C-001 re-confirmed (b7a9bfc).
+- 2026-11-29 — tests first: 53 tests, red; exactly the A1 assertion changed; found the admin access matrix checked only `/admin/__probe` (2024032). The user approved fixing it in this PR (05ead78).
+- 2026-11-29 — builder: matrix fix (5e82641), MAX_ATTEMPTS move (40dcffe), index status read (c8e572a), routes (1450a93), API docs and C-001 evidence (006991e), architecture and layout (b2695db); 1039 passed; 0 assertions changed; no mechanical fixes.
+- 2026-11-29 — review round 1: pass, no findings.
 
 ## Approach
 See `PLAN.md`. Three routes on the `/admin` router: `POST /admin/reindex` (`enqueue_full_reindex`, 202 `{"enqueued": n}`), `POST /admin/products/{id}/reindex` (`_product` 404 check, two `enqueue` rows with reason `full`, 202 `{"enqueued": 2}`), `GET /admin/index-status` (`read_index_status` in new `app/indexing/status.py`: six bound-parameter reads; pending/given-up as SQL expressions over `MAX_ATTEMPTS`, given up only without a later finished row by `(enqueued_at, id)`; `last_error` via `DISTINCT ON`). Response models in new `app/schemas/indexing.py`. `MAX_ATTEMPTS` moves to `app/indexing/outbox.py` (worker re-exports). Tests on the rolled-back session plus one committed-database test with the stub worker for the P2 done-when. One builder. Size M (lower end).
@@ -74,7 +77,16 @@ See `PLAN.md`. Three routes on the `/admin` router: `POST /admin/reindex` (`enqu
 | Action | Path | Purpose / what changed |
 |---|---|---|
 | add | docs/agents/tasks/GH-15/OVERVIEW.md | Context brief from gate A |
-| add | docs/agents/tasks/GH-15/PLAN.md | Plan for gate B |
+| add | docs/agents/tasks/GH-15/PLAN.md, TESTS.md, log_2026-11-29_1730.md | plan (gate B), acceptance points → tests, session log |
+| modify | docs/agents/STATE.md, docs/agents/tasks/GH-14/OVERVIEW.md | GH-14 done; GH-15 row |
+| add | backend/tests/test_admin_index.py, test_admin_index_worker.py | tests first |
+| modify | backend/tests/test_admin_products.py | A1: `ROUTES` gains the per-product reindex route |
+| modify | backend/tests/test_admin_access.py | in-delivery fix: the matrix walks included routers |
+| add | backend/app/indexing/status.py, backend/app/schemas/indexing.py | index status read and response models |
+| modify | backend/app/api/admin.py | three routes |
+| modify | backend/app/indexing/outbox.py, backend/worker/process.py | `MAX_ATTEMPTS` defined in the outbox module, re-exported by the worker (A3) |
+| modify | docs/API.md, docs/agents/CONTRACTS.md | Admin · index section, 202 convention; C-001 Evidence, Confirmed 2026-11-29 |
+| modify | AGENTS.md, docs/agents/ARCHITECTURE.md | layout and architecture lines |
 
 ## Manual verification 🔧
 None: no manual-test path changes; the stub-provider tests cover the behaviour (N6).
