@@ -2,10 +2,11 @@
 PATTERN-004, PATTERN-001, D-010).
 
 `check_reply(reply, facts) -> list[Violation]` with `GuardFacts(existing_ids,
-known_ids, session_text, catalog, prices, stocks)`; `Violation(kind, value)`. Names
-and brands are scanned against the real seed catalog (`backend/seed/catalog.json`,
-200 products, 109 brands), so the A7 tuning is pinned on the data it was tuned on;
-ids for the seed entries are their position (1-based). No database, no LLM.
+known_ids, session_text, turn_text, catalog, prices, stocks)`;
+`Violation(kind, value)`. Names and brands are scanned against the real seed catalog
+(`backend/seed/catalog.json`, 200 products, 109 brands), so the A7 tuning is pinned
+on the data it was tuned on; ids for the seed entries are their position (1-based).
+No database, no LLM.
 
 Brief test 1: `test_1_*` (an invented price is rejected, a valid one passes).
 Brief test 2: `test_2_*` (a non-existent product id is rejected).
@@ -73,6 +74,7 @@ def facts(
     existing: Iterable[int] = (),
     known: Iterable[int] = (),
     session_text: str = "",
+    turn_text: str = "",
     catalog: Sequence[CatalogEntry] = (),
     prices: Iterable[int] = (),
     stocks: Iterable[int] = (),
@@ -81,6 +83,7 @@ def facts(
         existing_ids=set(existing),
         known_ids=set(known),
         session_text=session_text,
+        turn_text=turn_text,
         catalog=list(catalog),
         prices=set(prices),
         stocks=set(stocks),
@@ -681,6 +684,7 @@ def pack_facts(name: str) -> dict[str, Any]:
     return {
         "known": {product_id},
         "session_text": seed_session_text(product_id),
+        "turn_text": seed_session_text(product_id),  # read this turn
         "prices": {v["price_minor"] for v in variants},
         "stocks": {v["stock"] for v in variants},
     }
@@ -795,3 +799,125 @@ def test_session_text_is_not_normalized_again(monkeypatch: pytest.MonkeyPatch) -
     assert violations == []  # found in the session text: the search still works
     assert session_text.used == []
     assert whole_text_folds == []
+
+
+# --- review round 2 (core; user, 2026-11-30: "go with the recommended one for both") --
+# (1) The quoted-data stock skip looks only at THIS TURN's tool results (`turn_text`,
+# stored normalized like the session text), not the whole session. (2) A stock claim
+# allows `mai`/`doar`/`numai`/`încă` between the verb and N, and before N with no verb.
+
+
+def test_stock_phrase_quoted_from_an_earlier_turn_is_a_claim() -> None:
+    """MAJGULL ("set de 2 bucăți") was shown in an earlier turn; this turn read the
+    Nike hoodie (stocks include 15, not 2): "2 bucăți" is a stock claim."""
+    majgull = seed_id("Draperii opace MAJGULL")
+    hoodie = seed_id("Hanorac Nike Sportswear Club Fleece")
+
+    violations = scan(
+        "Din hanoracul Nike mai avem doar 2 bucăți.",
+        known={majgull, hoodie},
+        session_text=seed_session_text(majgull, hoodie),
+        turn_text=seed_session_text(hoodie),
+        stocks={15},
+    )
+
+    assert [v.kind for v in violations] == ["stock"]
+    assert "2" in str(violations[0].value)
+
+
+def test_stock_phrase_quoted_from_this_turn_still_passes() -> None:
+    """The same session, but Gillette Mach3 (`pack: "8 bucăți"`) read this turn."""
+    majgull = seed_id("Draperii opace MAJGULL")
+    gillette = seed_id("Gillette Mach3")
+    variants = seed_products()[gillette - 1]["variants"]
+
+    violations = scan(
+        "Varianta de 8 bucăți costă 79,99 lei.",
+        known={majgull, gillette},
+        session_text=seed_session_text(majgull, gillette),
+        turn_text=seed_session_text(gillette),
+        prices={v["price_minor"] for v in variants},
+        stocks={v["stock"] for v in variants},
+    )
+
+    assert violations == []
+
+
+def test_stock_phrase_in_this_turn_matches_whole_words() -> None:
+    """This turn's "18 bucati" does not make "8 bucăți" quoted data."""
+    violations = check(
+        "Mai sunt 8 bucăți.",
+        session_text="setul are 18 bucati",
+        turn_text="setul are 18 bucati",
+    )
+
+    assert [v.kind for v in violations] == ["stock"]
+
+
+def test_turn_text_is_not_normalized_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Like the session text, this turn's text is stored normalized, only searched."""
+    stored = seed_session_text(seed_id("Gillette Mach3"))
+    turn_text = _SpyText(stored)
+    whole_text_folds: list[str] = []
+    real_normalize = unicodedata.normalize
+
+    def spy_normalize(form: Any, text: str) -> str:
+        if len(text) > 1 and text in turn_text:
+            whole_text_folds.append(text[:40])
+        return real_normalize(form, text)
+
+    monkeypatch.setattr(unicodedata, "normalize", spy_normalize)
+
+    violations = check(
+        "Varianta de 8 bucăți.", session_text=stored, turn_text=turn_text
+    )
+
+    assert violations == []  # quoted from this turn: the search still works
+    assert turn_text.used == []
+    assert whole_text_folds == []
+
+
+@pytest.mark.parametrize(
+    ("text", "values"),
+    [
+        ("Mai avem doar 3 în stoc.", [3]),
+        ("Mai sunt doar 2 în stoc.", [2]),
+        ("Avem încă 7 în stoc.", [7]),
+        ("Doar 3 în stoc.", [3]),
+        ("Avem inca 7 in stoc.", [7]),  # folded forms
+        ("Mai sunt numai 4 pe stoc.", [4]),
+        ("Numai 6 în stoc.", [6]),
+        ("Încă 5 în stoc.", [5]),
+        ("Mai are doar 1 în stoc.", [1]),
+    ],
+)
+def test_stock_claims_with_adverbs(text: str, values: list[int]) -> None:
+    assert stock_values(text) == values
+
+
+@pytest.mark.parametrize(
+    "speech",
+    [
+        "Mai avem doar 3 în stoc.",
+        "Mai sunt doar 2 în stoc.",
+        "Avem încă 7 în stoc.",
+        "Doar 3 în stoc.",
+    ],
+)
+def test_stock_claims_with_adverbs_are_checked(speech: str) -> None:
+    violations = check(speech, stocks={30})
+
+    assert [v.kind for v in violations] == ["stock"]
+
+
+@pytest.mark.parametrize(
+    "speech",
+    [
+        "Mărimea 42 în stoc.",
+        "Fierbătorul Philips Seria 5000 e în stoc.",
+        "Avem în stoc 3 culori.",
+        "Fierbătorul Philips Seria 5000 e încă în stoc.",
+    ],
+)
+def test_stock_adverbs_add_no_false_claim(speech: str) -> None:
+    assert check(speech, stocks={30}) == []

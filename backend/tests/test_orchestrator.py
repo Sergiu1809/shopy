@@ -35,7 +35,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agent import texts
-from app.agent.guard import normalize
+from app.agent.guard import GuardFacts, check_reply, normalize
 from app.agent.llm import MAX_TOKENS, LlmError, TextDelta, UsageReport
 from app.agent.orchestrator import (
     AgentSession,
@@ -546,6 +546,37 @@ async def test_knowledge_texts_are_stored_normalized(
     for text in session.known.texts:
         assert text == normalize(text)
     assert "hanorac" in session.known.texts[0]
+
+
+async def test_guard_turn_text_is_this_turns_results_only(
+    session: AgentSession, catalog: Catalog, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review round 2 (core): the guard's `turn_text` holds only this turn's tool
+    results, normalized as learnt; `session_text` still holds every turn's."""
+    seen: list[GuardFacts] = []
+
+    def spy_check(reply: Any, facts: GuardFacts) -> Any:
+        seen.append(facts)
+        return check_reply(reply, facts)
+
+    monkeypatch.setattr("app.agent.orchestrator.check_reply", spy_check)
+    llm = StubLlmProvider(
+        tool_round(("get_product", {"product_id": catalog.tee})),
+        final("Tricoul Adidas e alb.", [catalog.tee]),
+        tool_round(("get_product", {"product_id": catalog.hoodie})),
+        final("Hanoracul Nike e negru.", [catalog.hoodie]),
+    )
+
+    await play(session, llm)
+    await play(session, llm, "Și un hanorac?")
+
+    [first, second] = seen
+    assert first.turn_text == session.known.texts[0]
+    assert second.turn_text == session.known.texts[1]
+    assert second.turn_text == normalize(second.turn_text)
+    assert "hanorac" in second.turn_text and "tricou" not in second.turn_text
+    assert second.session_text == "\n".join(session.known.texts)
+    assert "tricou" in second.session_text
 
 
 async def test_user_text_never_in_system(
