@@ -35,6 +35,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agent import texts
+from app.agent.guard import normalize
 from app.agent.llm import MAX_TOKENS, LlmError, TextDelta, UsageReport
 from app.agent.orchestrator import (
     AgentSession,
@@ -524,6 +525,27 @@ async def test_knowledge_from_search(session: AgentSession, catalog: Catalog) ->
     await play(session, llm)
 
     assert {catalog.hoodie, catalog.tee, catalog.lamp} <= session.known.ids
+
+
+async def test_knowledge_texts_are_stored_normalized(
+    session: AgentSession, catalog: Catalog
+) -> None:
+    """Review round 1, finding 2: each tool result is normalized once, when learnt
+    (folded words joined by one space), so the guard never normalizes it again."""
+    llm = StubLlmProvider(
+        tool_round(
+            ("get_product", {"product_id": catalog.hoodie}),
+            ("search_products", {"query": QUERY}),
+        ),
+        final("Hanoracul Nike e negru.", [catalog.hoodie]),
+    )
+
+    await play(session, llm)
+
+    assert len(session.known.texts) == 2
+    for text in session.known.texts:
+        assert text == normalize(text)
+    assert "hanorac" in session.known.texts[0]
 
 
 async def test_user_text_never_in_system(

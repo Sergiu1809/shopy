@@ -80,6 +80,38 @@
 - 1367 passed: every existing test (unchanged, with the extended stub) plus `test_the_stub_records_format_and_tool_choice` (#2, support).
 - Past the import errors, every test depends on the missing behaviour: the throwaway implementation (Summary) is what turns them green.
 
+## Review round 1 (core)
+Trigger: the reviewer measured false positives of `check_reply` on the real seed; the user approved three changes on 2026-11-29 ("da"; OVERVIEW.md Decisions log "A7/A9 tuned after review round 1"), plus the reviewer's finding 2 (the session text normalized again at every guard run). Added: **12 test functions, 24 cases** (11 functions / 23 cases in `test_guard.py`, unit; 1 in `test_orchestrator.py`, integration). Existing assertions changed: **0**.
+
+What counts, exactly (as the new tests pin it):
+- **Brands (A7):** a fuzzy brand match counts only when the matched window (folded words joined by one space) has at least as many characters as the folded brand; `adidas` matches only as the exact word. "adidași" (`adidasi`) is not Adidas; "lumină" (`lumina`, 6) is not Luminarc (8); "Luminark" (8, a typo as long as the brand) still is.
+- **Quoted stock phrases (A9):** a stock-shaped phrase (`N bucată/bucăți/buc.`) whose normalized text occurs, as whole words, in this session's tool-result text is quoted data, not a claim. Proven on the seed's `pack` variant attributes: Vileda Microfibre Colors (4/8 bucăți), Gillette Mach3 (4/8), Spontex Stop Grăsime (2/10), Bref Power Aktiv Lemon (1 bucată / 3 bucăți), with the session text = `normalize(json.dumps(product))`. Not quoted: a number absent from the session ("7 bucăți"), another product's pack ("8 bucăți" in a Spontex session), a substring of a longer number ("8 bucăți" vs the session's "18 bucati").
+- **Stock form (A9):** `Avem în stoc 3 culori.` → no claim (the `stoc … N` form no longer reads "stoc 3"); `Mărimea 42 în stoc.` → no claim (bare `N în stoc`, no verb); `Produsul este în stoc, 5 bucăți.` → claim 5 (the `N bucăți` adjacency is unchanged). The verb form itself (`N e/este în stoc`) is **not** pinned by a new row: see "Conflict" below.
+- **Finding 2 (normalized once):** `SessionKnowledge.texts` holds each learnt tool result in `normalize` form (a fixed point of `normalize`); `GuardFacts.session_text` is that text joined, and `check_reply` only searches it: it never iterates, translates, case-folds or splits it, and never passes it whole to `unicodedata.normalize` (spy: a `str` subclass plus a `unicodedata.normalize` wrapper; no timing). The session text still makes names and brands known (the spy test's reply passes only through it).
+
+| # | Ticket | Point | File | Test(s) | Red reason before the fix |
+|---|---|---|---|---|---|
+| R1 | GH-21 | "adidași" is not Adidas | `test_guard.py` | `test_adidasi_is_not_the_adidas_brand` | `[Violation(kind='unseen_brand', value='Adidas')] == []` |
+| R2 | GH-21 | "lumină" is not Luminarc (empty session and with Nike known) | `test_guard.py` | `test_lumina_is_not_the_luminarc_brand` | `[Violation(kind='unseen_brand', value='Luminarc')] == []` |
+| R3 | GH-21 | A real unseen brand still caught (Adidas, ADIDAS, Luminarc, Luminark) | `test_guard.py` | `test_unseen_brand_still_caught_after_tuning[4]` | **green by design** (guard against over-tuning) |
+| R4 | GH-21 | Pack phrases quoted from the session pass | `test_guard.py` | `test_stock_phrase_quoted_from_the_session_is_not_a_claim[Vileda, Gillette, Spontex, Bref]` | each quoted phrase is a `stock` violation (e.g. `Violation(kind='stock', value='8 bucăți')`) |
+| R5 | GH-21 | A number not in the session is still a claim, in the same reply | `test_guard.py` | `test_stock_number_not_in_the_session_still_checked[4]` | `['stock', 'stock'(, 'stock')] == ['stock']` (the quoted phrases also flagged) |
+| R6 | GH-21 | Another product's pack is a claim; whole words only | `test_guard.py` | `test_stock_phrase_quoted_from_another_product_is_a_claim`, `test_stock_phrase_in_session_matches_whole_words` | **green by design** (guards) |
+| R7 | GH-21 | Stock form tuned (extraction) | `test_guard.py` | `test_stock_claims_tuned[3]` | `[3] == []`, `[42] == []`; the `5 bucăți` row green by design |
+| R8 | GH-21 | Stock form tuned (check) | `test_guard.py` | `test_stock_form_tuned_no_violation[2]`, `test_stock_form_tuned_still_a_violation` | `Violation(kind='stock', value='stoc 3')`, `Violation(kind='stock', value='42 în stoc')`; the last green by design |
+| R9 | GH-21 | Finding 2: `check_reply` does not normalize the session text again | `test_guard.py` | `test_session_text_is_not_normalized_again` | `['translate'] == []` (`_scan` calls `normalize(facts.session_text)`) |
+| R10 | GH-21 | Finding 2: knowledge texts stored normalized | `test_orchestrator.py` | `test_knowledge_texts_are_stored_normalized` | `'{"type": "quoted_data", …' == 'type quoted data source product …'` (stored with `fold` only) |
+
+Red evidence (2026-11-29, Docker running, branch at 5d04a03 plus these tests): `uv run pytest -q` → **16 failed, 1851 passed** in 218 s (re-run of `test_guard.py` + `test_orchestrator.py` after the import-order and docstring touch-ups: 16 failed, 397 passed). The 16 failures are exactly R1, R2, R4 (4), R5 (4), R7 (2), R8 (2), R9, R10; every other test passes. `ruff check`, `ruff format --check`, `mypy` clean.
+
+Satisfiable together with every existing assertion: a throwaway guard in the scratchpad (outside the repo, not committed) with the brand length rule, `adidas` exact, the quoted-phrase skip, `session_text` used as-is, `normalize(content)` in `_learn`, and the stock regex narrowed as in "Conflict" option (b) passes `test_guard.py` 360/360 and `test_orchestrator.py` 53/53.
+
+**Conflict with existing assertions (decision (3), for the user):** read literally, "the `stoc … N` form is dropped and `N în stoc` needs a verb (`e`/`este`)" contradicts existing rows of `test_stock_claims` (unchanged):
+- `("Stoc: 7.", [7])` and `("Stocul este de 7.", [7])`: a dropped `stoc … N` form reads neither.
+- `("Avem 12 în stoc.", [12])` and `("Sunt 5 pe stoc.", [5])`: the verb sits before N and is not `e`/`este`.
+- `("Fierbătorul Philips Seria 5000 e în stoc.", [])`: if `N e în stoc` is a claim, this reads 5000.
+Options: (a) the user OKs changing those rows to the literal rule; (b) keep them, and the rule becomes: drop only the bare `stoc N` (keep `stoc: N` and `stoc(ul) e/este (de) N`), and `N (în|pe) stoc` is a claim only right after a verb (`avem`, `are`, `sunt`, `e`, `este`); `Seria 5000 e în stoc` and `Mărimea 42 e în stoc` stay non-claims. The new rows above hold under both. The conductor's "5 sunt în stoc" row is not written until this is settled (`sunt` after N is neither `e`/`este` nor a verb before N).
+
 ## Not automated
 | Acceptance point | Why | Covered by |
 |---|---|---|

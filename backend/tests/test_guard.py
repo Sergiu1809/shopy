@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import unicodedata
 from collections.abc import Iterable, Sequence
 from functools import cache
 from pathlib import Path
@@ -31,6 +32,7 @@ from app.agent.guard import (
     extract_amounts,
     extract_stock_claims,
     fold,
+    normalize,
 )
 from app.agent.reply import AgentReply
 
@@ -609,3 +611,187 @@ def test_violation_is_a_value_object() -> None:
 
     assert isinstance(violation, Violation)
     assert violation == Violation(kind=violation.kind, value=violation.value)
+
+
+# --- review round 1: A7/A9 tuned (user, 2026-11-29: "da") -----------------------------
+# Measured on the real seed by the reviewer. (1) A fuzzy brand match counts only when
+# the matched window is at least as long as the brand; "adidas" matches exactly only.
+# (2) A stock-shaped phrase whose folded text occurs in this session's tool results is
+# quoted data, not a claim. (3) `stoc … N` is dropped; a bare `N în stoc` is no claim.
+# `session_text` is passed in the stored form: `normalize` of each tool result.
+
+
+def seed_ids(brand: str) -> set[int]:
+    return {e.id for e in seed_catalog() if e.brand == brand}
+
+
+def seed_session_text(*ids: int) -> str:
+    """The session text as the orchestrator stores it: each product, normalized."""
+    products = seed_products()
+    return "\n".join(
+        normalize(json.dumps(products[i - 1], ensure_ascii=False)) for i in ids
+    )
+
+
+def test_adidasi_is_not_the_adidas_brand() -> None:
+    """Romanian "adidași" (sneakers) is not Adidas: "adidas" matches exactly only."""
+    speech = "Am găsit doi adidași Nike pentru tine."
+
+    assert scan(speech, known=seed_ids("Nike")) == []
+    assert "Adidas" not in {v.value for v in scan(speech)}
+
+
+def test_lumina_is_not_the_luminarc_brand() -> None:
+    """The word "lumină" (6 letters) is shorter than "luminarc" (8): no brand match."""
+    assert scan("Lampa dă o lumină caldă.") == []
+    assert scan("Lampa dă o lumină caldă.", known=seed_ids("Nike")) == []
+
+
+@pytest.mark.parametrize(
+    ("speech", "brand"),
+    [
+        ("Îți recomand Adidas Ultraboost.", "Adidas"),
+        ("Îți recomand ADIDAS Ultraboost.", "Adidas"),
+        ("Avem și un set Luminarc.", "Luminarc"),
+        ("Avem și un set Luminark.", "Luminarc"),  # as long as the brand: fuzzy
+    ],
+)
+def test_unseen_brand_still_caught_after_tuning(speech: str, brand: str) -> None:
+    violations = scan(speech, known=seed_ids("Nike"))
+
+    assert [(v.kind, v.value) for v in violations] == [("unseen_brand", brand)]
+
+
+# Each speech quotes a variant attribute of its product (`pack: "N bucăți"`, as the
+# tool result shows it); no stock value of the product equals N.
+QUOTED_PACKS = [
+    (
+        "Vileda Microfibre Colors",
+        "Lavetele Vileda vin în pachete de 4 bucăți sau 8 bucăți.",
+    ),
+    ("Gillette Mach3", "Varianta de 8 bucăți costă 79,99 lei."),
+    ("Spontex Stop Grăsime", "Bureții vin câte 2 bucăți sau 10 bucăți."),
+    ("Bref Power Aktiv Lemon", "Varianta de 3 bucăți costă 22,99 lei."),
+]
+
+
+def pack_facts(name: str) -> dict[str, Any]:
+    product_id = seed_id(name)
+    variants = seed_products()[product_id - 1]["variants"]
+    return {
+        "known": {product_id},
+        "session_text": seed_session_text(product_id),
+        "prices": {v["price_minor"] for v in variants},
+        "stocks": {v["stock"] for v in variants},
+    }
+
+
+@pytest.mark.parametrize(("name", "speech"), QUOTED_PACKS)
+def test_stock_phrase_quoted_from_the_session_is_not_a_claim(
+    name: str, speech: str
+) -> None:
+    assert scan(speech, **pack_facts(name)) == []
+
+
+@pytest.mark.parametrize(("name", "speech"), QUOTED_PACKS)
+def test_stock_number_not_in_the_session_still_checked(name: str, speech: str) -> None:
+    violations = scan(f"{speech} Mai sunt 7 bucăți în stoc.", **pack_facts(name))
+
+    assert [v.kind for v in violations] == ["stock"]
+    assert "7" in str(violations[0].value)
+
+
+def test_stock_phrase_quoted_from_another_product_is_a_claim() -> None:
+    """Spontex comes in 2 and 10 pieces: "8 bucăți" is not in this session."""
+    violations = scan(
+        "Varianta de 8 bucăți e la reducere.", **pack_facts("Spontex Stop Grăsime")
+    )
+
+    assert [v.kind for v in violations] == ["stock"]
+    assert "8" in str(violations[0].value)
+
+
+def test_stock_phrase_in_session_matches_whole_words() -> None:
+    """The session's "18 bucati" does not make "8 bucăți" quoted data."""
+    violations = check("Mai sunt 8 bucăți.", session_text="setul are 18 bucati")
+
+    assert [v.kind for v in violations] == ["stock"]
+
+
+@pytest.mark.parametrize(
+    ("text", "values"),
+    [
+        ("Avem în stoc 3 culori.", []),  # `stoc … N` dropped
+        ("Mărimea 42 în stoc.", []),  # bare `N în stoc`: no verb
+        ("Produsul este în stoc, 5 bucăți.", [5]),  # `N bucăți` unchanged
+    ],
+)
+def test_stock_claims_tuned(text: str, values: list[int]) -> None:
+    assert stock_values(text) == values
+
+
+@pytest.mark.parametrize("speech", ["Avem în stoc 3 culori.", "Mărimea 42 în stoc."])
+def test_stock_form_tuned_no_violation(speech: str) -> None:
+    assert check(speech, stocks={30}) == []
+
+
+def test_stock_form_tuned_still_a_violation() -> None:
+    violations = check("Produsul este în stoc, 5 bucăți.", stocks={30})
+
+    assert [v.kind for v in violations] == ["stock"]
+
+
+class _SpyText(str):
+    """A session text that records being taken apart (iterated, translated, folded)."""
+
+    used: list[str]
+
+    def __new__(cls, value: str) -> _SpyText:
+        spy = super().__new__(cls, value)
+        spy.used = []
+        return spy
+
+    def translate(self, table: Any) -> str:
+        self.used.append("translate")
+        return super().translate(table)
+
+    def __iter__(self) -> Any:
+        self.used.append("iter")
+        return super().__iter__()
+
+    def casefold(self) -> str:
+        self.used.append("casefold")
+        return super().casefold()
+
+    def lower(self) -> str:
+        self.used.append("lower")
+        return super().lower()
+
+    def split(self, *args: Any, **kwargs: Any) -> list[str]:
+        self.used.append("split")
+        return super().split(*args, **kwargs)
+
+
+def test_session_text_is_not_normalized_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Finding 2: the session text is stored normalized once (when a tool result is
+    learnt); `check_reply` only searches it, never folds or splits it again."""
+    session_text = _SpyText(seed_session_text(seed_id("Gillette Mach3")))
+    whole_text_folds: list[str] = []
+    real_normalize = unicodedata.normalize
+
+    def spy_normalize(form: Any, text: str) -> str:
+        if len(text) > 1 and text in session_text:
+            whole_text_folds.append(text[:40])
+        return real_normalize(form, text)
+
+    monkeypatch.setattr(unicodedata, "normalize", spy_normalize)
+
+    violations = check(
+        "Lamele de rezervă Gillette Mach3 sunt bune.",
+        session_text=session_text,
+        catalog=seed_catalog(),
+    )
+
+    assert violations == []  # found in the session text: the search still works
+    assert session_text.used == []
+    assert whole_text_folds == []
