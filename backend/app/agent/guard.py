@@ -33,7 +33,7 @@ NOT_SCANNED_BRANDS = frozenset({"pur", "hobby"})
 POLICY_AMOUNTS = frozenset({SHIPPING_FEE_MINOR, FREE_SHIPPING_THRESHOLD_MINOR})
 # Kept in a word: letters, digits, `&` ("H&M") and the apostrophe ("Levi's").
 _WORD_SYMBOLS = frozenset("&'")
-_APOSTROPHES = str.maketrans({"’": "'", "‘": "'"})
+_APOSTROPHES = str.maketrans({"\u2019": "'", "\u2018": "'"})
 
 
 @dataclass(frozen=True)
@@ -122,7 +122,7 @@ _catalog_form = lru_cache(maxsize=4096)(normalize)
 
 # --- money (N3, A8) -------------------------------------------------------------------
 
-_SPACES = str.maketrans({" ": " ", " ": " ", " ": " "})
+_SPACES = str.maketrans({"\u00a0": " ", "\u202f": " ", "\u2009": " "})
 _NUMBER = r"(?<![\w.,])(?<!\d[.,])(\d{1,3}(?:[. ]\d{3})+|\d+)(?:[,.](\d{1,2}))?(?![\d])"
 _AMOUNT = re.compile(
     rf"{_NUMBER}[ ]*(?:de[ ]+)?(?:lei|leu|ron)\b"
