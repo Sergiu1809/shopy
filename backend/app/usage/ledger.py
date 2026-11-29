@@ -22,6 +22,10 @@ class ConfigError(Exception):
     """A missing or invalid cost setting: no paid call until it is fixed."""
 
 
+class CostCapReached(Exception):
+    """The global daily cap is reached: no paid call until the next UTC day (D-019)."""
+
+
 def _decimal(raw: str) -> Decimal | None:
     try:
         value = Decimal(raw)

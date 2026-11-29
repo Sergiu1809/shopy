@@ -5,7 +5,7 @@
 > whoever changes the structure. The code wins: when this page is wrong, fix it.
 <!-- graffino-agentic:end -->
 
-> **Status 2026-11-19:** P0 skeleton exists (GH-1): Compose services, `GET /health`,
+> **Status 2026-11-29:** P0 skeleton exists (GH-1): Compose services, `GET /health`,
 > an idle worker, an empty web shell, CI. P1a database layer (GH-3): async SQLAlchemy
 > models for 11 tables in `backend/app/models/`, Alembic revision `0001` in
 > `backend/migrations/`. P1b authentication and roles (GH-4): `/auth/*` and `GET /me`
@@ -17,7 +17,10 @@
 > `backend/app/schemas/catalog.py`. P2a reindex outbox, worker, chunking and
 > embeddings (GH-13, 2026-11-26): `kb_chunks`, `reindex_outbox`, `usage_ledger`
 > (revision `0002`), `backend/app/indexing/`, `backend/app/usage/`, the real worker
-> in `backend/worker/` and `make reindex`; no search yet (GH-14). Everything else on
+> in `backend/worker/` and `make reindex`. P2b hybrid search (GH-14, 2026-11-29):
+> revision `0003` (text search configuration `romanian_unaccent`, generated
+> `kb_chunks.tsv`, HNSW cosine index) and `backend/app/search/` (no route; P3 tools
+> call it). Everything else on
 > this page is still the target from `shopy_brief.md` §5–§6, §11, §12. Update it as
 > each phase lands.
 
@@ -60,7 +63,7 @@ holds everything. Locally all runs in Docker Compose; production is Railway or F
 | schemas | `backend/app/schemas/` | Pydantic request and response bodies (PATTERN-006) | — |
 | agent | `backend/app/agent/` | orchestrator, tools, prompts, output guard, confirmation classifier | LLM, search, orders, usage |
 | orders | `backend/app/orders/` | state machine, proposals, pricing | db, payments, mail |
-| search | `backend/app/search/` | hybrid search with RRF | db, embeddings |
+| search | `backend/app/search/` | `hybrid_search` (no route; used by the P3 tools): `schemas.py` (`SearchQuery` input, `ProductHit` output), `embedding.py` (query normalization, per-session `QueryEmbeddingCache`, cost gate and ledger row), `service.py` (full-text and vector arms, RRF k = 60, filters, grouping, live variants) | db, embeddings, usage |
 | indexing | `backend/app/indexing/` | `outbox.py` (enqueue one source or a full reindex, in the caller's transaction), `chunking.py` (pure chunk text rules and `content_hash`), `embeddings.py` (provider interface, OpenAI provider, vector checks) | db, OpenAI embeddings |
 | voice | `backend/app/voice/` | STT, TTS, sentence splitter, number normalizer | OpenAI, Azure |
 | payments | `backend/app/payments/` | Stripe service | Stripe |
@@ -90,13 +93,18 @@ holds everything. Locally all runs in Docker Compose; production is Railway or F
 2. Worker claims the oldest due row (`FOR UPDATE SKIP LOCKED`) and holds it through one embedding call per source; it rebuilds that source's chunks, reuses vectors of unchanged hashes (no call), swaps chunks atomically, marks done. A missing source loses its chunks.
 3. Before a paid call: model, key, price and the global daily cap (no call: the row stays pending, no attempt counted). After it: one `usage_ledger` row in its own transaction. Failures count an attempt in their own transaction; backoff 30 s × 2^(attempts−1), given up after 5.
 
+**Search** (brief §11, D-005; GH-14)
+1. The query is normalized (NFC, trimmed, whitespace collapsed) and embedded: the caller's per-session cache first; else model, key, price and the daily cap are checked (a typed error, no call), one paid call, one `usage_ledger` row in its own transaction.
+2. One REPEATABLE READ transaction with `hnsw.ef_search = 100` and a strict iterative scan: the full-text arm (terms OR-ed, `ts_rank_cd`) and the vector arm (cosine) each take their top 100 of the store's product and reviews chunks, unfiltered; RRF (k = 60) per chunk.
+3. Then the filters (category, brand, one variant meeting price, stock and attributes together), grouping by product (best chunk's score, ties to the lower id, at most `limit`), and live product and variant fields.
+
 ## State and storage
 | What | Where | Owner | Notes |
 |---|---|---|---|
 | Catalog, users, carts, proposals, orders, confirmations | Postgres | api | money in minor units (PATTERN-001); Alembic only |
-| Chunks and embeddings | Postgres `kb_chunks` | worker | vector(1536); no prices or stock; HNSW index and `tsv` fill come with GH-14 |
+| Chunks and embeddings | Postgres `kb_chunks` | worker | vector(1536) with an HNSW `vector_cosine_ops` index (pgvector defaults); `tsv` generated from `text` on `romanian_unaccent` (Postgres fills it); no prices or stock |
 | Reindex jobs | Postgres `reindex_outbox` | api and seed write, worker consumes | done rows stay; duplicates allowed |
-| Usage and cost | Postgres `usage_ledger` | worker (embeddings); api from P3 | EUR `numeric(12,8)` |
+| Usage and cost | Postgres `usage_ledger` | worker and search (embeddings); api from P3 | EUR `numeric(12,8)` |
 | Product images | MinIO (local) / R2 (prod) | api | by `storage_key` |
 | Transcripts | Postgres `messages` | api | 90 days, no audio (D-020) |
 | Card data | Stripe only | Stripe | we store ID, brand, last4, expiry (D-016) |

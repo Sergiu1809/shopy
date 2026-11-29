@@ -15,6 +15,8 @@ from app.models.indexing import EMBEDDING_DIM as EMBEDDING_DIM
 
 # Seconds per request; the SDK's own retries stay at their default (A10).
 OPENAI_TIMEOUT_SECONDS = 60
+# EUR per 1M tokens (PATTERN-011): read by the worker and by search.
+PRICE_VARIABLE = "PRICE_OPENAI_EMBEDDING_EUR_PER_1M_TOKENS"
 
 
 class EmbeddingError(Exception):

@@ -27,6 +27,7 @@
 - **Rejected:** Cross-session memory (non-goal).
 - **Evidence:** shopy_brief.md §2, §10.1, §20
 - **Source:** user (project brief §20) · confidence high
+- **Confirmed:** 2026-11-29
 
 ## D-019 · Cost control with a usage ledger and caps
 - **Status:** approved

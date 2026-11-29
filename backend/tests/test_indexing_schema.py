@@ -131,13 +131,17 @@ async def test_cost_is_numeric_12_8_and_units_bigint(session: AsyncSession) -> N
     assert units == "bigint"
 
 
-async def test_a_chunk_without_tsv_is_valid(session: AsyncSession) -> None:
+async def test_tsv_is_generated_from_text(session: AsyncSession) -> None:
+    # GH-14 (B3, A1): tsv is generated from text with romanian_unaccent.
     chunk = await insert_chunk(session, await make_store(session))
 
-    tsv_null = await scalar(
-        session, "SELECT tsv IS NULL FROM kb_chunks WHERE id = :id", id=chunk
+    generated = await scalar(
+        session,
+        "SELECT tsv IS NOT NULL AND tsv = to_tsvector('romanian_unaccent', text)"
+        " FROM kb_chunks WHERE id = :id",
+        id=chunk,
     )
-    assert tsv_null is True
+    assert generated is True
 
 
 async def test_a_1535_dimension_embedding_is_refused(session: AsyncSession) -> None:

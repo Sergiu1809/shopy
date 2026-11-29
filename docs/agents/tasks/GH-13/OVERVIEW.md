@@ -5,7 +5,7 @@ parent:
 covers: []
 delivered_in:
 title: "P2a: Reindex outbox, worker, chunking and embeddings"
-status: in-review
+status: done
 lane: full
 branch: feat/reindex-worker-GH-13
 pr: https://github.com/Sergiu1809/shopy/pull/16
@@ -66,7 +66,7 @@ index status). Ticket: https://github.com/Sergiu1809/shopy/issues/13
 - **Verify with:** `cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run python -m seed.validate_catalog && uv run pytest` (DB tests need Docker) · `python3 docs/agents/tools/ledger-lint.py` · MT-002 (below; manual, developer only)
 
 ## Resume here ⏯
-In review: PR #16 marked ready on 2026-11-29; MT-002 passed. Merging is the developer's; then move GH-13 to done in STATE.
+Done: PR #16 merged on 2026-11-29. Nothing left.
 
 ## Summary of work so far
 - 2026-11-26 — Product owner coverage report; gate A answered: every recommendation (B1–B6, N1–N14) accepted.
@@ -76,6 +76,7 @@ In review: PR #16 marked ready on 2026-11-29; MT-002 passed. Merging is the deve
 - 2026-11-26 — review round 1: pass with 5 nits; images build in Docker; SIGTERM checked live.
 - 2026-11-29 — gate C: N2 worker `restart: unless-stopped`, N3 `httpx2` dev dependency, N4 dead guard branch removed (5089c96); N1 kept; PATTERN-010/011/012 re-confirmed (39b9a27); 715 passed.
 - 2026-11-29 — MT-002 passed (developer; existing db + `make reindex`); PR body filled; PR #16 marked ready; GH-13 in review.
+- 2026-11-29 — PR #16 merged by the developer; done.
 
 ## Approach
 See `PLAN.md` (planner, 2026-11-26; awaiting gate B). Tests: `TESTS.md` (test author).

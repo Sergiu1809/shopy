@@ -8,6 +8,7 @@
 - **Rejected:** Pure vector search.
 - **Evidence:** shopy_brief.md §11, §20
 - **Source:** user (project brief §20) · confidence high
+- **Confirmed:** 2026-11-29
 
 ## D-006 · Incremental reindexing through a transactional outbox
 - **Status:** approved

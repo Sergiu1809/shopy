@@ -1,4 +1,4 @@
-"""The search index and its outbox (GH-13; brief §7, §11; D-006, PATTERN-010)."""
+"""The search index and its outbox (GH-13, GH-14; brief §7, §11; D-006, PATTERN-010)."""
 
 from datetime import datetime
 
@@ -6,9 +6,11 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    Computed,
     DateTime,
     ForeignKey,
     Identity,
+    Index,
     Integer,
     Text,
     UniqueConstraint,
@@ -32,6 +34,14 @@ class KbChunk(Base):
         ),
         # One chunk set per source; the worker replaces it whole (A1).
         UniqueConstraint("source_type", "source_id", "chunk_index"),
+        # Cosine distance for the vector arm; pgvector's default m and
+        # ef_construction (GH-14 N6). Named ix_kb_chunks_embedding by the convention.
+        Index(
+            None,
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -44,8 +54,12 @@ class KbChunk(Base):
     chunk_index: Mapped[int] = mapped_column(Integer)
     text: Mapped[str] = mapped_column(Text)
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIM))
-    # Filled by GH-14, which owns the text search configuration (B5).
-    tsv: Mapped[str | None] = mapped_column(TSVECTOR)
+    # Generated from `text` by Postgres (GH-14 B3); the worker never writes it. The
+    # configuration `romanian_unaccent` exists only in migration 0003.
+    tsv: Mapped[str] = mapped_column(
+        TSVECTOR,
+        Computed("to_tsvector('romanian_unaccent'::regconfig, text)", persisted=True),
+    )
     # products.version or store_policies.version; NULL for reviews (N2).
     source_version: Mapped[int | None] = mapped_column(Integer)
     content_hash: Mapped[str] = mapped_column(Text)
