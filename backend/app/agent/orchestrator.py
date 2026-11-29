@@ -158,6 +158,7 @@ class _TurnFacts:
 
     prices: set[int] = field(default_factory=set)
     stocks: set[int] = field(default_factory=set)
+    texts: list[str] = field(default_factory=list)  # `normalize`d, as in knowledge
 
 
 def _learn(content: str, known: SessionKnowledge, facts: _TurnFacts) -> None:
@@ -166,7 +167,9 @@ def _learn(content: str, known: SessionKnowledge, facts: _TurnFacts) -> None:
         return
     data = envelope.get("data")
     known.ids.update(_product_ids(str(envelope.get("source")), data))
-    known.texts.append(normalize(content))
+    text = normalize(content)
+    known.texts.append(text)
+    facts.texts.append(text)
     facts.prices.update(_values(data, "price_minor"))
     facts.stocks.update(_values(data, "stock"))
 
@@ -210,6 +213,7 @@ async def _guard_facts(
         existing_ids=named & {entry.id for entry in catalog},
         known_ids=set(known.ids),
         session_text="\n".join(known.texts),
+        turn_text="\n".join(facts.texts),
         catalog=catalog,
         prices=set(facts.prices),
         stocks=set(facts.stocks),

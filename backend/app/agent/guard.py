@@ -11,10 +11,11 @@ parsed reply against what the orchestrator gathered (`GuardFacts`):
 - money: each amount (digits next to `lei`, `leu`, `RON`, or `… lei și … bani`) must
   equal, in bani, a price in this turn's tool results or a policy constant;
 - stock: a number right before `bucată/bucăți/buc.`, `N (în|pe) stoc` right after a
-  verb (`avem`, `are`, `sunt`, `e`, `este`), or `stoc: N` / `stoc(ul) e/este (de) N`
-  must equal a stock value in this turn's tool results, unless the phrase is part of
-  a matched catalog name or occurs, as whole words, in this session's tool results
-  (quoted data, such as a variant's `pack: "8 bucăți"`).
+  verb (`avem`, `are`, `sunt`, `e`, `este`) or after `mai`/`doar`/`numai`/`încă`
+  (with or without the verb), or `stoc: N` / `stoc(ul) e/este (de) N` must equal a
+  stock value in this turn's tool results, unless the phrase is part of a matched
+  catalog name or occurs, as whole words, in this turn's tool results (quoted data,
+  such as a variant's `pack: "8 bucăți"`).
 Known limit: an invented name that resembles no catalog name is not caught.
 """
 
@@ -55,6 +56,7 @@ class GuardFacts:
     existing_ids: set[int]  # of the ids the reply names, those in the store
     known_ids: set[int]  # every product id in this session's tool results
     session_text: str  # this session's tool results, each `normalize`d, one per line
+    turn_text: str  # this turn's tool results, the same form
     catalog: list[CatalogEntry]  # every product of the store
     prices: set[int]  # every `price_minor` in this turn's tool results
     stocks: set[int]  # every `stock` in this turn's tool results
@@ -170,9 +172,13 @@ def extract_amounts(text: str) -> list[Amount]:
 
 # Option (b), user 2026-11-29: the bare `stoc N` ("Avem în stoc 3 culori") is no
 # claim; `N în stoc` is one only right after a verb ("Mărimea 42 în stoc" is not).
+# Review round 2, user 2026-11-30: `mai`/`doar`/`numai`/`încă` may sit between the
+# verb and N ("Mai avem doar 3 în stoc"), or stand before N alone ("Doar 3 în stoc").
+_ADVERB = r"(?:mai|doar|numai|încă|inca)"
 _STOCK = re.compile(
     r"(?<![\w.,])(\d+)[ ]+(?:de[ ]+)?(?:bucată|bucata|bucăți|bucati|buc\.)"
-    r"|\b(?:avem|are|sunt|e|este)[ ]+(\d+)[ ]+(?:(?:în|in|pe)[ ]+)?stoc\b"
+    rf"|(?<![\w])(?:(?:avem|are|sunt|e|este)(?:[ ]+{_ADVERB})*|{_ADVERB})"
+    r"[ ]+(\d+)[ ]+(?:(?:în|in|pe)[ ]+)?stoc\b"
     r"|\bstoc(?:ul)?(?:[ ]*:[ ]*|[ ]+(?:este|e)[ ]+(?:de[ ]+)?)(\d+)(?![\d,.]\d)",
     re.IGNORECASE,
 )
@@ -271,12 +277,14 @@ def check_reply(reply: AgentReply, facts: GuardFacts) -> list[Violation]:
         elif product_id not in facts.known_ids:
             add("unseen_product", str(product_id))
 
-    def in_session(*texts: str) -> bool:
-        """Whole words of the session text, searched as stored (never re-folded)."""
+    def in_text(stored: str, *texts: str) -> bool:
+        """Whole words of a stored text, searched as stored (never re-folded)."""
         return any(
-            re.search(rf"(?<!\S){re.escape(text)}(?!\S)", facts.session_text)
-            for text in texts
+            re.search(rf"(?<!\S){re.escape(text)}(?!\S)", stored) for text in texts
         )
+
+    def in_session(*texts: str) -> bool:
+        return in_text(facts.session_text, *texts)
 
     speech = reply.speech
     words = _words(speech)
@@ -302,8 +310,8 @@ def check_reply(reply: AgentReply, facts: GuardFacts) -> list[Violation]:
         start, end = claim.span
         if any(a <= start and end <= b for a, b in name_spans):
             continue
-        if in_session(normalize(claim.text)):
-            continue  # quoted data, such as a variant's `pack: "8 bucăți"` (A9)
+        if in_text(facts.turn_text, normalize(claim.text)):
+            continue  # quoted this turn, such as a variant's `pack: "8 bucăți"` (A9)
         if claim.value not in facts.stocks:
             add("stock", claim.text)
     return violations
