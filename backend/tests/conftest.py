@@ -405,7 +405,8 @@ def _no_real_anthropic_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
             raise
         yield
         return
-    monkeypatch.setattr(anthropic, "AsyncAnthropic", _forbidden_anthropic_client)
+    # The provider module is imported first, so its name binds the real class
+    # whichever test file runs first, and the patch below restores it after.
     try:
         from app.agent import llm
     except ModuleNotFoundError as exc:
@@ -414,6 +415,7 @@ def _no_real_anthropic_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
             raise
     else:
         monkeypatch.setattr(llm, "AsyncAnthropic", _forbidden_anthropic_client)
+    monkeypatch.setattr(anthropic, "AsyncAnthropic", _forbidden_anthropic_client)
     yield
 
 

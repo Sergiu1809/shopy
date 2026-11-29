@@ -7,6 +7,8 @@ inject a stub (`tests/stubs.py`) or a fake client; the real client is never buil
 a test (PATTERN-019).
 """
 
+from __future__ import annotations
+
 from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
