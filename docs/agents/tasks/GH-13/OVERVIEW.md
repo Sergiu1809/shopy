@@ -12,7 +12,7 @@ pr: https://github.com/Sergiu1809/shopy/pull/16
 design_refs: []
 summary: "kb_chunks, reindex_outbox, minimal usage_ledger; outbox rows from admin routes and the seed; async worker chunks and embeds changed sources only"
 created: 2026-11-26 21:35
-updated: 2026-11-26 21:30
+updated: 2026-11-29
 ---
 
 # GH-13 — P2a: Reindex outbox, worker, chunking and embeddings
@@ -66,7 +66,7 @@ index status). Ticket: https://github.com/Sergiu1809/shopy/issues/13
 - **Verify with:** `cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run python -m seed.validate_catalog && uv run pytest` (DB tests need Docker) · `python3 docs/agents/tools/ledger-lint.py` · MT-002 (below; manual, developer only)
 
 ## Resume here ⏯
-Built and reviewed (round 1: pass, nits only); 715 passed. At gate C: the user decides the nits, runs MT-002 (real OpenAI key), re-confirms PATTERN-010/011/012, and says when to mark PR #16 ready. See `log_2026-11-26_2130.md`.
+At gate C. Nits N2–N4 fixed, N1 kept (user); PATTERN-010/011/012 re-confirmed; 715 passed. Left: the user runs MT-002 (real OpenAI key) and says when to mark PR #16 ready. See `log_2026-11-29_1200.md`.
 
 ## Summary of work so far
 - 2026-11-26 — Product owner coverage report; gate A answered: every recommendation (B1–B6, N1–N14) accepted.
@@ -74,6 +74,7 @@ Built and reviewed (round 1: pass, nits only); 715 passed. At gate C: the user d
 - 2026-11-26 — tests first: 111 tests, 168 cases, red; A11 additions to test_migrations/test_schema; MT-002 queued (b8a347f).
 - 2026-11-26 — builder: 0002, outbox hooks, chunking, provider, ledger, worker, make reindex, docs, PATTERN-018/019 (3884147..e60bcf2); 715 passed; 0 assertions changed; 2 mechanical test fixes (b1f4dde).
 - 2026-11-26 — review round 1: pass with 5 nits; images build in Docker; SIGTERM checked live.
+- 2026-11-29 — gate C: N2 worker `restart: unless-stopped`, N3 `httpx2` dev dependency, N4 dead guard branch removed (5089c96); N1 kept; PATTERN-010/011/012 re-confirmed (39b9a27); 715 passed.
 
 ## Approach
 See `PLAN.md` (planner, 2026-11-26; awaiting gate B). Tests: `TESTS.md` (test author).
@@ -91,6 +92,7 @@ See `PLAN.md` (planner, 2026-11-26; awaiting gate B). Tests: `TESTS.md` (test au
 | add/modify | backend/worker/process.py, __main__.py, reindex_all.py | the worker |
 | modify | backend/app/api/admin.py, backend/seed/seed.py | outbox hooks |
 | modify | backend/pyproject.toml, uv.lock, Makefile, .env.example | deps, `make reindex`, price name |
+| modify | docker-compose.yml | worker `restart: unless-stopped` (N2) |
 | modify | AGENTS.md, docs/agents/ARCHITECTURE.md, PATTERNS.md, CONTRACTS.md, MANUAL-TESTS.md | docs, PATTERN-018/019, MT-002 |
 
 ## Manual verification 🔧
