@@ -5,7 +5,7 @@ parent:
 covers: []
 delivered_in:
 title: "P2b: Hybrid search"
-status: in-progress
+status: in-review
 lane: full
 branch: feat/hybrid-search-GH-14
 pr: https://github.com/Sergiu1809/shopy/pull/17
@@ -106,7 +106,7 @@ https://github.com/Sergiu1809/shopy/issues/14
 - **Verify with:** `cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run python -m seed.validate_catalog && uv run pytest` (DB tests need Docker) · focused: `uv run pytest tests/test_migrations.py tests/test_schema.py tests/test_indexing_schema.py tests/test_search_schema.py tests/test_search_query.py tests/test_query_embedding.py tests/test_search.py tests/test_search_injection.py tests/test_worker.py tests/test_seed_validate.py` · `python3 docs/agents/tools/ledger-lint.py`
 
 ## Resume here ⏯
-At gate C. Built and reviewed (round 1: pass with findings; the should-fix done in e68bba3); 950 passed. Nits decided (variant-less products stay with Q-017; PATTERNS.md split in a separate chore ticket, text awaiting the user's OK). Left: the user says when to mark PR #17 ready. See `log_2026-11-29_1530.md`.
+In review: PR #17 marked ready on 2026-11-29. Merging is the developer's; then move GH-14 to done in STATE (first commit of the next ticket).
 
 ## Summary of work so far
 - 2026-11-29 — Product owner coverage report; gate A answered: every recommendation (B1–B6, N1–N12) accepted; no subtasks. Q-016 narrowed to numeric range filters.
@@ -114,6 +114,7 @@ At gate C. Built and reviewed (round 1: pass with findings; the should-fix done 
 - 2026-11-29 — tests first: 95 tests (236 cases), red; exactly the A1 assertions changed; test #11 forces HNSW with `enable_seqscan=off` and `enable_sort=off` (c012aae).
 - 2026-11-29 — builder: category slugs and CostCapReached (51c9d50), migration 0003 (865e770), `app/search/` (2699d98), 2 mechanical test fixes (8209487), docs and PATTERN-020/021 (853350b); 950 passed; 0 assertions changed.
 - 2026-11-29 — review round 1: pass with findings; should-fix (duplicated `PRICE_*` name) fixed by the builder in e68bba3; 950 passed.
+- 2026-11-29 — gate C: nits decided; GH-18 created (PATTERNS.md split); PR #17 marked ready; GH-14 in review.
 
 ## Approach
 See `PLAN.md` (size M). Migration 0003 adds `romanian_unaccent`, makes `kb_chunks.tsv` a generated NOT NULL column and adds an HNSW cosine index. `app/search/hybrid_search` embeds the normalized query (per-session cache, then config and cap checks, ledger row in its own session; typed errors), then runs one statement: full-text arm (terms OR-ed, `ts_rank_cd`) and vector arm (`ef_search` 100 and strict iterative scan), top 100 each over the store's product and reviews chunks, RRF k = 60, then category, brand and one-variant filters, then grouping by product in Python, then live product and variant details. Assumptions A1–A14 approved at gate B.
@@ -149,7 +150,7 @@ None: search is not on `.github/manual-test-paths`, and the real semantic qualit
 - **2026-11-29 — Gate B: A1–A14 approved** — A1 four existing assertions change (B3); A2 "only stopwords" read as "no lexemes" (Postgres has no Romanian stop-word list); A3 `ef_search` 100 + `iterative_scan = strict_order`; A5 cache first; A7 slugs in app; A8 `CostCapReached` in the ledger. Rejected: a stop-word list now; NUL rejection now (suggestions).
 - **2026-11-29 — Build deviation, closed** — the builder first duplicated the `PRICE_*` name in `app/search/embedding.py`; the reviewer asked for one definition; it lives in `app/indexing/embeddings.py` (e68bba3).
 - **2026-11-29 — Test deviation** — test #11 forces the HNSW index with `enable_sort=off` as well as `enable_seqscan=off`; with seqscan off alone the planner used the store_id index. Stronger than the plan's version (reviewer checked).
-- **2026-11-29 — Gate C nits (user: "accept recomandările")** — a product with no variants never matches a filter: kept, PR Observations, resolved with Q-017; PATTERNS.md split: a separate chore ticket, not this PR.
+- **2026-11-29 — Gate C nits (user: "accept recomandările")** — a product with no variants never matches a filter: kept, PR Observations, resolved with Q-017; PATTERNS.md split: a separate ticket, GH-18 (created with the user's OK).
 - **2026-11-29 — N1–N12 defaults accepted as proposed:**
   - N1: only product and reviews chunks; policies excluded.
   - N2: a product's score is its best chunk's score; ties go to the lower id.

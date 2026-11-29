@@ -15,7 +15,7 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 ## In flight
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
-| GH-14 | P2b: Hybrid search | built, review passed (950 passed, nits); at gate C | feat/hybrid-search-GH-14 | #17 | docs/agents/tasks/GH-14/ |
+| GH-14 | P2b: Hybrid search | in review: PR ready, 950 passed; merge is the developer's | feat/hybrid-search-GH-14 | #17 | docs/agents/tasks/GH-14/ |
 
 ## Recently done (last 10)
 | Ticket | Title | Done | PR |
