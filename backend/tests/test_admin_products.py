@@ -206,6 +206,7 @@ ROUTES = {
     ("post", "/admin/products/{product_id}/variants"),
     ("patch", "/admin/products/{product_id}/variants/{variant_id}"),
     ("delete", "/admin/products/{product_id}/variants/{variant_id}"),
+    ("post", "/admin/products/{product_id}/reindex"),  # GH-15 (A1)
 }
 
 

@@ -112,7 +112,7 @@ Layout from brief §6. P0 skeleton exists (`backend/` app, worker, tests; `web/`
 `docker-compose.yml`, `docker/db/init/`); P1a adds the database layer (GH-3); P1b adds
 authentication and roles (GH-4); P1c adds the catalog and seed (GH-5); P1d adds the admin product
 routes (GH-6); P2a adds the index outbox, worker, chunking and embeddings (GH-13); P2b
-adds hybrid search (GH-14); the other folders arrive with their phases.
+adds hybrid search (GH-14); P2c adds the admin index routes (GH-15); the other folders arrive with their phases.
 - `shopy_brief.md` — the project brief (the brief's §6 layout calls it `PROJECT_BRIEF.md`; this name is kept).
 - `backend/` — FastAPI app (`app/`; models in `app/models/`, engine and `get_session` in `app/db.py`, routers in `app/api/`, auth in `app/auth/`, Pydantic bodies in `app/schemas/`, the error envelope in `app/errors.py`, outbox enqueue, chunk text and the embedding provider in `app/indexing/`, the cost cap and usage ledger in `app/usage/`, hybrid search in `app/search/`), `worker/` (`process.py` one outbox row, `__main__.py` the loop, `reindex_all.py`), Alembic `migrations/` (`alembic.ini`), `seed/` (`catalog.json` and `users.json`, their Pydantic formats in `schema.py`, `validate_catalog.py`, the loader `seed.py`), `tests/`.
 - `web/` — React PWA: `/app` (customer) and `/admin`.

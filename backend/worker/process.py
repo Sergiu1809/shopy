@@ -31,6 +31,7 @@ from app.indexing.embeddings import (
     EmbeddingProvider,
     check_vectors,
 )
+from app.indexing.outbox import MAX_ATTEMPTS as MAX_ATTEMPTS
 from app.models import (
     Category,
     KbChunk,
@@ -51,7 +52,6 @@ from app.usage.ledger import (
 
 log = logging.getLogger("worker.process")
 
-MAX_ATTEMPTS = 5
 # A failed row is due again at locked_at + 30 s × 2^(attempts − 1) (N5).
 BACKOFF_BASE_SECONDS = 30
 # The loop's wait when nothing is due or the due row is blocked (N7).

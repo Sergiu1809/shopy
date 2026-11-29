@@ -5,7 +5,7 @@ parent:
 covers: []
 delivered_in:
 title: "P2b: Hybrid search"
-status: in-review
+status: done
 lane: full
 branch: feat/hybrid-search-GH-14
 pr: https://github.com/Sergiu1809/shopy/pull/17
@@ -106,7 +106,7 @@ https://github.com/Sergiu1809/shopy/issues/14
 - **Verify with:** `cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run python -m seed.validate_catalog && uv run pytest` (DB tests need Docker) · focused: `uv run pytest tests/test_migrations.py tests/test_schema.py tests/test_indexing_schema.py tests/test_search_schema.py tests/test_search_query.py tests/test_query_embedding.py tests/test_search.py tests/test_search_injection.py tests/test_worker.py tests/test_seed_validate.py` · `python3 docs/agents/tools/ledger-lint.py`
 
 ## Resume here ⏯
-In review: PR #17 marked ready on 2026-11-29. Merging is the developer's; then move GH-14 to done in STATE (first commit of the next ticket).
+Done: PR #17 merged on 2026-11-29. Nothing left.
 
 ## Summary of work so far
 - 2026-11-29 — Product owner coverage report; gate A answered: every recommendation (B1–B6, N1–N12) accepted; no subtasks. Q-016 narrowed to numeric range filters.
@@ -115,6 +115,7 @@ In review: PR #17 marked ready on 2026-11-29. Merging is the developer's; then m
 - 2026-11-29 — builder: category slugs and CostCapReached (51c9d50), migration 0003 (865e770), `app/search/` (2699d98), 2 mechanical test fixes (8209487), docs and PATTERN-020/021 (853350b); 950 passed; 0 assertions changed.
 - 2026-11-29 — review round 1: pass with findings; should-fix (duplicated `PRICE_*` name) fixed by the builder in e68bba3; 950 passed.
 - 2026-11-29 — gate C: nits decided; GH-18 created (PATTERNS.md split); PR #17 marked ready; GH-14 in review.
+- 2026-11-29 — PR #17 merged by the developer; done.
 
 ## Approach
 See `PLAN.md` (size M). Migration 0003 adds `romanian_unaccent`, makes `kb_chunks.tsv` a generated NOT NULL column and adds an HNSW cosine index. `app/search/hybrid_search` embeds the normalized query (per-session cache, then config and cap checks, ledger row in its own session; typed errors), then runs one statement: full-text arm (terms OR-ed, `ts_rank_cd`) and vector arm (`ef_search` 100 and strict iterative scan), top 100 each over the store's product and reviews chunks, RRF k = 60, then category, brand and one-variant filters, then grouping by product in Python, then live product and variant details. Assumptions A1–A14 approved at gate B.
