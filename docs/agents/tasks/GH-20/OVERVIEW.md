@@ -98,10 +98,15 @@ Ticket: https://github.com/Sergiu1809/shopy/issues/20
 - **Verify with:** `cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run pytest` (DB tests need Docker; focused: `uv run pytest tests/test_llm_provider.py tests/test_tool_definitions.py tests/test_user_caps.py` need no DB) · `uv run pytest tests/test_migrations.py tests/test_schema.py tests/test_conversation_schema.py` (schema and drift) · `uv lock --check` (the lock matches `pyproject.toml`) · `python3 docs/agents/tools/ledger-lint.py` · `uvx pre-commit run --all-files` (gitleaks).
 
 ## Resume here ⏯
-Gate A answered; next: `/plan` (planner completes the context brief, writes PLAN.md), then gate B.
+At gate C. Built (two parallel workers) and reviewed (round 1: pass with findings, all fixed; round 2: pass, no findings); 1366 passed. The user says when to mark PR #24 ready. See `log_2026-11-29_2030.md`.
 
 ## Summary of work so far
 - 2026-11-29 — Product owner coverage report; gate A answered ("accept tot"): B1–B4 and N1–N18 accepted as recommended; no subtasks. Q-018 recorded (90-day purge); Q-016 answered (no numeric range filters in v1).
+- 2026-11-29 — planner: PLAN.md (size L, lower end); gate B approved ("aprob tot, A3 4096, propunerile da"): A1–A20, `MAX_TOKENS` 4096; PROPOSALs 1–2 applied (D-010, C-003 wording); D-010, D-020, PATTERN-005, C-003 confirmed (f8389c9).
+- 2026-11-29 — tests first: 169 tests (316 cases), red; exactly the A1 assertions changed (99cd934).
+- 2026-11-29 — build, two parallel workers in worktrees: A (12f9740..f100d44: 0004, anthropic 2.14, texts, llm, ledger caps, metered, .env.example), integrated fast-forward; B (37d776c..45dd570: or_tsquery, product_info, tools, /me/preferences, API docs), integrated by cherry-pick; worktrees removed. Conductor: d630181 (empty package), ecc456e (architecture, layout, Evidence). 1359 passed; 0 assertions changed.
+- 2026-11-29 — review round 1: pass with findings (A15 extra-key echo; ARCHITECTURE gaps; private `_fixed_message`; two untested branches). Test author 61754ad (red cases; found a test-isolation defect from this delivery); builder 8655310, 590a2c6, ec6e084, 605d437. 1366 passed.
+- 2026-11-29 — review round 2: pass, no findings.
 
 ## Approach
 (planner, 2026-11-29; full plan in PLAN.md, size L lower end.) Migration `0004` adds
@@ -125,11 +130,26 @@ upsert the caller's row. Two optional wording PROPOSALs (D-010, C-003) align wit
 | add | docs/agents/tasks/GH-20/OVERVIEW.md | Context brief from gate A; planner completed where/ownership/verify/approach |
 | add | docs/agents/tasks/GH-20/PLAN.md | The plan for gate B |
 | modify | docs/agents/OPEN-QUESTIONS.md | Q-018 added; Q-016 answered |
+| add | docs/agents/tasks/GH-20/TESTS.md, log_2026-11-29_2030.md | acceptance points → tests; session log |
+| modify | docs/agents/STATE.md, docs/agents/tasks/GH-15/OVERVIEW.md | GH-15 done, P2 complete; GH-20 row |
+| modify | docs/agents/decisions/agent-and-voice.md, docs/agents/CONTRACTS.md, docs/agents/PATTERNS.md | D-010 and C-003 wording (PROPOSALs 1–2); Confirmed lines; C-001, C-003, Anthropic Evidence |
+| add | backend/tests/test_conversation_schema.py, test_llm_provider.py, test_metered_llm.py, test_user_caps.py, test_tool_definitions.py, test_tools.py, test_product_info_search.py, test_preferences_api.py, llm_data.py, tool_data.py | tests first |
+| modify | backend/tests/conftest.py, stubs.py, test_migrations.py, test_schema.py | Anthropic guard (import order fixed in review), LLM stub; A1 sets |
+| add | backend/app/models/conversation.py, backend/migrations/versions/0004_conversations_and_llm_usage.py | conversations, messages; ledger CHECK widened |
+| modify | backend/app/models/__init__.py, backend/app/models/usage.py | exports; operation CHECK |
+| add | backend/app/agent/__init__.py, texts.py, llm.py, metered.py, tools.py | the agent backend |
+| modify | backend/app/usage/ledger.py | per-user cap and today's utterance count |
+| add | backend/app/search/product_info.py; modify backend/app/search/service.py, __init__.py | product info ranking; `or_tsquery` extracted |
+| add | backend/app/schemas/preferences.py; modify backend/app/api/me.py, backend/app/schemas/catalog.py | `/me/preferences`; public `fixed_message` |
+| modify | backend/pyproject.toml, uv.lock, .env.example | `anthropic` 2.14; price and cap names |
+| modify | docs/API.md, AGENTS.md, docs/agents/ARCHITECTURE.md | preferences examples; layout; agent parts, state, config, metered call flow |
 
 ## Manual verification 🔧
 None: no manual-test path changes; the first real Anthropic call is GH-21's evals (N17).
 
 ## Decisions log 🧭
+- **2026-11-29 — Gate B (user: "aprob tot, A3 4096, propunerile da")** — A1–A20 approved; `MAX_TOKENS` 4096 instead of 1024 (thinking counts toward it on Haiku 5.5); D-010 and C-003 reworded (IDs, quantities, enums, free text; `max_price_minor` the one price-valued argument). Parallel builders (A20).
+- **2026-11-29 — Review round 1 fixes** — extra argument keys reported as "unknown field, not allowed" under the parent path, never the key (A15); the Anthropic test guard imports `app.agent.llm` before patching and `llm.py` defers annotations, so any test file runs alone (defect introduced in this delivery, found by the test author); `fixed_message` public with its error type.
 - **2026-11-29 — B1 (a) One neutral limit text for both caps: "Asistentul nu mai poate răspunde astăzi: limita zilnică a fost atinsă. Încearcă din nou mâine."** — Why: the brief names one fixed limit message and gives no text; a neutral wording is true for both caps. Rejected: two texts (per-user and global).
 - **2026-11-29 — B2 (a) Preferences: size only with a matching category filter and no size filter, with a fall-back when it empties the results; brands only reorder, never filter** — Why: "only when relevant" without hiding products; the clothing category also holds jeans and shoes with other size scales. Rejected: brands as a filter; a `use_preferences` argument for the model.
 - **2026-11-29 — B3 (a) A message is a role-`user` row, per UTC day, across all the user's conversations; P3a checks, GH-21 calls once per utterance before any paid call; the 101st gets the limit text** — Why: same day boundary as the global cap; the count lives in the data GH-21 already stores. Rejected: counting LLM calls or turns.
