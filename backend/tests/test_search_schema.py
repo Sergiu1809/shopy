@@ -156,7 +156,7 @@ async def test_tsv_is_generated_stored_not_null(session: AsyncSession) -> None:
         await session.execute(
             text(
                 "SELECT c.is_generated, c.generation_expression, c.is_nullable,"
-                " c.data_type, a.attgenerated"
+                " c.data_type, CAST(a.attgenerated AS text) AS attgenerated"
                 " FROM information_schema.columns c"
                 " JOIN pg_attribute a"
                 " ON a.attrelid = CAST('public.kb_chunks' AS regclass)"
