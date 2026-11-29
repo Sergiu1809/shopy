@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 import anthropic
-from anthropic import AsyncAnthropic
+from anthropic import AsyncAnthropic as AsyncAnthropic
 
 # Output tokens per call, thinking included (gate B, A3).
 MAX_TOKENS = 4096
