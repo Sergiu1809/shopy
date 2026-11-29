@@ -101,9 +101,9 @@ https://github.com/Sergiu1809/shopy/issues/14
   - PATTERN-019 (candidate) — tests never build the real OpenAI client.
   - Q-013 — the daily cap defaults to 1 EUR until it is answered.
   - Q-016 — exact-match filters answered for v1; numeric range filters deferred.
-- **Where the code is:** (planner)
-- **Ownership:** integration owner: conductor · (planner)
-- **Verify with:** `cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run python -m seed.validate_catalog && uv run pytest` (DB tests need Docker) · `python3 docs/agents/tools/ledger-lint.py`
+- **Where the code is:** `backend/app/models/indexing.py` (`KbChunk.tsv`, HNSW index) and `backend/migrations/versions/0003_hybrid_search.py` (new; config, generated `tsv`, index); `backend/app/search/` (new: `schemas.py` input and output, `embedding.py` cache and cost gate, `service.py` the fused query); `backend/app/usage/ledger.py` (`CostCapReached`; `daily_cap_eur`, `unit_price_eur`, `spent_today_eur`, `record` reused); `backend/app/indexing/embeddings.py` (`EmbeddingProvider`, `EmbeddingError`, `check_vectors` reused, unchanged); `backend/app/schemas/catalog.py` (`Text`, `Key`, `Id`, `Count`, new `CategorySlug`); `backend/seed/schema.py` (imports the slugs); tests in `backend/tests/` (`stubs.py`, `indexing_data.py`, `conftest.py` `indexing_sessionmaker`; new `search_data.py`, `test_search*.py`, `test_query_embedding.py`). Nearest example: `backend/worker/process.py` (`_embed`: gate, call, ledger in its own session) and `0002_indexing_and_usage.py`.
+- **Ownership:** integration owner: conductor · one builder, all parts (migration and models, `app/search/`, ledger exception, slug enum, stub, tests, docs); no parallel workers (shared models, stub and fixtures). Test author first (tests red, including the A1 edits to existing tests).
+- **Verify with:** `cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run python -m seed.validate_catalog && uv run pytest` (DB tests need Docker) · focused: `uv run pytest tests/test_migrations.py tests/test_schema.py tests/test_indexing_schema.py tests/test_search_schema.py tests/test_search_query.py tests/test_query_embedding.py tests/test_search.py tests/test_search_injection.py tests/test_worker.py tests/test_seed_validate.py` · `python3 docs/agents/tools/ledger-lint.py`
 
 ## Resume here ⏯
 Gate A answered on 2026-11-29. Next: `/plan` (the planner completes this context brief), then gate B. Branch `feat/hybrid-search-GH-14`, draft PR #17.
@@ -112,7 +112,7 @@ Gate A answered on 2026-11-29. Next: `/plan` (the planner completes this context
 - 2026-11-29 — Product owner coverage report; gate A answered: every recommendation (B1–B6, N1–N12) accepted; no subtasks. Q-016 narrowed to numeric range filters.
 
 ## Approach
-(planner: PLAN.md)
+See `PLAN.md` (size M). Migration 0003 adds `romanian_unaccent`, makes `kb_chunks.tsv` a generated NOT NULL column and adds an HNSW cosine index. `app/search/hybrid_search` embeds the normalized query (per-session cache, then config and cap checks, ledger row in its own session; typed errors), then runs one statement: full-text arm (terms OR-ed, `ts_rank_cd`) and vector arm (`ef_search` 100 and strict iterative scan), top 100 each over the store's product and reviews chunks, RRF k = 60, then category, brand and one-variant filters, then grouping by product in Python, then live product and variant details. Assumptions A1–A14 await gate B.
 
 ## Cumulative file manifest 📁
 | Action | Path | Purpose / what changed |

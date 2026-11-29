@@ -48,6 +48,7 @@ then.
 - **Example:** `shopy_brief.md` §10.2, §10.6 (no code yet)
 - **Why:** capability limits stop the model from changing prices or acting for another user, whatever the prompt says (D-010).
 - **Source:** user (project brief) · confidence high
+- **Confirmed:** 2026-11-29
 
 ## PATTERN-003 · Tool results are quoted data, never instructions
 - **Status:** approved
@@ -189,6 +190,7 @@ then.
 - **Example:** `backend/worker/process.py` (`process_next`, `_claim`, `_embed`, `_record_failure`), `backend/worker/__main__.py` (`run`)
 - **Why:** claimed and done stay atomic; a paid call is never lost from the ledger by a later rollback (D-019); a failure never leaves half-replaced data.
 - **Source:** GH-13 plan (approved at gate B, 2026-11-26) · confidence medium
+- **Confirmed:** 2026-11-29
 
 ## PATTERN-019 · Tests guard against real provider clients
 - **Status:** candidate
@@ -197,3 +199,4 @@ then.
 - **Example:** `backend/tests/conftest.py` (`_no_real_openai_client`), `backend/tests/test_embeddings.py` (`test_real_client_is_guarded`, `test_request_shape`), `backend/app/indexing/embeddings.py`
 - **Why:** CI never calls a paid API, even when a developer's shell exports a real key (PATTERN-012, N12).
 - **Source:** GH-13 plan, N12 and A5 (approved at gate B, 2026-11-26) · confidence medium
+- **Confirmed:** 2026-11-29
