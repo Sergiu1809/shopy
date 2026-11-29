@@ -11,6 +11,10 @@ and bumps a counter with `version = version + 1` in SQL only when something chan
 - `product_variants.version`: `price_minor` or `stock` (D-014).
 Every `products.version` bump, a new product and a deleted one enqueue the product
 for the reindex worker in the same transaction (P2, PATTERN-010, GH-13).
+
+The index (GH-15): a full reindex or one product's reindex only adds outbox rows
+(202; the worker rebuilds later and skips unchanged text, D-006), and the index status
+reads the products against their chunks and outbox rows (`app/indexing/status.py`).
 """
 
 import json
@@ -25,7 +29,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.dependencies import require_admin
 from app.db import get_session
 from app.errors import ApiError
-from app.indexing.outbox import enqueue
+from app.indexing.outbox import enqueue, enqueue_full_reindex
+from app.indexing.status import read_index_status
 from app.models import Category, Product, ProductVariant, Store
 from app.schemas.catalog import (
     BIGINT_MAX,
@@ -38,6 +43,7 @@ from app.schemas.catalog import (
     VariantOut,
     VariantUpdate,
 )
+from app.schemas.indexing import IndexStatusPage, ReindexOut
 
 router = APIRouter(
     prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)]
@@ -286,3 +292,30 @@ async def delete_variant(
     await enqueue(db, "product", product.id, "update")
     await db.commit()
     return Response(status_code=204)
+
+
+@router.post("/reindex", status_code=202)
+async def reindex_all(db: Session) -> ReindexOut:
+    """Every product, every product's reviews and every policy, reason `full` (B1)."""
+    count = await enqueue_full_reindex(db)
+    await db.commit()
+    return ReindexOut(enqueued=count)
+
+
+@router.post("/products/{product_id}/reindex", status_code=202)
+async def reindex_product(product_id: ProductId, db: Session) -> ReindexOut:
+    """The product and its reviews, reason `full` (B2, B3); no lock, no version bump."""
+    product = await _product(db, product_id)
+    await enqueue(db, "product", product.id, "full")
+    await enqueue(db, "reviews", product.id, "full")
+    await db.commit()
+    return ReindexOut(enqueued=2)
+
+
+@router.get("/index-status")
+async def index_status(
+    db: Session,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0, le=BIGINT_MAX)] = 0,
+) -> IndexStatusPage:
+    return await read_index_status(db, limit=limit, offset=offset)
