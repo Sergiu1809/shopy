@@ -80,6 +80,7 @@ See `PLAN.md`. Three routes on the `/admin` router: `POST /admin/reindex` (`enqu
 None: no manual-test path changes; the stub-provider tests cover the behaviour (N6).
 
 ## Decisions log 🧭
+- **2026-11-29 — In-delivery fix (user: "da, reparăm în PR-ul ăsta")** — `tests/test_admin_access.py` lists only top-level `app.routes`; with FastAPI 0.163.2 included routers are one `_IncludedRouter` entry, so brief test 15 checked only `/admin/__probe`, never the GH-6 routes. The builder makes `admin_routes()` and the route lookup walk included routers. Reproduction: `test_admin_index.py::test_admin_matrix_includes_the_product_routes` (2024032). Widens the matrix; weakens nothing. Rejected: a separate ticket.
 - **2026-11-29 — B1 `POST /admin/reindex` answers `202 {"enqueued": n}` and always enqueues every source** — Why: reuses `enqueue_full_reindex` unchanged; duplicates are allowed (GH-13 N4) and the hash skip makes a repeat cost rows, not paid calls. Rejected: 200; counts per source type (changes the helper); skipping sources with a pending row.
 - **2026-11-29 — B2 The per-product reindex enqueues the product and its reviews; `202 {"enqueued": 2}`; 404 for an unknown product** — Why: reviews have no write route, so this is the only way to refresh one product's review chunks short of a full reindex. Rejected: the product only.
 - **2026-11-29 — B3 Reason `full` for the per-product reindex** — Why: an on-demand rebuild, not an edit; the worker never reads the reason; no migration. Rejected: `update` (looks like an edit); a new `manual` value (migration 0004).
