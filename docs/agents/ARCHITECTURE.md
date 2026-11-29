@@ -20,7 +20,9 @@
 > in `backend/worker/` and `make reindex`. P2b hybrid search (GH-14, 2026-11-29):
 > revision `0003` (text search configuration `romanian_unaccent`, generated
 > `kb_chunks.tsv`, HNSW cosine index) and `backend/app/search/` (no route; P3 tools
-> call it). Everything else on
+> call it). P2c admin index routes (GH-15, 2026-11-29): `POST /admin/reindex`,
+> `POST /admin/products/{id}/reindex` and `GET /admin/index-status` on the `/admin`
+> router, the status read in `backend/app/indexing/status.py`. Everything else on
 > this page is still the target from `shopy_brief.md` §5–§6, §11, §12. Update it as
 > each phase lands.
 
@@ -59,12 +61,12 @@ holds everything. Locally all runs in Docker Compose; production is Railway or F
 |---|---|---|---|
 | web | `web/` | PWA: assistant screen, cart, confirmation sheet, settings, admin | api (REST, WS), Stripe.js |
 | api | `backend/app/` | REST, WebSocket, Stripe webhook, agent, search, orders; `main.py` (lifespan, CORS, routers), `errors.py` (C-001 envelope) | db, all external services |
-| routers | `backend/app/api/` | REST routers: `auth.py`, `me.py`, `admin.py` (router-level admin dependency) | auth, schemas, db |
+| routers | `backend/app/api/` | REST routers: `auth.py`, `me.py`, `admin.py` (router-level admin dependency; products, variants, reindex and index status) | auth, schemas, db |
 | schemas | `backend/app/schemas/` | Pydantic request and response bodies (PATTERN-006) | — |
 | agent | `backend/app/agent/` | orchestrator, tools, prompts, output guard, confirmation classifier | LLM, search, orders, usage |
 | orders | `backend/app/orders/` | state machine, proposals, pricing | db, payments, mail |
 | search | `backend/app/search/` | `hybrid_search` (no route; used by the P3 tools): `schemas.py` (`SearchQuery` input, `ProductHit` output), `embedding.py` (query normalization, per-session `QueryEmbeddingCache`, cost gate and ledger row), `service.py` (full-text and vector arms, RRF k = 60, filters, grouping, live variants) | db, embeddings, usage |
-| indexing | `backend/app/indexing/` | `outbox.py` (enqueue one source or a full reindex, in the caller's transaction), `chunking.py` (pure chunk text rules and `content_hash`), `embeddings.py` (provider interface, OpenAI provider, vector checks) | db, OpenAI embeddings |
+| indexing | `backend/app/indexing/` | `outbox.py` (enqueue one source or a full reindex, in the caller's transaction), `chunking.py` (pure chunk text rules and `content_hash`), `embeddings.py` (provider interface, OpenAI provider, vector checks), `status.py` (admin index status over products, chunks and outbox rows) | db, OpenAI embeddings |
 | voice | `backend/app/voice/` | STT, TTS, sentence splitter, number normalizer | OpenAI, Azure |
 | payments | `backend/app/payments/` | Stripe service | Stripe |
 | auth | `backend/app/auth/` | passwords (Argon2id), tokens (JWT, refresh cookie), rate limits (in-process, one api process: Q-014), dependencies (current user, admin); WebAuthn (P4) | db |
@@ -92,6 +94,7 @@ holds everything. Locally all runs in Docker Compose; production is Railway or F
 1. Catalog change + outbox row in one transaction.
 2. Worker claims the oldest due row (`FOR UPDATE SKIP LOCKED`) and holds it through one embedding call per source; it rebuilds that source's chunks, reuses vectors of unchanged hashes (no call), swaps chunks atomically, marks done. A missing source loses its chunks.
 3. Before a paid call: model, key, price and the global daily cap (no call: the row stays pending, no attempt counted). After it: one `usage_ledger` row in its own transaction. Failures count an attempt in their own transaction; backoff 30 s × 2^(attempts−1), given up after 5.
+4. The admin enqueues a full reindex or one product (with its reviews) through `/admin` (202, rows only) and reads the index status: per product, its indexed version against the current one and its pending or given-up rows (GH-15).
 
 **Search** (brief §11, D-005; GH-14)
 1. The query is normalized (NFC, trimmed, whitespace collapsed) and embedded: the caller's per-session cache first; else model, key, price and the daily cap are checked (a typed error, no call), one paid call, one `usage_ledger` row in its own transaction.
