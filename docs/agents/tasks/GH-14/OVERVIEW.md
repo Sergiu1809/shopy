@@ -12,7 +12,7 @@ pr: https://github.com/Sergiu1809/shopy/pull/17
 design_refs: []
 summary: "romanian_unaccent text search config, generated tsv, HNSW cosine index; app/search/ hybrid search (RRF k=60, filters, grouping by product, live price and stock)"
 created: 2026-11-29 13:03
-updated: 2026-11-29 13:03
+updated: 2026-11-29
 ---
 
 # GH-14 — P2b: Hybrid search
@@ -106,19 +106,35 @@ https://github.com/Sergiu1809/shopy/issues/14
 - **Verify with:** `cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run python -m seed.validate_catalog && uv run pytest` (DB tests need Docker) · focused: `uv run pytest tests/test_migrations.py tests/test_schema.py tests/test_indexing_schema.py tests/test_search_schema.py tests/test_search_query.py tests/test_query_embedding.py tests/test_search.py tests/test_search_injection.py tests/test_worker.py tests/test_seed_validate.py` · `python3 docs/agents/tools/ledger-lint.py`
 
 ## Resume here ⏯
-Gate A answered on 2026-11-29. Next: `/plan` (the planner completes this context brief), then gate B. Branch `feat/hybrid-search-GH-14`, draft PR #17.
+At gate C. Built and reviewed (round 1: pass with findings; the should-fix done in e68bba3); 950 passed. The user decides the nits (variant-less products, PATTERNS.md split) and says when to mark PR #17 ready. See `log_2026-11-29_1530.md`.
 
 ## Summary of work so far
 - 2026-11-29 — Product owner coverage report; gate A answered: every recommendation (B1–B6, N1–N12) accepted; no subtasks. Q-016 narrowed to numeric range filters.
+- 2026-11-29 — planner: PLAN.md (size M), experiments on pgvector 0.8.7-pg16; gate B approved ("aprob tot") with A1–A14; D-005, D-018, PATTERN-002/018/019 confirmed (6d08270).
+- 2026-11-29 — tests first: 95 tests (236 cases), red; exactly the A1 assertions changed; test #11 forces HNSW with `enable_seqscan=off` and `enable_sort=off` (c012aae).
+- 2026-11-29 — builder: category slugs and CostCapReached (51c9d50), migration 0003 (865e770), `app/search/` (2699d98), 2 mechanical test fixes (8209487), docs and PATTERN-020/021 (853350b); 950 passed; 0 assertions changed.
+- 2026-11-29 — review round 1: pass with findings; should-fix (duplicated `PRICE_*` name) fixed by the builder in e68bba3; 950 passed.
 
 ## Approach
-See `PLAN.md` (size M). Migration 0003 adds `romanian_unaccent`, makes `kb_chunks.tsv` a generated NOT NULL column and adds an HNSW cosine index. `app/search/hybrid_search` embeds the normalized query (per-session cache, then config and cap checks, ledger row in its own session; typed errors), then runs one statement: full-text arm (terms OR-ed, `ts_rank_cd`) and vector arm (`ef_search` 100 and strict iterative scan), top 100 each over the store's product and reviews chunks, RRF k = 60, then category, brand and one-variant filters, then grouping by product in Python, then live product and variant details. Assumptions A1–A14 await gate B.
+See `PLAN.md` (size M). Migration 0003 adds `romanian_unaccent`, makes `kb_chunks.tsv` a generated NOT NULL column and adds an HNSW cosine index. `app/search/hybrid_search` embeds the normalized query (per-session cache, then config and cap checks, ledger row in its own session; typed errors), then runs one statement: full-text arm (terms OR-ed, `ts_rank_cd`) and vector arm (`ef_search` 100 and strict iterative scan), top 100 each over the store's product and reviews chunks, RRF k = 60, then category, brand and one-variant filters, then grouping by product in Python, then live product and variant details. Assumptions A1–A14 approved at gate B.
 
 ## Cumulative file manifest 📁
 | Action | Path | Purpose / what changed |
 |---|---|---|
 | add | docs/agents/tasks/GH-14/OVERVIEW.md | Context brief from gate A |
 | modify | docs/agents/OPEN-QUESTIONS.md | Q-016: partial answer (exact-match filters), narrowed to numeric range filters |
+| add | docs/agents/tasks/GH-14/PLAN.md, TESTS.md, log_2026-11-29_1530.md | plan (gate B), acceptance points → tests, session log |
+| modify | docs/agents/STATE.md | GH-13 done; GH-14 row |
+| modify | docs/agents/decisions/search-and-indexing.md, agent-and-voice.md, docs/agents/PATTERNS.md | Confirmed lines (gate B); PATTERN-020, PATTERN-021 (candidates) |
+| add | backend/tests/test_search_schema.py, test_search_query.py, test_query_embedding.py, test_search.py, test_search_injection.py, search_data.py | tests first |
+| modify | backend/tests/stubs.py, test_migrations.py, test_schema.py, test_indexing_schema.py, test_worker.py | stub aliases; A1 assertions |
+| add | backend/migrations/versions/0003_hybrid_search.py | romanian_unaccent, generated tsv, HNSW cosine index |
+| modify | backend/app/models/indexing.py | `Computed` tsv, HNSW `Index` |
+| add | backend/app/search/ (`__init__.py`, `schemas.py`, `embedding.py`, `service.py`) | hybrid search, query embedding, per-session cache |
+| modify | backend/app/schemas/catalog.py, backend/seed/schema.py | `CategorySlug`, `CATEGORY_SLUGS` moved to app (A7) |
+| modify | backend/app/usage/ledger.py | `CostCapReached` (A8) |
+| modify | backend/app/indexing/embeddings.py, backend/worker/process.py | `PRICE_VARIABLE` defined once (review finding 1) |
+| modify | AGENTS.md, docs/agents/ARCHITECTURE.md | layout and architecture for search |
 
 ## Manual verification 🔧
 None: search is not on `.github/manual-test-paths`, and the real semantic quality is covered by the P3 evals (N12).
@@ -130,6 +146,9 @@ None: search is not on `.github/manual-test-paths`, and the real semantic qualit
 - **2026-11-29 — B4 No paid call allowed → typed errors (`CostCapReached`, `SearchConfigError`, `EmbeddingError`); ledger operation `embedding`, optional `user_id`, own transaction** — Why: D-019 says no paid call and a fixed limit message; a silent degradation would be unspecified behaviour. Rejected: full-text-only fallback (always, or on provider errors).
 - **2026-11-29 — B5 Per-session `QueryEmbeddingCache` passed in by the caller (LRU of 100, key `(model, normalized query)`)** — Why: "per session" literally, before sessions exist; P3 owns its lifetime. Rejected: a process-wide cache keyed by session id with a TTL; a cache shared across sessions (D-018).
 - **2026-11-29 — B6 Variant-level filters are met by one variant together; an attribute filter by the product's attributes or that variant's** — Why: "size M, in stock, under 50 RON" means one buyable variant. Rejected: each condition met by a different variant.
+- **2026-11-29 — Gate B: A1–A14 approved** — A1 four existing assertions change (B3); A2 "only stopwords" read as "no lexemes" (Postgres has no Romanian stop-word list); A3 `ef_search` 100 + `iterative_scan = strict_order`; A5 cache first; A7 slugs in app; A8 `CostCapReached` in the ledger. Rejected: a stop-word list now; NUL rejection now (suggestions).
+- **2026-11-29 — Build deviation, closed** — the builder first duplicated the `PRICE_*` name in `app/search/embedding.py`; the reviewer asked for one definition; it lives in `app/indexing/embeddings.py` (e68bba3).
+- **2026-11-29 — Test deviation** — test #11 forces the HNSW index with `enable_sort=off` as well as `enable_seqscan=off`; with seqscan off alone the planner used the store_id index. Stronger than the plan's version (reviewer checked).
 - **2026-11-29 — N1–N12 defaults accepted as proposed:**
   - N1: only product and reviews chunks; policies excluded.
   - N2: a product's score is its best chunk's score; ties go to the lower id.
