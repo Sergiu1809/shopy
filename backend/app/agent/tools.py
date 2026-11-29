@@ -233,11 +233,20 @@ def _not_found() -> ToolResult:
 
 
 def _invalid(exc: ValidationError) -> ToolResult:
-    """Field paths and pydantic's messages; never the input (A15)."""
+    """Field paths and pydantic's messages; never the input (A15).
+
+    An extra key is input too: its own name is the last part of the path, so the
+    error names the parent and a fixed text instead.
+    """
     problems = []
     for error in exc.errors(include_input=False, include_url=False):
-        path = ".".join(str(part) for part in error["loc"])
-        problems.append(f"{path}: {error['msg']}" if path else error["msg"])
+        loc = error["loc"]
+        message = error["msg"]
+        if error["type"] == "extra_forbidden":
+            loc = loc[:-1]
+            message = "unknown field, not allowed"
+        path = ".".join(str(part) for part in loc)
+        problems.append(f"{path}: {message}" if path else message)
     return _error("invalid_arguments", "; ".join(problems))
 
 
