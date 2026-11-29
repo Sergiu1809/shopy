@@ -9,7 +9,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.catalog import CategorySlug, Text, _fixed_message
+from app.schemas.catalog import CategorySlug, Text, fixed_message
 
 MAX_BRANDS = 20
 Size = Annotated[Text, Field(max_length=50)]
@@ -17,10 +17,11 @@ Brand = Annotated[Text, Field(max_length=100)]
 # One error under `sizes`: pydantic's own would name the bad key, which is input.
 Sizes = Annotated[
     dict[CategorySlug, Size],
-    _fixed_message(
+    fixed_message(
+        "sizes",
         "Sizes must map a category slug (clothing, laundry-and-cleaning,"
         " cosmetics-and-personal-care, small-electronics, home) to a size of"
-        " 1 to 50 characters."
+        " 1 to 50 characters.",
     ),
 ]
 

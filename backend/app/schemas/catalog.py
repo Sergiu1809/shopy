@@ -48,29 +48,31 @@ Id = Annotated[StrictInt, Field(ge=1, le=BIGINT_MAX)]
 Count = Annotated[StrictInt, Field(ge=0, le=INT4_MAX)]  # bani or pieces
 
 
-def _fixed_message(message: str) -> WrapValidator:
+def fixed_message(error_type: str, message: str) -> WrapValidator:
     """One error under the field itself: pydantic's own would name the bad key."""
 
     def validate(value: Any, handler: ValidatorFunctionWrapHandler) -> Any:
         try:
             return handler(value)
         except ValidationError:
-            raise PydanticCustomError("attributes", message) from None
+            raise PydanticCustomError(error_type, message) from None
 
     return WrapValidator(validate)
 
 
 ProductAttributes = Annotated[
     dict[Key, AttributeValue],
-    _fixed_message(
+    fixed_message(
+        "attributes",
         "Attributes must map lowercase keys (a-z, 0-9, _) to text, whole numbers,"
-        " true/false or lists of text."
+        " true/false or lists of text.",
     ),
 ]
 VariantAttributes = Annotated[
     dict[Key, Text],
-    _fixed_message(
-        "Attributes must map lowercase keys (a-z, 0-9, _) to non-empty text."
+    fixed_message(
+        "attributes",
+        "Attributes must map lowercase keys (a-z, 0-9, _) to non-empty text.",
     ),
 ]
 
