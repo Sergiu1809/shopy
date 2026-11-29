@@ -21,8 +21,11 @@ from app.models.base import Base
 class UsageLedger(Base):
     __tablename__ = "usage_ledger"
     __table_args__ = (
-        # P3 widens this with its operations; provider has no CHECK (A2).
-        CheckConstraint("operation IN ('embedding')", name="operation"),
+        # Widened by hand in 0004 (Alembic does not compare CHECKs); provider has
+        # no CHECK (A2).
+        CheckConstraint(
+            "operation IN ('embedding', 'llm_input', 'llm_output')", name="operation"
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -32,7 +35,7 @@ class UsageLedger(Base):
     )
     provider: Mapped[str] = mapped_column(Text)
     operation: Mapped[str] = mapped_column(Text)
-    # Tokens for embeddings.
+    # Tokens: embedding input, LLM input or LLM output.
     units: Mapped[int] = mapped_column(BigInteger)
     # EUR, fractions of a cent (B3).
     estimated_cost_eur: Mapped[Decimal] = mapped_column(Numeric(12, 8))

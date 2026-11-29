@@ -9,6 +9,7 @@ from app.models.catalog import (
     Review,
     StorePolicy,
 )
+from app.models.conversation import Conversation, Message
 from app.models.indexing import KbChunk, ReindexOutbox
 from app.models.store import Store
 from app.models.usage import UsageLedger
@@ -18,7 +19,9 @@ __all__ = [
     "Address",
     "Base",
     "Category",
+    "Conversation",
     "KbChunk",
+    "Message",
     "Product",
     "ProductImage",
     "ProductVariant",
