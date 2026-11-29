@@ -5,7 +5,7 @@ parent:
 covers: []
 delivered_in:
 title: "P3a: Agent backend: conversations, LLM provider, read tools and caps"
-status: in-progress
+status: done
 lane: full
 branch: feat/agent-backend-GH-20
 pr: https://github.com/Sergiu1809/shopy/pull/24
@@ -98,7 +98,7 @@ Ticket: https://github.com/Sergiu1809/shopy/issues/20
 - **Verify with:** `cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run pytest` (DB tests need Docker; focused: `uv run pytest tests/test_llm_provider.py tests/test_tool_definitions.py tests/test_user_caps.py` need no DB) · `uv run pytest tests/test_migrations.py tests/test_schema.py tests/test_conversation_schema.py` (schema and drift) · `uv lock --check` (the lock matches `pyproject.toml`) · `python3 docs/agents/tools/ledger-lint.py` · `uvx pre-commit run --all-files` (gitleaks).
 
 ## Resume here ⏯
-At gate C. Built (two parallel workers) and reviewed (round 1: pass with findings, all fixed; round 2: pass, no findings); 1366 passed. The user says when to mark PR #24 ready. See `log_2026-11-29_2030.md`.
+Done: PR #24 merged on 2026-11-29. Nothing left.
 
 ## Summary of work so far
 - 2026-11-29 — Product owner coverage report; gate A answered ("accept tot"): B1–B4 and N1–N18 accepted as recommended; no subtasks. Q-018 recorded (90-day purge); Q-016 answered (no numeric range filters in v1).
@@ -107,6 +107,7 @@ At gate C. Built (two parallel workers) and reviewed (round 1: pass with finding
 - 2026-11-29 — build, two parallel workers in worktrees: A (12f9740..f100d44: 0004, anthropic 2.14, texts, llm, ledger caps, metered, .env.example), integrated fast-forward; B (37d776c..45dd570: or_tsquery, product_info, tools, /me/preferences, API docs), integrated by cherry-pick; worktrees removed. Conductor: d630181 (empty package), ecc456e (architecture, layout, Evidence). 1359 passed; 0 assertions changed.
 - 2026-11-29 — review round 1: pass with findings (A15 extra-key echo; ARCHITECTURE gaps; private `_fixed_message`; two untested branches). Test author 61754ad (red cases; found a test-isolation defect from this delivery); builder 8655310, 590a2c6, ec6e084, 605d437. 1366 passed.
 - 2026-11-29 — review round 2: pass, no findings.
+- 2026-11-29 — PR #24 merged by the developer; done.
 
 ## Approach
 (planner, 2026-11-29; full plan in PLAN.md, size L lower end.) Migration `0004` adds

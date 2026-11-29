@@ -10,16 +10,17 @@ Updated 2026-11-29.
 
 ## The product
 Shopy: a Romanian voice shopping assistant (iPhone PWA + admin) for one demo store.
-P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-6); P2 done (GH-13, GH-14, GH-15); P3 in flight: GH-20 (P3a), then GH-21 (P3b), GH-22 (design) and GH-23 (P3c). Structure: `docs/agents/ARCHITECTURE.md`.
+P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-6); P2 done (GH-13, GH-14, GH-15); P3a done (GH-20); P3 in flight: GH-21 (P3b), then GH-22 (design) and GH-23 (P3c). Structure: `docs/agents/ARCHITECTURE.md`.
 
 ## In flight
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
-| GH-20 | P3a: Agent backend: conversations, LLM provider, read tools and caps | built, review passed round 2 (1366 passed, no findings); at gate C | feat/agent-backend-GH-20 | #24 | docs/agents/tasks/GH-20/ |
+| GH-21 | P3b: Agent turn: orchestrator, output guard, refusal and the text WebSocket | gate A answered (all recommendations accepted; split into 3); plan next | feat/agent-turn-GH-21 | — | docs/agents/tasks/GH-21/ |
 
 ## Recently done (last 10)
 | Ticket | Title | Done | PR |
 |---|---|---|---|
+| GH-20 | P3a: Agent backend: conversations, LLM provider, read tools and caps | 2026-11-29 | #24 |
 | GH-15 | P2c: Admin index status and reindex | 2026-11-29 | #19 |
 | GH-14 | P2b: Hybrid search | 2026-11-29 | #17 |
 | GH-13 | P2a: Reindex outbox, worker, chunking and embeddings | 2026-11-29 | #16 |
