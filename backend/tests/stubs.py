@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from app.indexing.embeddings import EMBEDDING_DIM, EmbeddingResult
 
@@ -22,6 +22,8 @@ class StubEmbeddingProvider:
 
     `fail_with` is raised after the call is recorded (a provider error); `gate` holds
     the call open until it is set; `dim` other than 1536 returns wrong-size vectors.
+    `aliases` maps a sent text to the text whose vector it gets (GH-14 N10), so a
+    query can land on a chosen chunk; `calls` still records the text as sent.
     """
 
     provider: str = "openai"
@@ -34,12 +36,14 @@ class StubEmbeddingProvider:
         dim: int = EMBEDDING_DIM,
         fail_with: BaseException | None = None,
         gate: asyncio.Event | None = None,
+        aliases: Mapping[str, str] | None = None,
     ) -> None:
         self.model = model
         self.total_tokens = total_tokens
         self.dim = dim
         self.fail_with = fail_with
         self.gate = gate
+        self.aliases = dict(aliases or {})
         self.calls: list[list[str]] = []
 
     @property
@@ -54,6 +58,8 @@ class StubEmbeddingProvider:
         if self.fail_with is not None:
             raise self.fail_with
         return EmbeddingResult(
-            vectors=[stub_vector(text, self.dim) for text in texts],
+            vectors=[
+                stub_vector(self.aliases.get(text, text), self.dim) for text in texts
+            ],
             total_tokens=self.total_tokens,
         )

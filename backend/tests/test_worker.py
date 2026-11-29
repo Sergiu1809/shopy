@@ -180,7 +180,7 @@ async def test_product_chunk_is_stored(sm: Sessionmaker, shop: Shop) -> None:
     assert chunk.store_id == shop.store_id
     assert chunk.source_version == 4
     assert chunk.content_hash == content_hash(MODEL, PRODUCT_TEXT)
-    assert chunk.tsv_null is True
+    assert chunk.tsv_null is False
     assert chunk.dims == 1536
     assert floats(chunk.embedding) == pytest.approx(stub_vector(PRODUCT_TEXT))
     row = await outbox_row(sm, row_id)

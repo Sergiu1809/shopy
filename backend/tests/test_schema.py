@@ -141,7 +141,7 @@ EXPECTED: dict[str, dict[str, Column]] = {
         "chunk_index": (INT, False, NO_DEFAULT),
         "text": REQUIRED_TEXT,
         "embedding": ("USER-DEFINED", False, NO_DEFAULT),
-        "tsv": ("tsvector", True, NO_DEFAULT),
+        "tsv": ("tsvector", False, NO_DEFAULT),
         "source_version": (INT, True, NO_DEFAULT),
         "content_hash": REQUIRED_TEXT,
     },
@@ -175,8 +175,7 @@ NULLABLE = {
     ("products", "rating_avg"),
     ("products", "content_hash"),
     ("product_images", "alt_text"),
-    # GH-13: tsv is filled by GH-14 (B5); reviews have no source version (N2).
-    ("kb_chunks", "tsv"),
+    # GH-13: reviews have no source version (N2). GH-14 (B3): tsv is generated.
     ("kb_chunks", "source_version"),
     ("reindex_outbox", "locked_at"),
     ("reindex_outbox", "last_error"),
