@@ -103,6 +103,13 @@ B's tests need no 0004 table and no `anthropic`; they run on head `0003`. A's DB
 | Task cancellation of a metered call (a second `CancelledError` skips the rows, plan Risks) | `aclose()` covers `GeneratorExit`; a double cancellation is a GH-21 usage rule | reviewer (docstring) |
 | Concurrent turns both passing a cap (N2, accepted) | accepted behaviour, nothing to assert | — |
 
+## Review round 1
+| Date | Ticket | Finding | Test | State when added |
+|---|---|---|---|---|
+| 2026-11-29 | GH-20 | Fix 1 (A15): an extra key the model sends is input too; `_invalid` echoed it through pydantic's `loc` | `test_tool_definitions.py::test_unknown_keys_never_echo_input[5]` (canary as an extra key: top-level on `get_product`, `get_policy`, `show_images`; nested in `search_products` `filters`, alone and beside a valid field). Pins: code `invalid_arguments`, canary absent from message and content, message mentions an unknown field | red: the canary key comes back in the message |
+| 2026-11-29 | GH-20 | Fix 5: `get_policy` for a kind the store lacks (another store has it) | `test_tools.py::test_get_policy_missing_kind_not_found` | green: pins existing behaviour |
+| 2026-11-29 | GH-20 | Fix 5: `tool_context_for` with no store | `test_tools.py::test_tool_context_for_without_a_store_raises` (`LookupError`) | green: pins existing behaviour |
+
 ## Changes after a logic change
 | Date | Test | What changed | Why (trigger) |
 |---|---|---|---|

@@ -160,6 +160,22 @@ async def test_tool_context_for_resolves_the_store_server_side(
     assert ctx.env == ENV
 
 
+async def test_tool_context_for_without_a_store_raises(
+    sm: Sessionmaker, stub: StubEmbeddingProvider
+) -> None:
+    """Review round 1: pins the existing branch (no store row at all)."""
+    assert await scalar(sm, "SELECT count(*) FROM stores") == 0
+
+    with pytest.raises(LookupError):
+        await tool_context_for(
+            sm,
+            user_id=1,
+            embedding_provider=stub,
+            cache=QueryEmbeddingCache(),
+            env=ENV,
+        )
+
+
 # --- search_products: shape (N7, A12) -------------------------------------------------
 
 
@@ -956,6 +972,19 @@ async def test_get_policy_invalid_kind(ctx: ToolContext, catalog: Catalog) -> No
     tool_error(
         await run_tool("get_policy", {"kind": "privacy"}, ctx), "invalid_arguments"
     )
+
+
+async def test_get_policy_missing_kind_not_found(
+    sm: Sessionmaker, ctx: ToolContext, catalog: Catalog
+) -> None:
+    """Review round 1: pins the existing branch; another store's policy never counts."""
+    other = await make_shop(sm)
+    await make_policy(sm, other, kind="warranty", title="Străin", body="Alt magazin.")
+
+    result = await run_tool("get_policy", {"kind": "warranty"}, ctx)
+
+    tool_error(result, "not_found")
+    assert "Străin" not in result.content
 
 
 # --- show_images (N11) ----------------------------------------------------------------
