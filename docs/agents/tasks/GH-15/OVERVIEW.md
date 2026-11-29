@@ -56,9 +56,9 @@ Ticket: https://github.com/Sergiu1809/shopy/issues/15
   - PATTERN-012 / PATTERN-019 (candidate) — the stub provider in tests; the real OpenAI client is never built.
   - PATTERN-015 (candidate) — API tests with httpx `AsyncClient` + `ASGITransport`.
   - Q-008 — no admin UI. Q-013 — cap default 1 EUR (not blocking). Q-017 — products are hard-deleted, so their outbox rows can name missing sources.
-- **Where the code is:** _(the planner completes)_ `backend/app/api/admin.py` (the `/admin` router, `_product`, `ProductId`), `backend/app/indexing/outbox.py` (`enqueue`, `enqueue_full_reindex`), `backend/app/models/indexing.py` (`KbChunk`, `ReindexOutbox`), `backend/app/schemas/catalog.py` (`ProductPage` as the paging model to mirror), `backend/worker/process.py` (`MAX_ATTEMPTS`, row states), `backend/tests/test_admin_access.py`, `docs/API.md`.
-- **Ownership:** _(the planner completes)_
-- **Verify with:** `cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run pytest` (DB tests need Docker) · `python3 docs/agents/tools/ledger-lint.py`
+- **Where the code is:** `backend/app/api/admin.py` (the `/admin` router with router-level `require_admin`; `_product` for the 404, `ProductId`, the `list_products` paging parameters to copy), `backend/app/indexing/outbox.py` (`enqueue`, `enqueue_full_reindex`; gains `MAX_ATTEMPTS`), new `backend/app/indexing/status.py` (row states, `read_index_status`), new `backend/app/schemas/indexing.py` (response models; `ProductPage` in `backend/app/schemas/catalog.py` is the paging model mirrored), `backend/app/models/indexing.py` (`KbChunk`, `ReindexOutbox`), `backend/worker/process.py` (`MAX_ATTEMPTS` re-exported, claim order `(enqueued_at, id)`), tests in `backend/tests/` (`test_admin_access.py` matrix unchanged, `test_admin_products.py` `ROUTES` +1 (A1), new `test_admin_index.py` and `test_admin_index_worker.py`; helpers in `indexing_data.py`, `stubs.py`, fixtures `indexing_db`/`indexing_sessionmaker` in `conftest.py`), `docs/API.md`, `docs/agents/CONTRACTS.md` (C-001 Evidence).
+- **Ownership:** one builder (no parallel workers): test author first (both new test files red, the A1 `ROUTES` edit), then the builder for every code and doc file in PLAN.md → Files.
+- **Verify with:** the new tests `cd backend && uv run pytest tests/test_admin_index.py tests/test_admin_index_worker.py tests/test_admin_access.py tests/test_admin_products.py tests/test_worker.py`, then the full suite: `cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run pytest` (DB tests need Docker) · `python3 docs/agents/tools/ledger-lint.py`
 
 ## Resume here ⏯
 Gate A answered; next: `/plan` (planner completes the context brief, PLAN.md), then gate B.
@@ -68,12 +68,13 @@ Branch `feat/index-admin-GH-15`, draft PR #19.
 - 2026-11-29 — Product owner coverage report; gate A answered ("accept tot"): every recommendation (B1–B4, N1–N7) accepted; no subtasks.
 
 ## Approach
-_(planner: PLAN.md)_
+See `PLAN.md`. Three routes on the `/admin` router: `POST /admin/reindex` (`enqueue_full_reindex`, 202 `{"enqueued": n}`), `POST /admin/products/{id}/reindex` (`_product` 404 check, two `enqueue` rows with reason `full`, 202 `{"enqueued": 2}`), `GET /admin/index-status` (`read_index_status` in new `app/indexing/status.py`: six bound-parameter reads; pending/given-up as SQL expressions over `MAX_ATTEMPTS`, given up only without a later finished row by `(enqueued_at, id)`; `last_error` via `DISTINCT ON`). Response models in new `app/schemas/indexing.py`. `MAX_ATTEMPTS` moves to `app/indexing/outbox.py` (worker re-exports). Tests on the rolled-back session plus one committed-database test with the stub worker for the P2 done-when. One builder. Size M (lower end).
 
 ## Cumulative file manifest 📁
 | Action | Path | Purpose / what changed |
 |---|---|---|
 | add | docs/agents/tasks/GH-15/OVERVIEW.md | Context brief from gate A |
+| add | docs/agents/tasks/GH-15/PLAN.md | Plan for gate B |
 
 ## Manual verification 🔧
 None: no manual-test path changes; the stub-provider tests cover the behaviour (N6).
