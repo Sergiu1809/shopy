@@ -49,7 +49,6 @@ the producer's `path:line` once it is written.
 - **Rules:** parameters are IDs, quantities, enums and free-text queries (PATTERN-002), never a price, total or stock value; the only price-valued argument is `search_products.filters.max_price_minor` (GH-20 B4); no tool places or cancels an order; max 6 tool calls per turn: each `tool_use` block counts, parallel calls included; calls beyond the bound get a `tool_error` and the turn ends with one call under `tool_choice: none` (GH-21 B5).
 - **Evidence:** `backend/app/agent/tools.py` (`TOOLS`: the six read tools of GH-20, strict argument models, `run_tool`, quoted-data envelope); `backend/app/agent/reply.py` (`REPLY_FORMAT`, `AgentReply`, `parse_reply`: the final message, GH-21); `backend/app/agent/orchestrator.py` (`run_turn`: the 6-call bound, `tool_call_limit` errors, the last call under `tool_choice: none`, GH-21); the cart, checkout and order tools: `shopy_brief.md` §10.1–§10.2 (not built yet)
 - **Source:** user (project brief) · confidence high
-- **Confirmed:** 2026-11-29
 
 ### C-004 · Stripe webhook handling
 - **Status:** approved

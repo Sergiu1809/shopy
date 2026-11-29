@@ -69,16 +69,14 @@ then.
 - **Example:** `backend/app/agent/guard.py` (`check_reply`), `backend/app/agent/orchestrator.py` (`run_turn`: guard, one regeneration, safe reply, events after the guard), `backend/tests/test_guard.py` (brief tests 1 and 2)
 - **Why:** grounding is enforced in code, not only in the prompt (D-010).
 - **Source:** user (project brief) · confidence high
-- **Confirmed:** 2026-11-29
 
 ## PATTERN-005 · Fixed texts are deterministic templates
 - **Status:** approved
 - **Use when:** order and cancellation summaries, the out-of-scope refusal, the limit message, the guard's safe reply.
 - **How:** build them in code from DB values with a fixed Romanian template; the orchestrator sends them verbatim; the model never writes them. Exact strings live in one module, not in prompts.
-- **Example:** `shopy_brief.md` §10.4, §10.5, §12.2, §15 (no code yet)
+- **Example:** `backend/app/agent/texts.py` (`LIMIT_REACHED`, `REFUSAL`, `SAFE_REPLY`, sent verbatim by `backend/app/agent/orchestrator.py`); order and cancellation summaries: `shopy_brief.md` §12.2 (P4)
 - **Why:** the user confirms exact values, and tests assert exact texts.
 - **Source:** user (project brief) · confidence high
-- **Confirmed:** 2026-11-29
 
 ## PATTERN-006 · Validate every input with Pydantic
 - **Status:** approved
