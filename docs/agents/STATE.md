@@ -15,7 +15,7 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 ## In flight
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
-| GH-13 | P2a: Reindex outbox, worker, chunking and embeddings | at gate C: nits N2–N4 fixed, patterns re-confirmed, 715 passed; MT-002 to run, then PR ready | feat/reindex-worker-GH-13 | #16 | docs/agents/tasks/GH-13/ |
+| GH-13 | P2a: Reindex outbox, worker, chunking and embeddings | in review: PR ready, 715 passed, MT-002 passed; merge is the developer's | feat/reindex-worker-GH-13 | #16 | docs/agents/tasks/GH-13/ |
 
 ## Recently done (last 10)
 | Ticket | Title | Done | PR |
