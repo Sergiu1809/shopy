@@ -29,6 +29,8 @@ then.
 - PATTERN-017 · Row versions: lock, diff, increment in SQL · candidate
 - PATTERN-018 · Outbox worker row: claim with SKIP LOCKED; paid-call ledger and errors in their own transactions · candidate
 - PATTERN-019 · Tests guard against real provider clients · candidate
+- PATTERN-020 · Migration DDL that autogenerate cannot see: by hand, pinned by catalog tests · candidate
+- PATTERN-021 · Transaction-local settings through `set_config(…, true)` with bound values · candidate
 
 ---
 
@@ -200,3 +202,19 @@ then.
 - **Why:** CI never calls a paid API, even when a developer's shell exports a real key (PATTERN-012, N12).
 - **Source:** GH-13 plan, N12 and A5 (approved at gate B, 2026-11-26) · confidence medium
 - **Confirmed:** 2026-11-29
+
+## PATTERN-020 · Migration DDL that autogenerate cannot see: by hand, pinned by catalog tests
+- **Status:** candidate
+- **Use when:** a revision needs DDL that Alembic autogenerate does not emit or compare: a text search configuration, a generated column's expression, an index operator class or access method parameters, a function or trigger.
+- **How:** keep PATTERN-014 (models first, autogenerate, drift test green); write the missing DDL by hand in the same revision (`op.execute` for objects with no model, `sa.Computed` for generated columns), with the downgrade in reverse dependency order. Then pin each hand-written part with a test that reads the Postgres catalog exactly (`information_schema.columns.generation_expression`, `pg_get_indexdef`, `pg_ts_config_map`), plus an upgrade from the previous revision with rows present and a downgrade that proves the object is gone.
+- **Example:** `backend/migrations/versions/0003_hybrid_search.py`, `backend/tests/test_search_schema.py`
+- **Why:** the drift test stays green with a wrong expression or opclass (Alembic only warns or does not compare), so only an exact catalog test catches it.
+- **Source:** GH-14 plan (approved at gate B, 2026-11-29) and build · confidence medium
+
+## PATTERN-021 · Transaction-local settings through `set_config(…, true)` with bound values
+- **Status:** candidate
+- **Use when:** a query needs a Postgres setting for one transaction (`hnsw.ef_search`, `hnsw.iterative_scan`, `statement_timeout`, …).
+- **How:** inside the transaction, `await session.execute(select(func.set_config(name, str(value), True), …))` before the query; `true` makes it `SET LOCAL`, so it ends with the transaction and never leaks into a pooled connection. Never format a value into a `SET` string (PATTERN-008).
+- **Example:** `backend/app/search/service.py` (`hybrid_search`)
+- **Why:** `SET LOCAL` takes no bind parameters; `set_config` does, and is scoped the same way.
+- **Source:** GH-14 plan, A3 (approved at gate B, 2026-11-29) · confidence medium
