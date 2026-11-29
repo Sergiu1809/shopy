@@ -105,15 +105,22 @@ holds everything. Locally all runs in Docker Compose; production is Railway or F
 2. One REPEATABLE READ transaction with `hnsw.ef_search = 100` and a strict iterative scan: the full-text arm (terms OR-ed, `ts_rank_cd`) and the vector arm (cosine) each take their top 100 of the store's product and reviews chunks, unfiltered; RRF (k = 60) per chunk.
 3. Then the filters (category, brand, one variant meeting price, stock and attributes together), grouping by product (best chunk's score, ties to the lower id, at most `limit`), and live product and variant fields.
 
+**Metered LLM call** (GH-20; D-019, PATTERN-011; `app/agent/metered.py`)
+1. Configuration: `LLM_MODEL`, `ANTHROPIC_API_KEY`, both `PRICE_ANTHROPIC_*` and the cap; a problem raises `LlmConfigError` (no call).
+2. The global daily cap: reached → `LimitReached` with the fixed limit text; no call, no row. The per-user message cap is checked once per utterance (`check_utterance_caps`), not here.
+3. One streaming call: text deltas as they arrive, then the result.
+4. Two `usage_ledger` rows (`llm_input`, `llm_output`) committed in their own session before the result is yielded; on an error or an early close, from the last usage report (none reported: no rows). Never two pairs.
+
 ## State and storage
 | What | Where | Owner | Notes |
 |---|---|---|---|
 | Catalog, users, carts, proposals, orders, confirmations | Postgres | api | money in minor units (PATTERN-001); Alembic only |
 | Chunks and embeddings | Postgres `kb_chunks` | worker | vector(1536) with an HNSW `vector_cosine_ops` index (pgvector defaults); `tsv` generated from `text` on `romanian_unaccent` (Postgres fills it); no prices or stock |
 | Reindex jobs | Postgres `reindex_outbox` | api and seed write, worker consumes | done rows stay; duplicates allowed |
-| Usage and cost | Postgres `usage_ledger` | worker and search (embeddings); api from P3 | EUR `numeric(12,8)` |
+| Usage and cost | Postgres `usage_ledger` | worker and search (embeddings); `app/agent/metered.py` (`llm_input`, `llm_output`, GH-20) | EUR `numeric(12,8)` |
 | Product images | MinIO (local) / R2 (prod) | api | by `storage_key` |
-| Transcripts | Postgres `messages` | api | 90 days, no audio (D-020) |
+| Conversations | Postgres `conversations` | api: GH-21 writes them | schema 0004 (GH-20) |
+| Transcripts | Postgres `messages` | api: GH-21 writes them | schema 0004 (GH-20); 90 days, no audio (D-020) |
 | Card data | Stripe only | Stripe | we store ID, brand, last4, expiry (D-016) |
 | LLM traces | Langfuse Cloud | api | not in Compose |
 
@@ -122,7 +129,7 @@ holds everything. Locally all runs in Docker Compose; production is Railway or F
 |---|---|---|---|
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `.env` | Compose `db` | local only, not in brief §18 |
 | `DATABASE_URL`, `JWT_SECRET`, `APP_ORIGIN` | `.env` | api, worker | `JWT_SECRET` ≥ 32 bytes or the api won't start; `APP_ORIGIN` required (the one CORS origin) |
-| `ANTHROPIC_API_KEY`, `LLM_MODEL` | `.env` | agent | |
+| `ANTHROPIC_API_KEY`, `LLM_MODEL` | `.env` | agent | unset: no LLM call |
 | `OPENAI_API_KEY`, `STT_MODEL`, `EMBEDDING_MODEL` | `.env` | voice, search, worker | |
 | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`, `TTS_VOICE` | `.env` | voice | |
 | `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` | `.env` | payments, web | test mode only |
@@ -130,7 +137,7 @@ holds everything. Locally all runs in Docker Compose; production is Railway or F
 | `MAIL_PROVIDER`, `RESEND_API_KEY`, `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT` | `.env` | orders | |
 | `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_NAME`, `WEBAUTHN_ORIGIN` | `.env` | auth | tunnel host in dev |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST` | `.env` | agent | |
-| `DAILY_COST_CAP_EUR`, `USER_DAILY_MESSAGE_CAP`, `PRICE_*` | `.env` | usage, worker | cap: 1 EUR per UTC day when unset (Q-013); `PRICE_OPENAI_EMBEDDING_EUR_PER_1M_TOKENS` never defaulted: unset means no embedding call |
+| `DAILY_COST_CAP_EUR`, `USER_DAILY_MESSAGE_CAP`, `PRICE_*` | `.env` | usage, worker, agent | cap: 1 EUR per UTC day when unset (Q-013); `USER_DAILY_MESSAGE_CAP`: 100 utterances per user per UTC day when unset or empty, invalid fails closed; `PRICE_OPENAI_EMBEDDING_EUR_PER_1M_TOKENS` never defaulted: unset means no embedding call; `PRICE_ANTHROPIC_INPUT_EUR_PER_1M_TOKENS`, `PRICE_ANTHROPIC_OUTPUT_EUR_PER_1M_TOKENS` never defaulted: unset means no LLM call |
 | `SEED_ADMIN_PASSWORD`, `SEED_CUSTOMER_PASSWORD` | `.env` | seed | |
 
 ## Build, deploy, runtime
