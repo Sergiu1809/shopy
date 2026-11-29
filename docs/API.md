@@ -4,7 +4,7 @@ REST examples for the web client (C-001). The full schema is served by the api a
 `/docs` and `/openapi.json`. WebSocket messages (C-002) arrive with P3.
 
 Built so far: `GET /health`, the auth routes and `GET /me` (GH-4); the admin product
-and variant routes (GH-6).
+and variant routes (GH-6); the admin index routes (GH-15).
 
 ## Conventions
 
@@ -19,6 +19,8 @@ and variant routes (GH-6).
 - **CORS:** only `APP_ORIGIN`, with credentials; methods GET, POST, PUT, PATCH,
   DELETE; headers `Authorization`, `Content-Type`. The client sends requests to
   `/auth/*` with `credentials: "include"`.
+- **`202 Accepted`** means the work is queued in the outbox, not done: the worker
+  rebuilds the index chunks later, and only text that changed costs an embedding call.
 - **Token body** (register, login, refresh):
 
 ```json
@@ -332,6 +334,80 @@ Content-Type: application/json
 ```json
 {"error": {"code": "not_found", "message": "Variant not found."}}
 ```
+
+## Admin · index
+
+The same admin rules as above: no token gets 401 `unauthorized`, a customer gets 403
+`forbidden`; IDs in the path are integers 1…2^63−1 (otherwise 422), and an unknown
+product is 404 `not_found` (`"Product not found."`). The two POSTs take no body; one
+sent is ignored. Both answer `202 Accepted` and only add outbox rows (reason `full`).
+
+### `POST /admin/reindex`
+Enqueues every product, every product's reviews and every policy. It always enqueues,
+even when rows are already pending; the worker skips text that has not changed, so a
+repeat adds rows but makes no paid call.
+
+```http
+POST /admin/reindex
+Authorization: Bearer <access token>
+```
+
+`202 Accepted`:
+
+```json
+{"enqueued": 405}
+```
+
+### `POST /admin/products/{id}/reindex`
+Enqueues the product and its reviews. The product's `version` does not change.
+
+`202 Accepted`:
+
+```json
+{"enqueued": 2}
+```
+
+```json
+{"error": {"code": "not_found", "message": "Product not found."}}
+```
+
+### `GET /admin/index-status`
+Paged as `GET /admin/products`: `limit` 1–100 (default 50) and `offset` (default 0),
+ordered by product `id`, with `total` (every product); a bad `limit` or `offset` is
+422 under `query.limit` / `query.offset`. No filters.
+
+```http
+GET /admin/index-status?limit=2&offset=0
+Authorization: Bearer <access token>
+```
+
+```json
+{"items": [{"product_id": 1, "name": "Hanorac Nike Club", "current_version": 3,
+            "indexed_version": 3, "up_to_date": true,
+            "product": {"pending": 0, "given_up": 0, "last_error": null},
+            "reviews": {"chunks": 2, "pending": 0, "given_up": 0, "last_error": null}},
+           {"product_id": 2, "name": "Espressor Philips", "current_version": 2,
+            "indexed_version": 1, "up_to_date": false,
+            "product": {"pending": 1, "given_up": 0, "last_error": "daily cost cap reached"},
+            "reviews": {"chunks": 1, "pending": 0, "given_up": 0, "last_error": null}}],
+ "total": 200,
+ "summary": {"products": 200, "up_to_date": 198, "outdated": 1, "not_indexed": 1,
+             "pending_rows": 1, "given_up_rows": 0}}
+```
+
+- **`indexed_version`** is the version in the product's index chunk; `null` = never
+  indexed. `up_to_date` is true only when it equals `current_version`.
+- **`product`** and **`reviews`** count the outbox rows of each source that are not
+  done. `pending`: waiting or retrying (fewer than 5 failed attempts; this includes
+  rows held back by the cost cap or missing configuration). `given_up`: 5 failed
+  attempts, counted only until a later row of that source finishes (a new reindex is
+  the retry). `reviews.chunks` is the number of the product's review chunks.
+- **`last_error`** is the error of the newest unfinished row of that source (`null`
+  when it has not failed yet, or when every row is done): plain text, at most 500
+  characters, returned as written by the worker; render it as text, never as HTML.
+- **`summary`** covers every product and every outbox row, policies and deleted
+  products included, not just the page. `outdated`: indexed at another version;
+  `not_indexed`: no product chunk.
 
 ## Health
 
