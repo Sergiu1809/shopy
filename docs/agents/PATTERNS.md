@@ -76,6 +76,7 @@ then.
 - **Example:** `shopy_brief.md` §10.4, §10.5, §12.2, §15 (no code yet)
 - **Why:** the user confirms exact values, and tests assert exact texts.
 - **Source:** user (project brief) · confidence high
+- **Confirmed:** 2026-11-29
 
 ## PATTERN-006 · Validate every input with Pydantic
 - **Status:** approved

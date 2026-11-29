@@ -15,7 +15,7 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 ## In flight
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
-| GH-20 | P3a: Agent backend: conversations, LLM provider, read tools and caps | gate A answered (all recommendations accepted); plan next | feat/agent-backend-GH-20 | #24 | docs/agents/tasks/GH-20/ |
+| GH-20 | P3a: Agent backend: conversations, LLM provider, read tools and caps | gate B approved (size L, A1–A20, max_tokens 4096); tests first next | feat/agent-backend-GH-20 | #24 | docs/agents/tasks/GH-20/ |
 
 ## Recently done (last 10)
 | Ticket | Title | Done | PR |

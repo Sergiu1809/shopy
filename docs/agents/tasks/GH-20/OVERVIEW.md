@@ -32,7 +32,7 @@ Ticket: https://github.com/Sergiu1809/shopy/issues/20
     - No writer for conversations/messages in P3a (GH-21 persists them); no 90-day purge (N6, Q-018).
   - [ ] **LLM provider** (AC, N3; D-007, PATTERN-012, PATTERN-019):
     - `LlmProvider` (`provider`, `model`) with one streaming method: system prompt, messages, tools, `max_tokens` → text deltas, then a final result (text and tool_use blocks, `stop_reason`, input and output tokens).
-    - `AnthropicLlmProvider`: model from `LLM_MODEL`, key from `ANTHROPIC_API_KEY`; takes an injected client and builds the real one only when none is passed; no retries of its own (GH-21 decides). `max_tokens` is a code constant, 1024. Adds the `anthropic` dependency; the planner checks the current SDK and API against Anthropic's docs.
+    - `AnthropicLlmProvider`: model from `LLM_MODEL`, key from `ANTHROPIC_API_KEY`; takes an injected client and builds the real one only when none is passed; no retries of its own (GH-21 decides). `max_tokens` is a code constant, 4096 (raised from 1024 at gate B, A3). Adds the `anthropic` dependency; the planner checks the current SDK and API against Anthropic's docs.
     - `StubLlmProvider` (scripted) in `tests/stubs.py`. Test guard: `tests/conftest.py` removes `ANTHROPIC_API_KEY` at import and monkeypatches `anthropic.AsyncAnthropic` (SDK and provider module) to `pytest.fail`; one test proves it fires.
   - [ ] **Ledger and global cap for LLM calls** (AC, N1, N2; D-019, PATTERN-011):
     - New env vars `PRICE_ANTHROPIC_INPUT_EUR_PER_1M_TOKENS` and `PRICE_ANTHROPIC_OUTPUT_EUR_PER_1M_TOKENS` in `.env.example` (no value; unset or invalid → no LLM call). No prompt caching, so no cache prices.
@@ -89,9 +89,13 @@ Ticket: https://github.com/Sergiu1809/shopy/issues/20
   - PATTERN-018 (candidate) — the paid-call ledger row in its own session, committed at once.
   - PATTERN-019 (candidate) — tests guard against the real Anthropic client.
   - Q-001 — no product images in the seed. Q-013 — cap default 1 EUR (not blocking).
-- **Where the code is:** _(the planner completes this)_ `backend/app/usage/ledger.py`, `backend/app/search/` (`hybrid_search`, `embed_query`, `QueryEmbeddingCache`), `backend/app/models/` (`usage.py`, `user.py` `UserPreferences`), `backend/app/api/me.py`, `backend/app/auth/dependencies.py`, `backend/app/indexing/embeddings.py` (provider pattern), `backend/tests/conftest.py`, `backend/tests/stubs.py`, `.env.example`, `docs/API.md`.
-- **Ownership:** _(the planner completes this)_
-- **Verify with:** `cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run pytest` (DB tests need Docker) · `python3 docs/agents/tools/ledger-lint.py`
+- **Where the code is:** (planner, 2026-11-29; details in PLAN.md)
+  - Reuse: `backend/app/usage/ledger.py` (`daily_cap_eur`, `unit_price_eur`, `estimate_cost_eur`, `spent_today_eur`, `record`, `ConfigError`, `CostCapReached`), `backend/app/search/` (`hybrid_search`, `embed_query`, `normalize_query`, `QueryEmbeddingCache`, `SearchConfigError`, `SearchQuery`/`ProductHit`; `service.py` RRF and filters), `backend/app/indexing/embeddings.py` (provider pattern, error wrapping), `backend/app/models/user.py` (`UserPreferences`: `sizes` jsonb, `preferred_brands` text[]), `backend/app/models/catalog.py` (`Product`, `ProductVariant`, `ProductImage`, `Review`, `StorePolicy`), `backend/app/schemas/catalog.py` (`CategorySlug`, `Id`, `Count`, `Text`), `backend/app/api/me.py` + `backend/app/auth/dependencies.py` (`CurrentUser`), `backend/app/api/admin.py` (`_store_id`: lowest store id), `backend/tests/conftest.py` (`_no_real_openai_client`, `indexing_sessionmaker`, `client`, `make_user`, `auth_header`), `backend/tests/stubs.py`, `backend/tests/search_data.py`, `backend/tests/indexing_data.py` (`ENV`).
+  - New: `backend/app/agent/` (`texts.py`, `llm.py`, `metered.py`, `tools.py` — C-003 source of truth), `backend/app/search/product_info.py`, `backend/app/models/conversation.py`, `backend/app/schemas/preferences.py`, `backend/migrations/versions/0004_conversations_and_llm_usage.py`.
+  - Edited: `backend/app/models/usage.py` (CHECK), `backend/app/usage/ledger.py` (per-user cap), `backend/app/search/service.py` (`or_tsquery` extracted), `backend/app/api/me.py`, `backend/pyproject.toml` + `uv.lock` (`anthropic>=2.14,<3`), `.env.example`, `docs/API.md`, `docs/agents/CONTRACTS.md` (C-001, C-003, Anthropic Evidence), `docs/agents/ARCHITECTURE.md`, `AGENTS.md` §3; tests `test_migrations.py`, `test_schema.py` (A1).
+  - Verified in the seed: all 521 variant `color` values are lowercase and no product has a `color`/`size` attribute (so `color` is lowercased, N8); sizes are `S`…`XXL`, `W32 L32`, `250 ml` (exact); 0 product images (Q-001); `customer1` has `sizes {"clothing": "M"}`, brands Nike, Nivea.
+- **Ownership:** parallel, two workers in worktrees after the test author (PLAN.md → Sequencing). **Worker A** (schema, LLM, caps): `app/models/conversation.py`, `models/__init__.py`, `models/usage.py`, migration `0004`, `pyproject.toml`/`uv.lock`, `app/agent/texts.py`, `llm.py`, `metered.py`, `app/usage/ledger.py`, `tests/conftest.py`, `tests/stubs.py`, `.env.example`. **Worker B** (tools, search, preferences): `app/search/service.py`, `product_info.py`, `search/__init__.py`, `app/agent/tools.py`, `app/schemas/preferences.py`, `app/api/me.py`, `docs/API.md`. **Conductor:** `app/agent/__init__.py` (empty, before the split), merge A then B, `ARCHITECTURE.md`, `AGENTS.md`, `CONTRACTS.md`, ledger lint, journal. Fallback: one builder, A then B.
+- **Verify with:** `cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run pytest` (DB tests need Docker; focused: `uv run pytest tests/test_llm_provider.py tests/test_tool_definitions.py tests/test_user_caps.py` need no DB) · `uv run pytest tests/test_migrations.py tests/test_schema.py tests/test_conversation_schema.py` (schema and drift) · `uv lock --check` (the lock matches `pyproject.toml`) · `python3 docs/agents/tools/ledger-lint.py` · `uvx pre-commit run --all-files` (gitleaks).
 
 ## Resume here ⏯
 Gate A answered; next: `/plan` (planner completes the context brief, writes PLAN.md), then gate B.
@@ -100,12 +104,26 @@ Gate A answered; next: `/plan` (planner completes the context brief, writes PLAN
 - 2026-11-29 — Product owner coverage report; gate A answered ("accept tot"): B1–B4 and N1–N18 accepted as recommended; no subtasks. Q-018 recorded (90-day purge); Q-016 answered (no numeric range filters in v1).
 
 ## Approach
-_(the planner fills this; see PLAN.md and TESTS.md)_
+(planner, 2026-11-29; full plan in PLAN.md, size L lower end.) Migration `0004` adds
+`conversations` and `messages` and widens the `usage_ledger` CHECK by hand (pinned by a
+catalog test). A new `app/agent/` package holds the fixed limit text, the LLM provider
+(`anthropic` 2.x behind `LlmProvider`: text deltas, usage reports, then a final result
+that keeps every content block, thinking included, for GH-21 to send back) and a metered
+call that checks config and the global cap before the call (`LimitReached` with the
+fixed text, no call) and commits two ledger rows (`llm_input`, `llm_output`) after it,
+or from the last usage report when the stream fails or is closed early.
+`check_utterance_caps` counts today's role-`user` messages across the user's
+conversations (100 by default) and the global spend, once per utterance. `tools.py`
+(C-003) defines the six read tools with strict Pydantic arguments, a server-side
+`ToolContext`, quoted-data results and typed errors, reusing `hybrid_search` and a new
+`product_info_chunks` (RRF within one product). `GET`/`PUT /me/preferences` read and
+upsert the caller's row. Two optional wording PROPOSALs (D-010, C-003) align with B4.
 
 ## Cumulative file manifest 📁
 | Action | Path | Purpose / what changed |
 |---|---|---|
-| add | docs/agents/tasks/GH-20/OVERVIEW.md | Context brief from gate A |
+| add | docs/agents/tasks/GH-20/OVERVIEW.md | Context brief from gate A; planner completed where/ownership/verify/approach |
+| add | docs/agents/tasks/GH-20/PLAN.md | The plan for gate B |
 | modify | docs/agents/OPEN-QUESTIONS.md | Q-018 added; Q-016 answered |
 
 ## Manual verification 🔧
@@ -119,7 +137,7 @@ None: no manual-test path changes; the first real Anthropic call is GH-21's eval
 - **2026-11-29 — N1–N18 defaults accepted as proposed:**
   - N1: `PRICE_ANTHROPIC_INPUT_…` / `PRICE_ANTHROPIC_OUTPUT_EUR_PER_1M_TOKENS`; two ledger rows per call (`llm_input`, `llm_output`); no prompt caching.
   - N2: cap checked before every call; overshoot ≤ one call; partial streams record the reported usage.
-  - N3: provider shape; injected client; no own retries; `max_tokens` 1024.
+  - N3: provider shape; injected client; no own retries; `max_tokens` 1024 (raised to 4096 at gate B, A3).
   - N4: no LLM caller in P3a; a metered call returns `LimitReached`; test 22 at that level.
   - N5: migration details, incl. nullable `transcript_audio_ms`.
   - N6: no purge in P3a; Q-018 recorded.

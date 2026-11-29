@@ -12,12 +12,12 @@
 ## D-010 · Prices, stock and totals come only from the DB
 - **Status:** approved
 - **Date:** 2026-11-17
-- **Rule:** Price, stock and totals are read only from the database. Tools accept IDs and quantities only. An output guard rejects unverified numbers and products. Order summaries are deterministic templates.
+- **Rule:** Price, stock and totals are read only from the database. Tools accept IDs, quantities, enums and free-text queries (PATTERN-002); never a price, total or stock value. The one price-valued argument is the `max_price_minor` search filter, a ceiling taken from the customer's words (GH-20 B4). An output guard rejects unverified numbers and products. Order summaries are deterministic templates.
 - **Why:** Every stated fact must be grounded; a test proves an invented price is rejected.
 - **Rejected:** Trusting model-generated numbers.
 - **Evidence:** shopy_brief.md §2, §10.2, §10.4, §20
 - **Source:** user (project brief §20) · confidence high
-- **Confirmed:** 2026-11-18
+- **Confirmed:** 2026-11-29
 
 ## D-018 · No memory across sessions
 - **Status:** approved
@@ -47,3 +47,4 @@
 - **Rejected:** Storing audio.
 - **Evidence:** shopy_brief.md §7, §20
 - **Source:** user (project brief §20) · confidence high
+- **Confirmed:** 2026-11-29

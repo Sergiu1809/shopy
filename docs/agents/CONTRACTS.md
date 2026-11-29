@@ -46,9 +46,10 @@ the producer's `path:line` once it is written.
 - **Interface:** LLM tool definitions; source of truth `backend/app/agent/tools.py`.
 - **Consumers:** the LLM (Claude Haiku) through the orchestrator; evals in `evals/`.
 - **Shape:** the tools in brief §10.2: `search_products`, `get_product`, `get_reviews`, `search_product_info`, `get_policy`, `show_images`, `add_to_cart`, `update_cart_item`, `remove_from_cart`, `view_cart`, `get_checkout_profile`, `create_order_proposal`, `submit_confirmation_utterance`, `get_order_status`, `create_cancellation_proposal`, `open_screen`. Final message: `{speech, product_refs, ui}` (brief §10.3).
-- **Rules:** parameters are IDs and quantities only (PATTERN-002); no tool places or cancels an order; max 6 tool calls per turn.
+- **Rules:** parameters are IDs, quantities, enums and free-text queries (PATTERN-002), never a price, total or stock value; the only price-valued argument is `search_products.filters.max_price_minor` (GH-20 B4); no tool places or cancels an order; max 6 tool calls per turn.
 - **Evidence:** `shopy_brief.md` §10.1–§10.3 (no code yet)
 - **Source:** user (project brief) · confidence high
+- **Confirmed:** 2026-11-29
 
 ### C-004 · Stripe webhook handling
 - **Status:** approved
