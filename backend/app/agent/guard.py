@@ -19,7 +19,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from functools import cache
+from functools import lru_cache
 
 from app.agent.reply import AgentReply
 from app.orders.pricing import FREE_SHIPPING_THRESHOLD_MINOR, SHIPPING_FEE_MINOR
@@ -111,10 +111,13 @@ def _words(text: str) -> list[_Word]:
     return words
 
 
-@cache
 def normalize(text: str) -> str:
     """Folded words joined by one space: the form names are compared in."""
     return " ".join(word.text for word in _words(text))
+
+
+# Catalog names and brands repeat on every guard run; speech and session text don't.
+_catalog_form = lru_cache(maxsize=4096)(normalize)
 
 
 # --- money (N3, A8) -------------------------------------------------------------------
@@ -219,16 +222,16 @@ def _scan(words: Sequence[str], facts: GuardFacts) -> list[_Match]:
 
     matches = []
     known_brands = {
-        normalize(e.brand) for e in facts.catalog if e.id in facts.known_ids
+        _catalog_form(e.brand) for e in facts.catalog if e.id in facts.known_ids
     }
     brands: dict[str, str] = {}
     for entry in facts.catalog:
-        name = normalize(entry.name)
+        name = _catalog_form(entry.name)
         if name:
             for first, last, window in _windows(words, name, fuzzy=True):
                 known = entry.id in facts.known_ids or in_session(name, window)
                 matches.append(_Match(first, last, "unseen_name", entry.name, known))
-        brands.setdefault(normalize(entry.brand), entry.brand)
+        brands.setdefault(_catalog_form(entry.brand), entry.brand)
     for brand, shown in brands.items():
         if not brand or brand in NOT_SCANNED_BRANDS:
             continue
