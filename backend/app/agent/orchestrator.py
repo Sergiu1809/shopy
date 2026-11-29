@@ -19,10 +19,10 @@ a second rejection sends the safe reply. Caps per utterance and every write of
 import asyncio
 import json
 import logging
-from collections.abc import AsyncGenerator, AsyncIterator, Iterable
+from collections.abc import AsyncIterator, Iterable
 from contextlib import aclosing
 from dataclasses import dataclass, field
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 from sqlalchemy import select
 
@@ -33,7 +33,7 @@ from app.agent.guard import (
     check_reply,
     normalize,
 )
-from app.agent.llm import LlmError, LlmProvider, LlmResult, TextDelta
+from app.agent.llm import LlmError, LlmProvider, LlmResult
 from app.agent.metered import LimitReached, LlmConfigError, metered_llm_stream
 from app.agent.prompt import SYSTEM_PROMPT
 from app.agent.reply import MAX_QUOTED_CHARS, REPLY_FORMAT, AgentReply, parse_reply
@@ -226,20 +226,16 @@ async def _call(
     guard, B1); closed with `aclosing`, so a cancel still writes its ledger rows."""
     ctx = session.tools
     result: LlmResult | LimitReached | None = None
-    # An async generator, annotated as an iterator: `aclosing` needs `aclose`.
-    stream = cast(
-        AsyncGenerator[TextDelta | LlmResult | LimitReached, None],
-        metered_llm_stream(
-            ctx.sessionmaker,
-            provider=llm,
-            user_id=ctx.user_id,
-            system=SYSTEM_PROMPT,
-            messages=messages,
-            tools=TOOLS,
-            output_format=REPLY_FORMAT,
-            tool_choice=tool_choice,
-            env=ctx.env,
-        ),
+    stream = metered_llm_stream(
+        ctx.sessionmaker,
+        provider=llm,
+        user_id=ctx.user_id,
+        system=SYSTEM_PROMPT,
+        messages=messages,
+        tools=TOOLS,
+        output_format=REPLY_FORMAT,
+        tool_choice=tool_choice,
+        env=ctx.env,
     )
     async with aclosing(stream) as items:
         async for item in items:

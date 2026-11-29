@@ -9,7 +9,7 @@ its value.
 """
 
 import os
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -99,7 +99,7 @@ async def metered_llm_stream(
     output_format: Mapping[str, Any] | None = None,
     tool_choice: Mapping[str, Any] | None = None,
     env: Mapping[str, str] = os.environ,
-) -> AsyncIterator[TextDelta | LlmResult | LimitReached]:
+) -> AsyncGenerator[TextDelta | LlmResult | LimitReached, None]:
     """One LLM call behind the caps: text deltas, then the result; or `LimitReached`.
 
     The two ledger rows are committed before the result is yielded, from its usage.

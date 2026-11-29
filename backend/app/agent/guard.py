@@ -85,7 +85,8 @@ class StockClaim:
 
 
 def fold(text: str) -> str:
-    """Case and accents ignored (as `tools._fold`): NFKD, marks dropped, casefold."""
+    """Case and accents ignored (also the tools' brand filter, A10): NFKD, marks
+    dropped, casefold."""
     decomposed = unicodedata.normalize("NFKD", text)
     return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
 

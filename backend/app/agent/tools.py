@@ -14,7 +14,6 @@ and `EmbeddingError` propagate typed; the caller decides what the customer hears
 
 import json
 import re
-import unicodedata
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -32,6 +31,7 @@ from sqlalchemy import cast, desc, func, literal, select
 from sqlalchemy.dialects.postgresql import REGCONFIG
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.agent.guard import fold
 from app.indexing.embeddings import EmbeddingProvider
 from app.models import (
     Category,
@@ -285,12 +285,6 @@ def short_description(text: str) -> str:
     return sentence[:cut] + "…"
 
 
-def _fold(text: str) -> str:
-    """Case and accents ignored, as the brand filter does (A10)."""
-    decomposed = unicodedata.normalize("NFKD", text)
-    return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
-
-
 def _rating(value: Decimal | None) -> str | None:
     return None if value is None else str(value)
 
@@ -360,9 +354,9 @@ async def _search_products(
     if filters.brand is None and brands:
         preferred: dict[str, str] = {}
         for brand in brands:
-            preferred.setdefault(_fold(brand), brand)
-        hits.sort(key=lambda hit: _fold(hit.brand) not in preferred)
-        present = {_fold(hit.brand) for hit in hits}
+            preferred.setdefault(fold(brand), brand)
+        hits.sort(key=lambda hit: fold(hit.brand) not in preferred)
+        present = {fold(hit.brand) for hit in hits}
         applied.extend(
             {"kind": "brand", "value": saved}
             for key, saved in preferred.items()
