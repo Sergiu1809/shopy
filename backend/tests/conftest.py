@@ -7,7 +7,8 @@ database (test_health, the unit tests in test_db_config) still run on their own.
 
 GH-4: the auth settings are force-set below, before any test module imports the app.
 GH-13: `OPENAI_API_KEY` is removed at import and an autouse guard fails any test that
-builds the real `AsyncOpenAI` client (N12); worker tests use `indexing_db`, a committed
+builds the real `AsyncOpenAI` client (N12); GH-20 does the same for `ANTHROPIC_API_KEY`
+and `AsyncAnthropic` (PATTERN-019); worker tests use `indexing_db`, a committed
 database per test cloned from a migrated template (the worker opens its own
 transactions, so the rolled-back `session` cannot serve it).
 API tests call the app through httpx `AsyncClient` + `ASGITransport` (same event loop
@@ -43,6 +44,8 @@ os.environ["JWT_SECRET"] = secrets.token_urlsafe(48)
 os.environ["APP_ORIGIN"] = "https://app.test"
 # GH-13 (N12): no test run ever holds a real OpenAI key, whatever the shell exports.
 os.environ.pop("OPENAI_API_KEY", None)
+# GH-20 (PATTERN-019): nor a real Anthropic key.
+os.environ.pop("ANTHROPIC_API_KEY", None)
 APP_ORIGIN = "https://app.test"
 BASE_URL = "https://test"  # https, so httpx sends the Secure refresh cookie back
 DEFAULT_PASSWORD = "Parola123"
@@ -380,6 +383,37 @@ def _no_real_openai_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
     monkeypatch.setattr(embeddings, "AsyncOpenAI", _forbidden_openai_client)
     monkeypatch.setattr(openai, "AsyncOpenAI", _forbidden_openai_client)
+    yield
+
+
+def _forbidden_anthropic_client(*args: Any, **kwargs: Any) -> Any:
+    pytest.fail("real Anthropic client constructed in a test")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_anthropic_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """GH-20 (PATTERN-019): building the real Anthropic client fails the test.
+
+    Both names are replaced: the SDK's and the one the provider module imported.
+    `test_llm_provider.py::test_real_client_is_guarded` proves it fires.
+    """
+    try:
+        import anthropic
+    except ModuleNotFoundError as exc:
+        # Only before GH-20 adds the dependency: the other tests keep running.
+        if exc.name != "anthropic":
+            raise
+        yield
+        return
+    monkeypatch.setattr(anthropic, "AsyncAnthropic", _forbidden_anthropic_client)
+    try:
+        from app.agent import llm
+    except ModuleNotFoundError as exc:
+        # Only before GH-20 builds the provider module.
+        if not (exc.name or "").startswith("app.agent"):
+            raise
+    else:
+        monkeypatch.setattr(llm, "AsyncAnthropic", _forbidden_anthropic_client)
     yield
 
 

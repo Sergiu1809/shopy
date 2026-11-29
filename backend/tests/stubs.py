@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-from collections.abc import Mapping, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
 
 from app.indexing.embeddings import EMBEDDING_DIM, EmbeddingResult
 
 MODEL = "text-embedding-3-small"
+LLM_MODEL = "claude-haiku-5-5"
 
 
 def stub_vector(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
@@ -63,3 +66,68 @@ class StubEmbeddingProvider:
             ],
             total_tokens=self.total_tokens,
         )
+
+
+# --- GH-20: the LLM (PATTERN-012) -----------------------------------------------------
+
+
+@dataclass(frozen=True)
+class LlmCall:
+    """The arguments of one `stream(...)` call, as the stub received them."""
+
+    system: str
+    messages: list[Any]
+    tools: list[Any]
+    max_tokens: int
+
+
+class StubLlmProvider:
+    """A scripted `LlmProvider`: never calls out, records every call.
+
+    Each call plays the next turn of the script; calls past the end replay the last
+    turn. A turn is a sequence of stream items (`TextDelta`, `UsageReport`,
+    `LlmResult`, built by the test) in which an exception is raised where it stands,
+    so a stream can fail before any item, after a usage report or partway through.
+    `gate` holds every call open before its first item. The stub imports nothing from
+    `app.agent`, so it loads before the agent package exists.
+    """
+
+    provider: str = "anthropic"
+
+    def __init__(
+        self,
+        *turns: Sequence[Any],
+        model: str = LLM_MODEL,
+        gate: asyncio.Event | None = None,
+    ) -> None:
+        self.model = model
+        self.turns = [list(turn) for turn in turns] or [[]]
+        self.gate = gate
+        self.calls: list[LlmCall] = []
+        self.unfinished = 0  # streams that raised or were closed before their end
+
+    def stream(
+        self,
+        *,
+        system: str,
+        messages: Sequence[Mapping[str, Any]],
+        tools: Sequence[Mapping[str, Any]],
+        max_tokens: int,
+    ) -> AsyncIterator[Any]:
+        self.calls.append(LlmCall(system, list(messages), list(tools), max_tokens))
+        turn = self.turns[min(len(self.calls), len(self.turns)) - 1]
+        return self._play(turn)
+
+    async def _play(self, turn: Sequence[Any]) -> AsyncIterator[Any]:
+        finished = False
+        try:
+            if self.gate is not None:
+                await self.gate.wait()
+            for item in turn:
+                if isinstance(item, BaseException):
+                    raise item
+                yield item
+            finished = True
+        finally:
+            if not finished:
+                self.unfinished += 1
