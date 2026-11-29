@@ -22,7 +22,11 @@
 > `kb_chunks.tsv`, HNSW cosine index) and `backend/app/search/` (no route; P3 tools
 > call it). P2c admin index routes (GH-15, 2026-11-29): `POST /admin/reindex`,
 > `POST /admin/products/{id}/reindex` and `GET /admin/index-status` on the `/admin`
-> router, the status read in `backend/app/indexing/status.py`. Everything else on
+> router, the status read in `backend/app/indexing/status.py`. P3a agent backend
+> (GH-20, 2026-11-29): revision `0004` (`conversations`, `messages`; LLM ledger
+> operations), `backend/app/agent/` (`llm.py` Anthropic provider, `metered.py` caps and
+> ledger rows, `texts.py`, `tools.py` the six read tools), `product_info_chunks` in
+> `backend/app/search/`, `GET/PUT /me/preferences`. No LLM caller yet (GH-21). Everything else on
 > this page is still the target from `shopy_brief.md` §5–§6, §11, §12. Update it as
 > each phase lands.
 
@@ -63,14 +67,14 @@ holds everything. Locally all runs in Docker Compose; production is Railway or F
 | api | `backend/app/` | REST, WebSocket, Stripe webhook, agent, search, orders; `main.py` (lifespan, CORS, routers), `errors.py` (C-001 envelope) | db, all external services |
 | routers | `backend/app/api/` | REST routers: `auth.py`, `me.py`, `admin.py` (router-level admin dependency; products, variants, reindex and index status) | auth, schemas, db |
 | schemas | `backend/app/schemas/` | Pydantic request and response bodies (PATTERN-006) | — |
-| agent | `backend/app/agent/` | orchestrator, tools, prompts, output guard, confirmation classifier | LLM, search, orders, usage |
+| agent | `backend/app/agent/` | built (GH-20): `llm.py` (`LlmProvider`, Anthropic streaming provider keeping every content block), `metered.py` (`check_utterance_caps`, `metered_llm_stream`: config and cap checks, two ledger rows per call), `texts.py` (fixed texts), `tools.py` (C-003: six read tools, quoted-data results); to come: orchestrator, prompts, output guard (GH-21), confirmation classifier (P4) | LLM, search, usage |
 | orders | `backend/app/orders/` | state machine, proposals, pricing | db, payments, mail |
-| search | `backend/app/search/` | `hybrid_search` (no route; used by the P3 tools): `schemas.py` (`SearchQuery` input, `ProductHit` output), `embedding.py` (query normalization, per-session `QueryEmbeddingCache`, cost gate and ledger row), `service.py` (full-text and vector arms, RRF k = 60, filters, grouping, live variants) | db, embeddings, usage |
+| search | `backend/app/search/` | `hybrid_search` (no route; used by the P3 tools): `schemas.py` (`SearchQuery` input, `ProductHit` output), `embedding.py` (query normalization, per-session `QueryEmbeddingCache`, cost gate and ledger row), `service.py` (full-text and vector arms, RRF k = 60, filters, grouping, live variants), `product_info.py` (`product_info_chunks`: RRF inside one product) | db, embeddings, usage |
 | indexing | `backend/app/indexing/` | `outbox.py` (enqueue one source or a full reindex, in the caller's transaction), `chunking.py` (pure chunk text rules and `content_hash`), `embeddings.py` (provider interface, OpenAI provider, vector checks), `status.py` (admin index status over products, chunks and outbox rows) | db, OpenAI embeddings |
 | voice | `backend/app/voice/` | STT, TTS, sentence splitter, number normalizer | OpenAI, Azure |
 | payments | `backend/app/payments/` | Stripe service | Stripe |
 | auth | `backend/app/auth/` | passwords (Argon2id), tokens (JWT, refresh cookie), rate limits (in-process, one api process: Q-014), dependencies (current user, admin); WebAuthn (P4) | db |
-| usage | `backend/app/usage/` | `ledger.py`: daily cost cap, `PRICE_*` unit prices, cost estimate, the usage_ledger row; per-user caps in P3 | db |
+| usage | `backend/app/usage/` | `ledger.py`: daily cost cap, `PRICE_*` unit prices, cost estimate, the usage_ledger row, the per-user daily message cap and today's utterance count | db |
 | worker | `backend/worker/` | `process.py` (claim one row with SKIP LOCKED, rebuild one source, cost gate, retries), `__main__.py` (the loop, signals, provider from env), `reindex_all.py` (`make reindex`) | db, indexing, usage |
 | seed | `backend/seed/` | `catalog.json` (written once, D-023) and `users.json` (demo accounts), their Pydantic formats in `schema.py`, `validate_catalog.py` (CI), `seed.py` (`make seed`: inserts only what is missing, one transaction) | db |
 | evals | `evals/` | real-LLM scenarios, manual | api / agent |
