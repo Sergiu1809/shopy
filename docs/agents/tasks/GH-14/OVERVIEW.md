@@ -106,7 +106,7 @@ https://github.com/Sergiu1809/shopy/issues/14
 - **Verify with:** `cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run python -m seed.validate_catalog && uv run pytest` (DB tests need Docker) · focused: `uv run pytest tests/test_migrations.py tests/test_schema.py tests/test_indexing_schema.py tests/test_search_schema.py tests/test_search_query.py tests/test_query_embedding.py tests/test_search.py tests/test_search_injection.py tests/test_worker.py tests/test_seed_validate.py` · `python3 docs/agents/tools/ledger-lint.py`
 
 ## Resume here ⏯
-At gate C. Built and reviewed (round 1: pass with findings; the should-fix done in e68bba3); 950 passed. The user decides the nits (variant-less products, PATTERNS.md split) and says when to mark PR #17 ready. See `log_2026-11-29_1530.md`.
+At gate C. Built and reviewed (round 1: pass with findings; the should-fix done in e68bba3); 950 passed. Nits decided (variant-less products stay with Q-017; PATTERNS.md split in a separate chore ticket, text awaiting the user's OK). Left: the user says when to mark PR #17 ready. See `log_2026-11-29_1530.md`.
 
 ## Summary of work so far
 - 2026-11-29 — Product owner coverage report; gate A answered: every recommendation (B1–B6, N1–N12) accepted; no subtasks. Q-016 narrowed to numeric range filters.
@@ -149,6 +149,7 @@ None: search is not on `.github/manual-test-paths`, and the real semantic qualit
 - **2026-11-29 — Gate B: A1–A14 approved** — A1 four existing assertions change (B3); A2 "only stopwords" read as "no lexemes" (Postgres has no Romanian stop-word list); A3 `ef_search` 100 + `iterative_scan = strict_order`; A5 cache first; A7 slugs in app; A8 `CostCapReached` in the ledger. Rejected: a stop-word list now; NUL rejection now (suggestions).
 - **2026-11-29 — Build deviation, closed** — the builder first duplicated the `PRICE_*` name in `app/search/embedding.py`; the reviewer asked for one definition; it lives in `app/indexing/embeddings.py` (e68bba3).
 - **2026-11-29 — Test deviation** — test #11 forces the HNSW index with `enable_sort=off` as well as `enable_seqscan=off`; with seqscan off alone the planner used the store_id index. Stronger than the plan's version (reviewer checked).
+- **2026-11-29 — Gate C nits (user: "accept recomandările")** — a product with no variants never matches a filter: kept, PR Observations, resolved with Q-017; PATTERNS.md split: a separate chore ticket, not this PR.
 - **2026-11-29 — N1–N12 defaults accepted as proposed:**
   - N1: only product and reviews chunks; policies excluded.
   - N2: a product's score is its best chunk's score; ties go to the lower id.
