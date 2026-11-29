@@ -217,6 +217,40 @@ async def test_the_provider_gets_the_call(sm: Sessionmaker, user_id: int) -> Non
     assert call.max_tokens == MAX_TOKENS == 4096
 
 
+async def test_format_and_tool_choice_pass_through(
+    sm: Sessionmaker, user_id: int
+) -> None:
+    """GH-21 A3: both reach the provider as given; without them, None (not sent)."""
+    output_format = {"type": "json_schema", "schema": {"type": "object"}}
+    stub = StubLlmProvider(full_turn())
+
+    async with aclosing(
+        cast(
+            AsyncGenerator[Any, None],
+            metered_llm_stream(
+                sm,
+                provider=stub,
+                user_id=user_id,
+                system=SYSTEM,
+                messages=MESSAGES,
+                tools=TOOLS,
+                output_format=output_format,
+                tool_choice={"type": "none"},
+                env=LLM_ENV,
+            ),
+        )
+    ) as metered:
+        async for _ in metered:
+            pass
+    await run(sm, stub, user_id)
+
+    first, second = stub.calls
+    assert first.output_format == output_format
+    assert first.tool_choice == {"type": "none"}
+    assert (first.system, first.messages, first.tools) == (SYSTEM, MESSAGES, TOOLS)
+    assert (second.output_format, second.tool_choice) == (None, None)
+
+
 async def test_each_call_writes_its_own_pair(sm: Sessionmaker, user_id: int) -> None:
     stub = StubLlmProvider(full_turn(), full_turn(input_tokens=2000, output_tokens=10))
 
