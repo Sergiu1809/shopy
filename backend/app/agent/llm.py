@@ -83,6 +83,8 @@ class LlmProvider(Protocol):
         messages: Sequence[Mapping[str, Any]],
         tools: Sequence[Mapping[str, Any]],
         max_tokens: int,
+        output_format: Mapping[str, Any] | None = None,
+        tool_choice: Mapping[str, Any] | None = None,
     ) -> AsyncIterator[StreamItem]: ...
 
 
@@ -104,8 +106,13 @@ class AnthropicLlmProvider:
         messages: Sequence[Mapping[str, Any]],
         tools: Sequence[Mapping[str, Any]],
         max_tokens: int,
+        output_format: Mapping[str, Any] | None = None,
+        tool_choice: Mapping[str, Any] | None = None,
     ) -> AsyncIterator[StreamItem]:
         """One request; nothing else is sent (no thinking or sampling settings, A3).
+
+        `output_format` (structured output, sent as `output_config.format`) and
+        `tool_choice` are added only when given (GH-21 A3).
 
         Items already yielded stay yielded when the call fails, so the caller can
         record the usage reported before the error.
@@ -118,6 +125,10 @@ class AnthropicLlmProvider:
         }
         if tools:
             request["tools"] = list(tools)
+        if output_format is not None:
+            request["output_config"] = {"format": dict(output_format)}
+        if tool_choice is not None:
+            request["tool_choice"] = dict(tool_choice)
         try:
             async with self._client.messages.stream(**request) as stream:
                 input_tokens = 0
