@@ -12,6 +12,9 @@ from app.models import Product, ReindexOutbox, StorePolicy
 # The values the CHECK constraints of migration 0002 allow.
 SOURCE_TYPES = ("product", "reviews", "policy")
 REASONS = ("create", "update", "delete", "full")
+# A row is given up after this many failed attempts: the worker never claims it again
+# and a new row is the retry (GH-13 N5). The index status reads the same limit (GH-15).
+MAX_ATTEMPTS = 5
 
 
 async def enqueue(
