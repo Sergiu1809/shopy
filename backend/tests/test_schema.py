@@ -21,6 +21,9 @@ TABLES = {
     "kb_chunks",
     "reindex_outbox",
     "usage_ledger",
+    # GH-20 (P3a): conversations and their messages.
+    "conversations",
+    "messages",
 }
 
 BIGINT = "bigint"
@@ -165,6 +168,23 @@ EXPECTED: dict[str, dict[str, Column]] = {
         "estimated_cost_eur": ("numeric", False, NO_DEFAULT),
         "created_at": NOW,
     },
+    # GH-20 (P3a, N5): written by GH-21; `channel` has no default.
+    "conversations": {
+        "id": ID,
+        "user_id": FK,
+        "started_at": NOW,
+        "ended_at": (TSTZ, True, NO_DEFAULT),
+        "channel": REQUIRED_TEXT,
+    },
+    "messages": {
+        "id": ID,
+        "conversation_id": FK,
+        "role": REQUIRED_TEXT,
+        "content": REQUIRED_TEXT,
+        "tool_name": NULL_TEXT,
+        "transcript_audio_ms": (INT, True, NO_DEFAULT),
+        "created_at": NOW,
+    },
 }
 
 # The only nullable columns (Q6).
@@ -181,6 +201,10 @@ NULLABLE = {
     ("reindex_outbox", "last_error"),
     ("reindex_outbox", "done_at"),
     ("usage_ledger", "user_id"),
+    # GH-20 (N5): set by GH-21 at the end; only tool rows; only voice utterances.
+    ("conversations", "ended_at"),
+    ("messages", "tool_name"),
+    ("messages", "transcript_audio_ms"),
 }
 
 # (table, column, referenced table) -> pg_constraint.confdeltype (Q2).
@@ -199,6 +223,9 @@ FK_DELETE_RULES = {
     # GH-13: chunks belong to a store; ledger rows outlive a deleted user (N13).
     ("kb_chunks", "store_id", "stores"): RESTRICT,
     ("usage_ledger", "user_id", "users"): SET_NULL,
+    # GH-20 (N5): a user's conversations and their messages go with the user.
+    ("conversations", "user_id", "users"): CASCADE,
+    ("messages", "conversation_id", "conversations"): CASCADE,
 }
 
 

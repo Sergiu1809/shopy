@@ -29,7 +29,7 @@ the producer's `path:line` once it is written.
 - **Consumers:** the web client (`/app` and `/admin`).
 - **Shape:** routes listed in brief §14 (auth, me, payment methods, webauthn, proposals, orders, products, webhooks, health, admin). Errors: every error response (422, other 4xx, 429) uses one envelope, `{"error": {"code": "<machine code>", "message": "<English text>", "fields": [{"field": "<name>", "message": "<text>"}]}}`, with `fields` only when relevant; the submitted input is never sent back. 422 for invalid input, 403 for a customer on `/admin`.
 - **Rules:** JWT access token (15 min) in the Authorization header; rotating refresh token in an httpOnly Secure cookie. CORS restricted to `APP_ORIGIN`. Auth routes are rate limited.
-- **Evidence:** `backend/app/main.py` (`GET /health`, CORS, lifespan `JWT_SECRET` check), `backend/app/api/auth.py` and `backend/app/api/me.py` (auth routes, `GET /me`), `backend/app/api/admin.py` (`/admin` router; products and variants, GH-6; reindex and index status, GH-15), `backend/app/auth/` (tokens, cookie, rate limits, role dependencies), `backend/app/errors.py` (envelope), `docs/API.md` (examples); other routes: `shopy_brief.md` §14, §16 (not built yet)
+- **Evidence:** `backend/app/main.py` (`GET /health`, CORS, lifespan `JWT_SECRET` check), `backend/app/api/auth.py` and `backend/app/api/me.py` (auth routes, `GET /me`, `GET/PUT /me/preferences` with `backend/app/schemas/preferences.py`, GH-20), `backend/app/api/admin.py` (`/admin` router; products and variants, GH-6; reindex and index status, GH-15), `backend/app/auth/` (tokens, cookie, rate limits, role dependencies), `backend/app/errors.py` (envelope), `docs/API.md` (examples); other routes: `shopy_brief.md` §14, §16 (not built yet)
 - **Source:** user (project brief) · confidence high
 
 ### C-002 · WebSocket assistant protocol
@@ -46,9 +46,10 @@ the producer's `path:line` once it is written.
 - **Interface:** LLM tool definitions; source of truth `backend/app/agent/tools.py`.
 - **Consumers:** the LLM (Claude Haiku) through the orchestrator; evals in `evals/`.
 - **Shape:** the tools in brief §10.2: `search_products`, `get_product`, `get_reviews`, `search_product_info`, `get_policy`, `show_images`, `add_to_cart`, `update_cart_item`, `remove_from_cart`, `view_cart`, `get_checkout_profile`, `create_order_proposal`, `submit_confirmation_utterance`, `get_order_status`, `create_cancellation_proposal`, `open_screen`. Final message: `{speech, product_refs, ui}` (brief §10.3).
-- **Rules:** parameters are IDs and quantities only (PATTERN-002); no tool places or cancels an order; max 6 tool calls per turn.
-- **Evidence:** `shopy_brief.md` §10.1–§10.3 (no code yet)
+- **Rules:** parameters are IDs, quantities, enums and free-text queries (PATTERN-002), never a price, total or stock value; the only price-valued argument is `search_products.filters.max_price_minor` (GH-20 B4); no tool places or cancels an order; max 6 tool calls per turn.
+- **Evidence:** `backend/app/agent/tools.py` (`TOOLS`: the six read tools of GH-20, strict argument models, `run_tool`, quoted-data envelope); the other tools and the final message: `shopy_brief.md` §10.1–§10.3 (not built yet)
 - **Source:** user (project brief) · confidence high
+- **Confirmed:** 2026-11-29
 
 ### C-004 · Stripe webhook handling
 - **Status:** approved
@@ -78,7 +79,8 @@ _None: no other repo._
 - **Interface:** Messages API, streaming, tool use; model from `LLM_MODEL` (`claude-haiku-5-5`).
 - **We rely on:** tool calls, streamed text, token usage for the cost ledger.
 - **Known quirks:** output can invent numbers or products; the output guard handles it (D-010).
-- **Evidence:** `shopy_brief.md` §5, §10 (no code yet)
+- **Evidence:** `backend/app/agent/llm.py` (`AnthropicLlmProvider`: `anthropic` 2.x streaming, content blocks kept as sent, usage from `message_start`/`message_delta`, refusal reported, SDK errors reduced to class and status), `backend/app/agent/metered.py` (ledger rows `llm_input`/`llm_output`)
+- **Confirmed:** 2026-11-29
 
 ### OpenAI · transcription and embeddings
 - **Interface:** transcription API with `language=ro` (model from `STT_MODEL`, Q-004); embeddings `text-embedding-3-small` (1536 dimensions, `EMBEDDING_MODEL`).

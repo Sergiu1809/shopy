@@ -4,7 +4,8 @@ REST examples for the web client (C-001). The full schema is served by the api a
 `/docs` and `/openapi.json`. WebSocket messages (C-002) arrive with P3.
 
 Built so far: `GET /health`, the auth routes and `GET /me` (GH-4); the admin product
-and variant routes (GH-6); the admin index routes (GH-15).
+and variant routes (GH-6); the admin index routes (GH-15); `GET`/`PUT /me/preferences`
+(GH-20).
 
 ## Conventions
 
@@ -141,6 +142,45 @@ Authorization: Bearer <access token>
 ```
 
 Without a valid token: 401 `unauthorized` with `WWW-Authenticate: Bearer`.
+
+### `GET /me/preferences`
+The caller's saved sizes (per category slug) and preferred brands; any signed-in
+role. No route takes a user id: the user always comes from the token. Before the
+first save the answer is empty (nothing is written):
+
+```http
+GET /me/preferences
+Authorization: Bearer <access token>
+```
+
+```json
+{"sizes": {}, "preferred_brands": []}
+```
+
+### `PUT /me/preferences`
+Replaces both fields (both required); the first save creates them. Answers `200 OK`
+with what was saved. Values are trimmed; brands are kept as sent (no dedupe, no
+catalog check). Limits: `sizes` keys are the five category slugs, each size 1–50
+characters; at most 20 brands, each 1–100 characters. The assistant's product search
+reads them on every search: the size only when the customer names that category, the
+brands to rank their products first.
+
+```http
+PUT /me/preferences
+Authorization: Bearer <access token>
+Content-Type: application/json
+
+{"sizes": {"clothing": "M", "home": "Mare"}, "preferred_brands": ["Nike", "Nivea"]}
+```
+
+```json
+{"sizes": {"clothing": "M", "home": "Mare"}, "preferred_brands": ["Nike", "Nivea"]}
+```
+
+```json
+{"error": {"code": "validation_error", "message": "Invalid input.",
+           "fields": [{"field": "sizes", "message": "Sizes must map a category slug (clothing, laundry-and-cleaning, cosmetics-and-personal-care, small-electronics, home) to a size of 1 to 50 characters."}]}}
+```
 
 ## Admin · products
 

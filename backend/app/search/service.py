@@ -85,6 +85,16 @@ async def hybrid_search(
         return await _details(session, query, chosen)
 
 
+def or_tsquery(text: str) -> ColumnElement[Any]:
+    """The text's lexemes OR-ed, as a `romanian_unaccent` tsquery (N3, A9).
+
+    plainto_tsquery quotes every lexeme, so only its `&` operators are replaced.
+    No lexeme gives an empty query, which matches nothing. `text` is bound.
+    """
+    plain = func.plainto_tsquery(cast(literal(TS_CONFIG), REGCONFIG), literal(text))
+    return cast(func.replace(cast(plain, Text), " & ", " | "), TSQUERY)
+
+
 def _variant_match(query: SearchQuery) -> list[ColumnElement[bool]]:
     """One variant meets every variant-level condition together (B6).
 
@@ -117,12 +127,8 @@ async def _candidates(
         KbChunk.source_type.in_(SEARCHED_SOURCES),
     )
 
-    # Full text: the query's terms OR-ed (N3, A9). plainto_tsquery quotes every
-    # lexeme, so only its `&` operators are replaced. No lexeme → an empty arm.
-    plain = func.plainto_tsquery(cast(literal(TS_CONFIG), REGCONFIG), literal(text))
-    q = select(
-        cast(func.replace(cast(plain, Text), " & ", " | "), TSQUERY).label("query")
-    ).cte("q")
+    # Full text: the query's terms OR-ed (N3, A9). No lexeme → an empty arm.
+    q = select(or_tsquery(text).label("query")).cte("q")
     rank_cd = func.ts_rank_cd(KbChunk.tsv, q.c.query)
     fts_order = (rank_cd.desc(), KbChunk.id)
     fts = (
