@@ -6,7 +6,7 @@
 > Updated by every session that starts, pauses or finishes a ticket.
 <!-- graffino-agentic:team:end -->
 
-Updated 2026-11-29.
+Updated 2026-11-30.
 
 ## The product
 Shopy: a Romanian voice shopping assistant (iPhone PWA + admin) for one demo store.
@@ -15,7 +15,7 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 ## In flight
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
-| GH-21 | P3b: Agent turn (core, GH-26 WS, GH-27 evals) | core built, reviewed x2; GH-26 #29 and GH-27 #30 building (fast lane) | feat/agent-turn-GH-21 | #25 | docs/agents/tasks/GH-21/ |
+| GH-21 | P3b: Agent turn (core, GH-26 WS, GH-27 evals) | all three built and reviewed; gate C: merge #29, #30 into the branch, then #25 | feat/agent-turn-GH-21 | #25 | docs/agents/tasks/GH-21/ |
 
 ## Recently done (last 10)
 | Ticket | Title | Done | PR |

@@ -99,10 +99,10 @@ Ticket: https://github.com/Sergiu1809/shopy/issues/21
   - manual, GH-27 only (MT-003, real keys, never CI): `uv run --project backend python evals/run_evals.py`
 
 ## Resume here ⏯
-GH-21 core built and reviewed (2 rounds, fixes in `15fcb04`, `56e3c30`). Fast lane from here (user, 2026-11-30). GH-26 (`feat/assistant-ws-GH-26`, PR #29) and GH-27 (`feat/assistant-evals-GH-27`, PR #30) are stacked on `feat/agent-turn-GH-21`, worktrees under `.claude/worktrees/`; next: builders (failing tests first), one review round each, then gate C for the delivery.
+**Gate C** for the delivery. GH-26 (PR #29, `45a092c`) and GH-27 (PR #30, `87245a4`) built, reviewed once (pass, no blocking findings), pushed; deferred findings in each PR's Observations. User decides: merge #29 and #30 into `feat/agent-turn-GH-21`, then PR #25 into `main`. Then GH-22 (assistant screen design), GH-23 (P3c screen). MT-003 (real evals) is the user's, at the end.
 
 ## Summary of work so far
-- 2026-11-30 — Resumed in the fast lane; GH-26 and GH-27 builds started in parallel.
+- 2026-11-30 — Fast lane. GH-26 built (1988 tests) and GH-27 built (23 eval-file tests, full suite green); one review round each: pass, no blockers. Conductor: C-002 applied (PROPOSAL 3, Confirmed), C-001 Evidence, ARCHITECTURE, AGENTS.md layout and eval command, PR descriptions. User: only critical fixes now, the rest at the end.
 - 2026-11-29/30 — Plan approved at gate B (A1–A31); tests first; core built; review rounds 1 and 2 with the tuning decisions in the Decisions log; GH-26 and GH-27 branches and draft PRs opened.
 - 2026-11-29 — Product owner coverage report; gate A answered ("accept tot"): B1–B9 and N1–N17 as recommended; split B9 (b): GH-26 (P3b-2) and GH-27 (P3b-3) created as sub-issues of GH-21; Q-019 recorded (image bytes, B7).
 
@@ -125,6 +125,7 @@ Plan: `docs/agents/tasks/GH-21/PLAN.md` (one plan, three parts, stacked PRs).
 GH-27: one MT- entry for the first real eval run (desktop, real keys). GH-21 and GH-26: none planned (no manual-test path changes).
 
 ## Decisions log 🧭
+- **2026-11-30 — Only critical fixes (user: "focus on the main build steps … only fix critical stuff")** — non-blocking review findings go to the PR Observations and wait until the whole project is built and tested by the user.
 - **2026-11-30 — Core review round 2 decisions (user: "go with the recommended one for both")** — (1) the quoted-data stock skip looks only at this turn's tool results, not the whole session; (2) a stock claim allows `mai`/`doar`/`numai`/`încă` between the verb and N ("Mai avem doar 3 în stoc"). The user also said "from now on NO more full lanes": GH-26 and GH-27 continue in the fast lane (builder writes the failing tests first; one review round).
 - **2026-11-29 — Stock form, option (b) (user: "da")** — refines point (3) of the round-1 tuning so the approved `test_stock_claims` rows hold: only the bare `stoc N` is dropped; `stoc: N` and `stoc(ul) e/este (de) N` stay claims; `N (în|pe) stoc` is a claim only right after a verb (`avem`, `are`, `sunt`, `e`, `este`). Rejected: (a) changing the existing rows to the literal rule.
 - **2026-11-29 — A7/A9 tuned after review round 1 (user: "da")** — (1) a fuzzy brand match counts only when the matched window is at least as long as the brand, and "adidas" matches exactly only (Romanian "adidași" must not read as Adidas; "lumină" must not read as Luminarc); (2) a stock-shaped phrase whose folded text occurs in this session's tool results (e.g. a variant `pack: "8 bucăți"`) is quoted data, not a claim; (3) the `stoc … N` form is dropped and `N în stoc` needs a verb (`e`/`este`). Test author first, then the builder. Rejected: leaving the false positives to the evals.
