@@ -15,7 +15,7 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 ## In flight
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
-| GH-23 | P3c: Assistant screen with text input, plus sign up and log in | fast lane: plan next | feat/assistant-screen-GH-23 | #PR | docs/agents/tasks/GH-23/ |
+| GH-23 | P3c: Assistant screen with text input, plus sign up and log in | fast lane: plan next | feat/assistant-screen-GH-23 | #32 | docs/agents/tasks/GH-23/ |
 
 ## Recently done (last 10)
 | Ticket | Title | Done | PR |

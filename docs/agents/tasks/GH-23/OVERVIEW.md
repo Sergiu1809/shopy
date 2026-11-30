@@ -8,7 +8,7 @@ title: "P3c: Assistant screen with text input, plus sign up and log in"
 status: in-progress
 lane: fast
 branch: feat/assistant-screen-GH-23
-pr:
+pr: https://github.com/Sergiu1809/shopy/pull/32
 design_refs: [DS-shopy-assistant, DS-shopy-auth-login, DS-shopy-auth-signup]
 summary: "web: sign up, log in, assistant screen with text input over /ws/assistant"
 created: 2026-11-30 10:45
@@ -39,3 +39,4 @@ Fast lane: plan next (planner), then gate B.
 
 ## Links
 - Ticket: https://github.com/Sergiu1809/shopy/issues/23
+- PR: https://github.com/Sergiu1809/shopy/pull/32
