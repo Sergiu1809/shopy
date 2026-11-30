@@ -35,6 +35,8 @@ TABLES = {
     # GH-20 (P3a): conversations and their messages.
     "conversations",
     "messages",
+    # GH-33 (P4a): saved cards.
+    "payment_methods",
 }
 EXTENSIONS = {"vector", "unaccent"}
 
@@ -64,7 +66,7 @@ def test_upgrade_head_creates_all_tables(
 
     assert public_tables(fresh_db_url) == TABLES | {"alembic_version"}
     versions = fetch(fresh_db_url, "SELECT version_num FROM alembic_version")
-    assert [row.version_num for row in versions] == ["0004"]
+    assert [row.version_num for row in versions] == ["0005"]
 
 
 def test_upgrade_creates_extensions(

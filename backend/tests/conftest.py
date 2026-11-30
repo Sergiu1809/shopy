@@ -46,6 +46,9 @@ os.environ["APP_ORIGIN"] = "https://app.test"
 os.environ.pop("OPENAI_API_KEY", None)
 # GH-20 (PATTERN-019): nor a real Anthropic key.
 os.environ.pop("ANTHROPIC_API_KEY", None)
+# GH-33 (PATTERN-019): nor a Stripe key or webhook secret; tests set synthetic ones.
+os.environ.pop("STRIPE_SECRET_KEY", None)
+os.environ.pop("STRIPE_WEBHOOK_SECRET", None)
 APP_ORIGIN = "https://app.test"
 BASE_URL = "https://test"  # https, so httpx sends the Secure refresh cookie back
 DEFAULT_PASSWORD = "Parola123"
@@ -417,6 +420,46 @@ def _no_real_anthropic_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
         monkeypatch.setattr(llm, "AsyncAnthropic", _forbidden_anthropic_client)
     monkeypatch.setattr(anthropic, "AsyncAnthropic", _forbidden_anthropic_client)
     yield
+
+
+def _forbidden_stripe_client(*args: Any, **kwargs: Any) -> Any:
+    pytest.fail("real Stripe client constructed in a test")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_stripe_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """GH-33 (PATTERN-019): building the real Stripe client fails the test.
+
+    Both names are replaced: the SDK's and the one the provider module imported.
+    `test_payments_provider.py::test_real_client_is_guarded` proves it fires.
+    """
+    try:
+        import stripe
+    except ModuleNotFoundError as exc:
+        if exc.name != "stripe":
+            raise
+        yield
+        return
+    try:
+        from app.payments import provider
+    except ModuleNotFoundError as exc:
+        # Only before GH-33 builds the provider module.
+        if not (exc.name or "").startswith("app.payments"):
+            raise
+    else:
+        monkeypatch.setattr(provider, "StripeClient", _forbidden_stripe_client)
+    monkeypatch.setattr(stripe, "StripeClient", _forbidden_stripe_client)
+    yield
+
+
+@pytest.fixture
+def payments(api_app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """GH-33: a stub payments provider on `app.state.payments` for this test."""
+    from tests.stubs import StubPaymentsProvider
+
+    stub = StubPaymentsProvider()
+    monkeypatch.setattr(api_app.state, "payments", stub, raising=False)
+    return stub
 
 
 INDEXING_TEMPLATE = "indexing_template"

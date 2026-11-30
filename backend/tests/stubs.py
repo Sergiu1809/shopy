@@ -144,3 +144,71 @@ class StubLlmProvider:
         finally:
             if not finished:
                 self.unfinished += 1
+
+
+# --- GH-33: payments ----------------------------------------------------------------
+
+
+class StubPaymentsProvider:
+    """A test-mode Stripe double (PATTERN-012): records calls, never calls out.
+
+    `setup_intents` maps a SetupIntent id to what `retrieve_setup_intent_card`
+    returns; `fail_with` is raised by every call after it is recorded.
+    """
+
+    def __init__(self, *, fail_with: BaseException | None = None) -> None:
+        from app.payments import SetupIntentCard
+
+        self.fail_with = fail_with
+        self.calls: list[tuple[str, Any]] = []
+        self.setup_intents: dict[str, SetupIntentCard] = {}
+        self._customers = 0
+        self._intents = 0
+        self._cards = 0
+
+    def names(self) -> list[str]:
+        return [name for name, _ in self.calls]
+
+    def _record(self, name: str, arg: Any) -> None:
+        self.calls.append((name, arg))
+        if self.fail_with is not None:
+            raise self.fail_with
+
+    async def create_customer(self, *, user_id: int) -> str:
+        self._record("create_customer", user_id)
+        self._customers += 1
+        return f"cus_test{self._customers}"
+
+    async def create_setup_intent(self, customer_id: str) -> Any:
+        from app.payments import SetupIntentInfo
+
+        self._record("create_setup_intent", customer_id)
+        self._intents += 1
+        return SetupIntentInfo(
+            id=f"seti_test{self._intents}",
+            client_secret=f"seti_test{self._intents}_secret_stub",
+        )
+
+    async def retrieve_setup_intent_card(self, setup_intent_id: str) -> Any:
+        self._record("retrieve_setup_intent_card", setup_intent_id)
+        if setup_intent_id not in self.setup_intents:
+            from app.payments import PaymentsError
+
+            raise PaymentsError("No such SetupIntent.")
+        return self.setup_intents[setup_intent_id]
+
+    async def detach(self, payment_method_id: str) -> None:
+        self._record("detach", payment_method_id)
+
+    async def attach_test_card(self, customer_id: str) -> Any:
+        from app.payments import CardInfo
+
+        self._record("attach_test_card", customer_id)
+        self._cards += 1
+        return CardInfo(
+            payment_method_id=f"pm_test_seed{self._cards}",
+            brand="visa",
+            last4="4242",
+            exp_month=12,
+            exp_year=2034,
+        )
