@@ -10,12 +10,15 @@ Updated 2026-11-30.
 
 ## The product
 Shopy: a Romanian voice shopping assistant (iPhone PWA + admin) for one demo store.
-P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-6); P2 done (GH-13, GH-14, GH-15); P3a done (GH-20); P3b done (GH-21, GH-26, GH-27); GH-22 done; P3 in flight: GH-23 (P3c). Structure: `docs/agents/ARCHITECTURE.md`.
+P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-6); P2 done (GH-13, GH-14, GH-15); P3a done (GH-20); P3b done (GH-21, GH-26, GH-27); P3 done (GH-22, GH-23); P4 in flight: GH-33 to GH-40. Structure: `docs/agents/ARCHITECTURE.md`.
 
 ## In flight
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
-| GH-23 | P3c: Assistant screen with text input, plus sign up and log in | built and reviewed; gate C | feat/assistant-screen-GH-23 | #32 | docs/agents/tasks/GH-23/ |
+| GH-23 | P3c: Assistant screen with text input, plus sign up and log in | 2026-11-30 | #32 |
+| GH-33 | P4a: Addresses, Stripe cards and the webhook endpoint | fast lane: plan next | feat/payments-GH-33 | #41 | docs/agents/tasks/GH-33/ |
+| GH-34 | P4b: Passkeys: WebAuthn registration | fast lane: plan next | feat/passkeys-GH-34 | #42 | docs/agents/tasks/GH-34/ |
+| GH-39 | Design: checkout screens | fast lane: plan next | chore/checkout-design-GH-39 | #43 | docs/agents/tasks/GH-39/ |
 
 ## Recently done (last 10)
 | Ticket | Title | Done | PR |
@@ -28,7 +31,6 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 | GH-13 | P2a: Reindex outbox, worker, chunking and embeddings | 2026-11-29 | #16 |
 | GH-6 | P1d: Admin product CRUD API | 2026-11-26 | #12 |
 | GH-5 | P1c: Catalog and seed | 2026-11-26 | #11 |
-| GH-4 | P1b: Authentication and roles | 2026-11-25 | #10 |
 | GH-8 | Design: phone mockups, Assistant home and Settings | 2026-11-19 | #9 |
 
 ## Knowledge
