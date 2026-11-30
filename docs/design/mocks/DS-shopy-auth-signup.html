@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shopy sign up</title>
+<!-- DS-shopy-auth-signup · draft mock (GH-22). Tokens are PROVISIONAL (Q-008 open); same token block as DS-shopy-assistant. -->
+<!-- States are stacked as labelled sections; only the first carries the screen's h1. Error texts are the backend's exact strings. -->
+<style>
+  /* ---- Provisional tokens (same block in every mock) ---- */
+  :root {
+    --color-bg: #ffffff; --color-surface: #ffffff; --color-surface-2: #f5f5f7; --color-glass: rgb(255 255 255 / .72);
+    --color-text: #1d1d1f; --color-text-muted: #6e6e73; --color-border: #d2d2d7;
+    --color-accent: #0071e3; --color-on-accent: #ffffff; --color-accent-soft: #e8f1fc;
+    --color-success: #1a7f37; --color-warning: #b64400; --color-danger: #d70015; --color-focus: #0071e3;
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --text-xs: 12px; --text-sm: 14px; --text-md: 17px; --text-lg: 21px; --text-xl: 28px; --text-2xl: 40px;
+    --tracking-tight: -0.02em;
+    --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+    --radius-sm: 10px; --radius-md: 18px; --radius-lg: 28px; --radius-full: 980px;
+    --shadow-1: 0 2px 12px rgb(0 0 0 / .06); --shadow-2: 0 -8px 32px rgb(0 0 0 / .10);
+    --duration-fast: 150ms; --duration-base: 300ms; --ease: cubic-bezier(.25,.1,.25,1);
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --color-bg: #000000; --color-surface: #1c1c1e; --color-surface-2: #161617; --color-glass: rgb(22 22 23 / .72);
+    --color-text: #f5f5f7; --color-text-muted: #a1a1a6; --color-border: #424245;
+    --color-accent: #2997ff; --color-on-accent: #000000; --color-accent-soft: #0b2a4a;
+    --color-success: #30d158; --color-warning: #ff9f0a; --color-danger: #ff453a; --color-focus: #2997ff;
+    --shadow-1: 0 2px 12px rgb(0 0 0 / .6); --shadow-2: 0 -8px 32px rgb(0 0 0 / .6);
+  } }
+  :root[data-theme="dark"] {
+    --color-bg: #000000; --color-surface: #1c1c1e; --color-surface-2: #161617; --color-glass: rgb(22 22 23 / .72);
+    --color-text: #f5f5f7; --color-text-muted: #a1a1a6; --color-border: #424245;
+    --color-accent: #2997ff; --color-on-accent: #000000; --color-accent-soft: #0b2a4a;
+    --color-success: #30d158; --color-warning: #ff9f0a; --color-danger: #ff453a; --color-focus: #2997ff;
+    --shadow-1: 0 2px 12px rgb(0 0 0 / .6); --shadow-2: 0 -8px 32px rgb(0 0 0 / .6);
+  }
+  @media (prefers-reduced-motion: reduce) { :root { --duration-fast: 0ms; --duration-base: 0ms; } }
+
+  /* ---- Base ---- */
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--color-surface-2); font-family: var(--font-sans); color: var(--color-text);
+         -webkit-font-smoothing: antialiased; }
+  .phone { max-width: 390px; min-height: 100vh; margin: 0 auto; background: var(--color-bg); position: relative; }
+  :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  a { color: var(--color-accent); }
+
+  .mockbar { display: flex; justify-content: space-between; align-items: center; padding: var(--space-1) var(--space-4);
+             font-size: var(--text-xs); color: var(--color-text-muted); background: var(--color-surface-2); }
+  .mockbar button { min-height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-full); border: 1px solid var(--color-border);
+                    background: var(--color-surface); font-size: var(--text-xs); }
+
+  main { padding: var(--space-6) var(--space-4) var(--space-7); display: flex; flex-direction: column; gap: var(--space-7); }
+  .wordmark { font-size: var(--text-md); font-weight: 600; letter-spacing: var(--tracking-tight); margin: 0; }
+  h1, .h1-copy { font-size: var(--text-xl); line-height: 1.15; letter-spacing: var(--tracking-tight); font-weight: 700; margin: var(--space-2) 0 var(--space-5); }
+  .state-label { font-size: var(--text-xs); font-weight: 600; color: var(--color-text-muted); text-transform: uppercase;
+                 letter-spacing: .06em; margin: 0 0 var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-border); }
+  .state-note { font-size: var(--text-xs); color: var(--color-text-muted); margin: var(--space-4) 0 0; line-height: 1.4; }
+
+  /* ---- Form ---- */
+  form { display: grid; gap: var(--space-4); }
+  .field { display: grid; gap: var(--space-1); }
+  .field label { font-size: var(--text-sm); color: var(--color-text-muted); padding-left: var(--space-1); }
+  /* Input outline uses --color-text-muted: --color-border is below 3:1 against the page in both themes. */
+  .field input { width: 100%; min-width: 0; font: inherit; font-size: var(--text-md); color: var(--color-text); min-height: 50px; padding: 0 var(--space-4);
+                 border: 1px solid var(--color-text-muted); border-radius: var(--radius-sm); background: var(--color-surface); }
+  .field input:focus-visible, .field input.is-focus { outline: 3px solid var(--color-focus); outline-offset: 0; }
+  .field input[aria-invalid="true"] { border-color: var(--color-danger); border-width: 2px; padding: 0 calc(var(--space-4) - 1px); }
+  .field input:disabled { background: var(--color-surface-2); color: var(--color-text-muted); }
+  .hint, .field-error { font-size: var(--text-sm); line-height: 1.4; margin: 0; padding-left: var(--space-1); }
+  .hint { color: var(--color-text-muted); }
+  .field-error { color: var(--color-danger); display: flex; gap: var(--space-2); align-items: flex-start; }
+  .field-error svg, .alert svg { flex: 0 0 auto; margin-top: 2px; }
+
+  .alert { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-4);
+           border: 1px solid var(--color-danger); border-radius: var(--radius-sm); background: var(--color-surface);
+           font-size: var(--text-sm); line-height: 1.4; color: var(--color-text); }
+  .alert svg { color: var(--color-danger); }
+  .alert p { margin: 0; }
+  .alert a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+
+  .primary-btn { width: 100%; min-height: 50px; border: 0; border-radius: var(--radius-full); background: var(--color-accent);
+                 color: var(--color-on-accent); font-size: var(--text-md); font-weight: 600;
+                 display: flex; align-items: center; justify-content: center; gap: var(--space-2);
+                 transition: opacity var(--duration-fast) var(--ease); }
+  .primary-btn:hover { opacity: .9; }
+  .primary-btn[aria-disabled="true"] { cursor: progress; }
+  .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent;
+             animation: spin 800ms linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+  .switch { text-align: center; font-size: var(--text-md); color: var(--color-text-muted); margin: var(--space-2) 0 0; }
+  .switch a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-1); font-weight: 600; }
+
+  /* ---- Desktop (mock-only breakpoint, A5): the same form centred in a ~400 px card ---- */
+  @media (min-width: 768px) {
+    .phone { max-width: none; background: var(--color-surface-2); }
+    main { align-items: center; padding-top: var(--space-7); }
+    .state { width: 400px; background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-1);
+             padding: var(--space-6); }
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="mockbar"><span>Draft mock · provisional tokens</span><button onclick="const r=document.documentElement;r.dataset.theme=(r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches))?'light':'dark'">Light / dark</button></div>
+<main>
+  <section class="state" aria-labelledby="s1-label">
+    <h2 class="state-label" id="s1-label">Empty</h2>
+    <p class="wordmark">Shopy</p>
+    <h1>Create your account</h1>
+    <form novalidate onsubmit="return false">
+      <div class="field"><label for="s1-email">Email</label><input id="s1-email" name="email" type="email" autocomplete="email" required inputmode="email" autocapitalize="none" spellcheck="false"></div>
+      <div class="field"><label for="s1-password">Password</label><input id="s1-password" name="password" type="password" autocomplete="new-password" required aria-describedby="s1-password-hint">
+        <p class="hint" id="s1-password-hint">8–128 characters, at least one uppercase letter and one digit.</p></div>
+      <button type="submit" class="primary-btn">Create account</button>
+    </form>
+    <p class="switch">Already have an account? <a href="DS-shopy-auth-login.html">Log in</a></p>
+  </section>
+  <section class="state" aria-labelledby="s2-label">
+    <h2 class="state-label" id="s2-label">Filled · password focused</h2>
+    <p class="wordmark">Shopy</p>
+    <p class="h1-copy" aria-hidden="true">Create your account</p>
+    <form novalidate onsubmit="return false">
+      <div class="field"><label for="s2-email">Email</label><input id="s2-email" name="email" type="email" autocomplete="email" required inputmode="email" autocapitalize="none" spellcheck="false" value="ana.pop@example.com"></div>
+      <div class="field"><label for="s2-password">Password</label><input id="s2-password" name="password" type="password" autocomplete="new-password" required value="Secret123" aria-describedby="s2-password-hint" class="is-focus">
+        <p class="hint" id="s2-password-hint">8–128 characters, at least one uppercase letter and one digit.</p></div>
+      <button type="submit" class="primary-btn">Create account</button>
+    </form>
+    <p class="switch">Already have an account? <a href="DS-shopy-auth-login.html">Log in</a></p>
+    <p class="state-note">Success goes to the Assistant (/app).</p>
+  </section>
+  <section class="state" aria-labelledby="s3-label">
+    <h2 class="state-label" id="s3-label">Invalid input (422)</h2>
+    <p class="wordmark">Shopy</p>
+    <p class="h1-copy" aria-hidden="true">Create your account</p>
+    <form novalidate onsubmit="return false">
+      <div class="field"><label for="s3-email">Email</label><input id="s3-email" name="email" type="email" autocomplete="email" required inputmode="email" autocapitalize="none" spellcheck="false" value="ana.pop@" aria-invalid="true" aria-describedby="s3-email-err">
+        <p class="field-error" id="s3-email-err"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5v4M8 11v.5" stroke-linecap="round"/></svg><span>Invalid email address.</span></p></div>
+      <div class="field"><label for="s3-password">Password</label><input id="s3-password" name="password" type="password" autocomplete="new-password" required value="secret123" aria-invalid="true" aria-describedby="s3-password-hint s3-password-err">
+        <p class="hint" id="s3-password-hint">8–128 characters, at least one uppercase letter and one digit.</p>
+        <p class="field-error" id="s3-password-err"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5v4M8 11v.5" stroke-linecap="round"/></svg><span>Password must contain at least one uppercase letter and one digit.</span></p></div>
+      <button type="submit" class="primary-btn">Create account</button>
+    </form>
+    <p class="switch">Already have an account? <a href="DS-shopy-auth-login.html">Log in</a></p>
+    <p class="state-note">Field messages come from the 422 envelope's <code>fields</code>; focus moves to the first invalid field.</p>
+  </section>
+  <section class="state" aria-labelledby="s3b-label">
+    <h2 class="state-label" id="s3b-label">Password too short (422)</h2>
+    <p class="wordmark">Shopy</p>
+    <p class="h1-copy" aria-hidden="true">Create your account</p>
+    <form novalidate onsubmit="return false">
+      <div class="field"><label for="s3b-email">Email</label><input id="s3b-email" name="email" type="email" autocomplete="email" required inputmode="email" autocapitalize="none" spellcheck="false" value="ana.pop@example.com"></div>
+      <div class="field"><label for="s3b-password">Password</label><input id="s3b-password" name="password" type="password" autocomplete="new-password" required value="Ab1" aria-invalid="true" aria-describedby="s3b-password-hint s3b-password-err">
+        <p class="hint" id="s3b-password-hint">8–128 characters, at least one uppercase letter and one digit.</p>
+        <p class="field-error" id="s3b-password-err"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5v4M8 11v.5" stroke-linecap="round"/></svg><span>String should have at least 8 characters</span></p></div>
+      <button type="submit" class="primary-btn">Create account</button>
+    </form>
+    <p class="switch">Already have an account? <a href="DS-shopy-auth-login.html">Log in</a></p>
+    <p class="state-note">Shown exactly as the server sends it (pydantic's length text).</p>
+  </section>
+  <section class="state" aria-labelledby="s4-label">
+    <h2 class="state-label" id="s4-label">Email already registered (409)</h2>
+    <p class="wordmark">Shopy</p>
+    <p class="h1-copy" aria-hidden="true">Create your account</p>
+    <form novalidate onsubmit="return false">
+      <div class="alert" role="alert"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5v4M8 11v.5" stroke-linecap="round"/></svg><p>This email is already registered. <a href="DS-shopy-auth-login.html">Log in instead</a></p></div>
+      <div class="field"><label for="s4-email">Email</label><input id="s4-email" name="email" type="email" autocomplete="email" required inputmode="email" autocapitalize="none" spellcheck="false" value="ana.pop@example.com"></div>
+      <div class="field"><label for="s4-password">Password</label><input id="s4-password" name="password" type="password" autocomplete="new-password" required value="Secret123" aria-describedby="s4-password-hint">
+        <p class="hint" id="s4-password-hint">8–128 characters, at least one uppercase letter and one digit.</p></div>
+      <button type="submit" class="primary-btn">Create account</button>
+    </form>
+    <p class="switch">Already have an account? <a href="DS-shopy-auth-login.html">Log in</a></p>
+  </section>
+  <section class="state" aria-labelledby="s5-label">
+    <h2 class="state-label" id="s5-label">Rate limited (429)</h2>
+    <p class="wordmark">Shopy</p>
+    <p class="h1-copy" aria-hidden="true">Create your account</p>
+    <form novalidate onsubmit="return false">
+      <div class="alert" role="alert"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5v4M8 11v.5" stroke-linecap="round"/></svg><p>Too many requests. Try again later.</p></div>
+      <div class="field"><label for="s5-email">Email</label><input id="s5-email" name="email" type="email" autocomplete="email" required inputmode="email" autocapitalize="none" spellcheck="false" value="ana.pop@example.com"></div>
+      <div class="field"><label for="s5-password">Password</label><input id="s5-password" name="password" type="password" autocomplete="new-password" required value="Secret123" aria-describedby="s5-password-hint">
+        <p class="hint" id="s5-password-hint">8–128 characters, at least one uppercase letter and one digit.</p></div>
+      <button type="submit" class="primary-btn">Create account</button>
+    </form>
+    <p class="switch">Already have an account? <a href="DS-shopy-auth-login.html">Log in</a></p>
+    <p class="state-note">Server text only; no countdown.</p>
+  </section>
+  <section class="state" aria-labelledby="s6-label">
+    <h2 class="state-label" id="s6-label">Network or server error</h2>
+    <p class="wordmark">Shopy</p>
+    <p class="h1-copy" aria-hidden="true">Create your account</p>
+    <form novalidate onsubmit="return false">
+      <div class="alert" role="alert"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5v4M8 11v.5" stroke-linecap="round"/></svg><p>Something went wrong. Check your connection and try again.</p></div>
+      <div class="field"><label for="s6-email">Email</label><input id="s6-email" name="email" type="email" autocomplete="email" required inputmode="email" autocapitalize="none" spellcheck="false" value="ana.pop@example.com"></div>
+      <div class="field"><label for="s6-password">Password</label><input id="s6-password" name="password" type="password" autocomplete="new-password" required value="Secret123" aria-describedby="s6-password-hint">
+        <p class="hint" id="s6-password-hint">8–128 characters, at least one uppercase letter and one digit.</p></div>
+      <button type="submit" class="primary-btn">Create account</button>
+    </form>
+    <p class="switch">Already have an account? <a href="DS-shopy-auth-login.html">Log in</a></p>
+  </section>
+  <section class="state" aria-labelledby="s7-label">
+    <h2 class="state-label" id="s7-label">Loading</h2>
+    <p class="wordmark">Shopy</p>
+    <p class="h1-copy" aria-hidden="true">Create your account</p>
+    <form novalidate onsubmit="return false">
+      <div class="field"><label for="s7-email">Email</label><input id="s7-email" name="email" type="email" autocomplete="email" required inputmode="email" autocapitalize="none" spellcheck="false" value="ana.pop@example.com" disabled></div>
+      <div class="field"><label for="s7-password">Password</label><input id="s7-password" name="password" type="password" autocomplete="new-password" required value="Secret123" aria-describedby="s7-password-hint" disabled>
+        <p class="hint" id="s7-password-hint">8–128 characters, at least one uppercase letter and one digit.</p></div>
+      <button type="submit" class="primary-btn" aria-disabled="true" aria-busy="true"><span class="spinner" aria-hidden="true"></span>Creating account…</button>
+    </form>
+    <p class="switch">Already have an account? <a href="DS-shopy-auth-login.html">Log in</a></p>
+    <p class="state-note">Inputs and button are inactive while the request runs; the spinner is static with reduced motion.</p>
+  </section>
+</main>
+</div>
+</body>
+</html>
