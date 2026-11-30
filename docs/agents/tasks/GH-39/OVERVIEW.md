@@ -33,7 +33,7 @@ P4 Checkout ticket. Ticket: https://github.com/Sergiu1809/shopy/issues/39
 - **Constraints, where the code is, verify with:** filled by the planner.
 
 ## Resume here ⏯
-Fast lane: plan next (planner), then gate B.
+Gate B approved 2026-11-30 (currency RON, D-025). Builder drawing the mocks; then one review round, gate C (developer confirms the design).
 
 ## Summary of work so far
 - 2026-11-30 — Ticket created with the P4 set (GH-33 to GH-40); started in the fast lane with GH-33, GH-34 and GH-39 in parallel.
