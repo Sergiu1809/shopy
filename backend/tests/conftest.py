@@ -49,6 +49,10 @@ os.environ.pop("ANTHROPIC_API_KEY", None)
 # GH-33 (PATTERN-019): nor a Stripe key or webhook secret; tests set synthetic ones.
 os.environ.pop("STRIPE_SECRET_KEY", None)
 os.environ.pop("STRIPE_WEBHOOK_SECRET", None)
+# GH-34: the WebAuthn relying party is the test app's own origin.
+os.environ["WEBAUTHN_RP_ID"] = "app.test"
+os.environ["WEBAUTHN_RP_NAME"] = "Shopy"
+os.environ["WEBAUTHN_ORIGIN"] = "https://app.test"
 APP_ORIGIN = "https://app.test"
 BASE_URL = "https://test"  # https, so httpx sends the Secure refresh cookie back
 DEFAULT_PASSWORD = "Parola123"

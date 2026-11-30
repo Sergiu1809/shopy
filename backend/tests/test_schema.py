@@ -26,6 +26,9 @@ TABLES = {
     "messages",
     # GH-33 (P4a): saved cards.
     "payment_methods",
+    # GH-34 (P4b): passkeys and their single-use challenges.
+    "webauthn_credentials",
+    "webauthn_challenges",
 }
 
 BIGINT = "bigint"
@@ -198,6 +201,26 @@ EXPECTED: dict[str, dict[str, Column]] = {
         "exp_year": ("smallint", False, NO_DEFAULT),
         "is_primary": ("boolean", False, "false"),
     },
+    # GH-34 (P4b, brief §8, A1): no key material leaves the server.
+    "webauthn_credentials": {
+        "id": ID,
+        "user_id": FK,
+        "credential_id": ("bytea", False, NO_DEFAULT),
+        "public_key": ("bytea", False, NO_DEFAULT),
+        "sign_count": (BIGINT, False, "0"),
+        "transports": ("ARRAY", False, "'{}'"),
+        "created_at": NOW,
+        "last_used_at": (TSTZ, True, NO_DEFAULT),
+    },
+    "webauthn_challenges": {
+        "id": ID,
+        "user_id": FK,
+        "purpose": REQUIRED_TEXT,
+        "challenge": ("bytea", False, NO_DEFAULT),
+        "proposal_id": (BIGINT, True, NO_DEFAULT),
+        "expires_at": (TSTZ, False, NO_DEFAULT),
+        "used_at": (TSTZ, True, NO_DEFAULT),
+    },
 }
 
 # The only nullable columns (Q6).
@@ -218,6 +241,10 @@ NULLABLE = {
     ("conversations", "ended_at"),
     ("messages", "tool_name"),
     ("messages", "transcript_audio_ms"),
+    # GH-34: never used yet; only proposal challenges (FK by GH-36); unused yet.
+    ("webauthn_credentials", "last_used_at"),
+    ("webauthn_challenges", "proposal_id"),
+    ("webauthn_challenges", "used_at"),
 }
 
 # (table, column, referenced table) -> pg_constraint.confdeltype (Q2).
@@ -241,6 +268,9 @@ FK_DELETE_RULES = {
     ("messages", "conversation_id", "conversations"): CASCADE,
     # GH-33: a user's saved cards go with the user.
     ("payment_methods", "user_id", "users"): CASCADE,
+    # GH-34: a user's passkeys and challenges go with the user.
+    ("webauthn_credentials", "user_id", "users"): CASCADE,
+    ("webauthn_challenges", "user_id", "users"): CASCADE,
 }
 
 
