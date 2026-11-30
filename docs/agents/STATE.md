@@ -30,7 +30,6 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 | GH-4 | P1b: Authentication and roles | 2026-11-25 | #10 |
 | GH-8 | Design: phone mockups, Assistant home and Settings | 2026-11-19 | #9 |
 | GH-3 | P1a: Database models and migrations | 2026-11-18 | #7 |
-| GH-1 | P0 Setup: Compose skeleton, CI, .env.example, gitleaks | 2026-11-18 | #2 |
 
 ## Knowledge
 - Ledger: 24 decisions (1 superseded) · 15 patterns (2 candidates) · 5 contracts · 16 open questions.
