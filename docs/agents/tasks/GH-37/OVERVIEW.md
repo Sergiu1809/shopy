@@ -8,7 +8,7 @@ title: "P4e: Placing, payment, email and order status"
 status: in-progress
 lane: fast
 branch: feat/orders-payment-GH-37
-pr:
+pr: https://github.com/Sergiu1809/shopy/pull/47
 design_refs: []
 summary: "P4e: Placing, payment, email and order status"
 created: 2026-12-01 09:00
