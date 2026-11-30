@@ -16,7 +16,6 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
 | GH-35 | P4c: Cart, checkout profile and order proposals | fast lane: plan next | feat/cart-proposals-GH-35 | #45 | docs/agents/tasks/GH-35/ |
-| GH-23 | P3c: Assistant screen with text input, plus sign up and log in | 2026-11-30 | #32 |
 
 ## Recently done (last 10)
 | Ticket | Title | Done | PR |
