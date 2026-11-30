@@ -12,6 +12,7 @@ import hashlib
 from typing import Any
 
 import pytest
+
 from app.orders.canonical import canonical_json, proposal_hash
 
 
