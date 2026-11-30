@@ -12,6 +12,10 @@ and bumps a counter with `version = version + 1` in SQL only when something chan
 Every `products.version` bump, a new product and a deleted one enqueue the product
 for the reindex worker in the same transaction (P2, PATTERN-010, GH-13).
 
+Q-017 (GH-35): a variant an order proposal references is archived on delete, never
+deleted, and its product cannot be deleted (409 `product_referenced`). Archived
+variants are invisible here: lists, details and writes answer as if it were gone.
+
 The index (GH-15): a full reindex or one product's reindex only adds outbox rows
 (202; the worker rebuilds later and skips unchanged text, D-006), and the index status
 reads the products against their chunks and outbox rows (`app/indexing/status.py`).
@@ -31,7 +35,14 @@ from app.db import get_session
 from app.errors import ApiError
 from app.indexing.outbox import enqueue, enqueue_full_reindex
 from app.indexing.status import read_index_status
-from app.models import Category, Product, ProductVariant, Store
+from app.models import (
+    CartItem,
+    Category,
+    Product,
+    ProductVariant,
+    ProposalItem,
+    Store,
+)
 from app.schemas.catalog import (
     BIGINT_MAX,
     ProductCreate,
@@ -55,6 +66,7 @@ VariantId = Annotated[int, Path(ge=1, le=BIGINT_MAX)]
 
 PRODUCT_NOT_FOUND = "Product not found."
 VARIANT_NOT_FOUND = "Variant not found."
+PROPOSAL_ITEMS_FK = "fk_proposal_items_variant_id_product_variants"
 # Fields the product's index chunk holds (P2): a change bumps the product version.
 DESCRIPTIVE_VARIANT_FIELDS = {"sku", "attributes"}
 # Read live, never indexed (D-006): a change bumps the variant version (D-014).
@@ -107,6 +119,7 @@ async def _locked_variant(
         select(ProductVariant)
         .where(ProductVariant.id == variant_id)
         .where(ProductVariant.product_id == product_id)
+        .where(ProductVariant.archived_at.is_(None))  # Q-017: archived is gone
         .with_for_update()
         .execution_options(populate_existing=True)
     )
@@ -143,7 +156,10 @@ def _changes(row: Any, submitted: dict[str, Any]) -> dict[str, Any]:
 async def _variants(db: AsyncSession, product_id: int) -> list[VariantOut]:
     variants = await db.scalars(
         select(ProductVariant)
-        .where(ProductVariant.product_id == product_id)
+        .where(
+            ProductVariant.product_id == product_id,
+            ProductVariant.archived_at.is_(None),  # Q-017
+        )
         .order_by(ProductVariant.id)
     )
     return [VariantOut.model_validate(v) for v in variants]
@@ -215,10 +231,22 @@ async def update_product(
 
 @router.delete("/products/{product_id}", status_code=204, response_class=Response)
 async def delete_product(product_id: ProductId, db: Session) -> Response:
-    """Hard delete; variants, images and reviews go with it (FK cascade, Q-017)."""
-    deleted = await db.scalar(
-        delete(Product).where(Product.id == product_id).returning(Product.id)
-    )
+    """Hard delete; variants, images, reviews and cart lines go with it (FK cascade).
+    A variant a proposal references (archived or not) keeps the product: 409, the
+    foreign key decides (RESTRICT, race-safe; Q-017)."""
+    try:
+        deleted = await db.scalar(
+            delete(Product).where(Product.id == product_id).returning(Product.id)
+        )
+    except IntegrityError as exc:
+        await db.rollback()
+        if PROPOSAL_ITEMS_FK not in str(exc.orig):
+            raise
+        raise ApiError(
+            409,
+            "product_referenced",
+            "An order proposal references a variant of this product.",
+        ) from None
     if deleted is None:
         raise ApiError(404, "not_found", PRODUCT_NOT_FOUND)
     await enqueue(db, "product", deleted, "delete")
@@ -278,16 +306,19 @@ async def update_variant(
 async def delete_variant(
     product_id: ProductId, variant_id: VariantId, db: Session
 ) -> Response:
-    """Hard delete; the last variant of a product may go too (Q-017)."""
+    """Hard delete; the last variant of a product may go too. A variant a proposal
+    references is archived instead (Q-017): kept for the proposal, hidden everywhere
+    else, its cart lines removed. Locked first, so a proposal being made waits."""
     product = await _product(db, product_id, lock=True)
-    deleted = await db.scalar(
-        delete(ProductVariant)
-        .where(ProductVariant.id == variant_id)
-        .where(ProductVariant.product_id == product.id)
-        .returning(ProductVariant.id)
+    variant = await _locked_variant(db, product.id, variant_id)
+    referenced = await db.scalar(
+        select(ProposalItem.id).where(ProposalItem.variant_id == variant.id).limit(1)
     )
-    if deleted is None:
-        raise ApiError(404, "not_found", VARIANT_NOT_FOUND)
+    if referenced is None:
+        await db.delete(variant)
+    else:
+        variant.archived_at = func.now()
+        await db.execute(delete(CartItem).where(CartItem.variant_id == variant.id))
     product.version = Product.version + 1
     await enqueue(db, "product", product.id, "update")
     await db.commit()

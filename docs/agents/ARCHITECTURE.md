@@ -31,7 +31,11 @@
 > `backend/app/agent/`, shipping constants in `backend/app/orders/pricing.py`; P3b-2
 > (GH-26): `/ws/assistant` (`backend/app/api/assistant.py`, protocol v1, C-002),
 > `backend/app/agent/conversation.py` (message rows), `GET /products/{id}` and
-> `/images` (`backend/app/api/products.py`); the evals are GH-27. Everything else on
+> `/images` (`backend/app/api/products.py`); the evals are GH-27. P4c cart and proposals
+> (GH-35, 2026-11-30): revision `0007` (`carts`, `cart_items`, `order_proposals`,
+> `proposal_items`, `product_variants.archived_at`), `backend/app/orders/` (`cart.py`,
+> `proposals.py`, `canonical.py`, `pricing.py` totals), six cart and checkout tools,
+> `ui.cart_updated` and `proposal.created`, variant archive on delete (Q-017). Everything else on
 > this page is still the target from `shopy_brief.md` §5–§6, §11, §12. Update it as
 > each phase lands.
 
@@ -72,8 +76,8 @@ holds everything. Locally all runs in Docker Compose; production is Railway or F
 | api | `backend/app/` | REST, WebSocket, Stripe webhook, agent, search, orders; `main.py` (lifespan, CORS, routers), `errors.py` (C-001 envelope) | db, all external services |
 | routers | `backend/app/api/` | REST routers: `auth.py`, `me.py`, `addresses.py` and `payment_methods.py` (`/me/addresses`, `/me/payment-methods`, GH-33), `webhooks.py` (`POST /webhooks/stripe`), `admin.py` (router-level admin dependency; products, variants, reindex and index status) | auth, schemas, db |
 | schemas | `backend/app/schemas/` | Pydantic request and response bodies (PATTERN-006) | — |
-| agent | `backend/app/agent/` | built (GH-20): `llm.py` (`LlmProvider`, Anthropic streaming provider keeping every content block), `metered.py` (`check_utterance_caps`, `metered_llm_stream`: config and cap checks, two ledger rows per call), `texts.py` (fixed texts), `tools.py` (C-003: six read tools, quoted-data results); built (GH-21): `reply.py` (`REPLY_FORMAT`, `AgentReply`: the structured final message), `guard.py` (pure output guard: ids, names and brands, amounts, stock), `prompt.py` (`SYSTEM_PROMPT`), `orchestrator.py` (`AgentSession`, `run_turn`: the bounded tool loop yielding turn events); to come: confirmation classifier (P4) | LLM, search, usage |
-| orders | `backend/app/orders/` | built (GH-21): `pricing.py` (shipping fee and free-shipping threshold in bani); to come: state machine, proposals (P4) | db, payments, mail |
+| agent | `backend/app/agent/` | built (GH-20): `llm.py` (`LlmProvider`, Anthropic streaming provider keeping every content block), `metered.py` (`check_utterance_caps`, `metered_llm_stream`: config and cap checks, two ledger rows per call), `texts.py` (fixed texts), `tools.py` (C-003: six read tools, quoted-data results); built (GH-21): `reply.py` (`REPLY_FORMAT`, `AgentReply`: the structured final message), `guard.py` (pure output guard: ids, names and brands, amounts, stock), `prompt.py` (`SYSTEM_PROMPT`), `orchestrator.py` (`AgentSession`, `run_turn`: the bounded tool loop yielding turn events); built (GH-35): the cart, checkout-profile and `create_order_proposal` tools, the proposal summary sent verbatim; to come: confirmation classifier (P4) | LLM, search, usage |
+| orders | `backend/app/orders/` | built (GH-21): `pricing.py` (shipping fee and free-shipping threshold in bani); built (GH-35): `pricing.py` (`price` → `Totals`), `cart.py` (one cart per conversation, lines, `CheckoutError`), `proposals.py` (`create_proposal`, `snapshot`, `recompute_hash`, `is_confirmable`, `expire_if_due`, `proposal_view`), `canonical.py` (RFC 8785, C-005); to come: confirmation and state transitions (P4d) | db, payments, mail |
 | search | `backend/app/search/` | `hybrid_search` (no route; used by the P3 tools): `schemas.py` (`SearchQuery` input, `ProductHit` output), `embedding.py` (query normalization, per-session `QueryEmbeddingCache`, cost gate and ledger row), `service.py` (full-text and vector arms, RRF k = 60, filters, grouping, live variants), `product_info.py` (`product_info_chunks`: RRF inside one product) | db, embeddings, usage |
 | indexing | `backend/app/indexing/` | `outbox.py` (enqueue one source or a full reindex, in the caller's transaction), `chunking.py` (pure chunk text rules and `content_hash`), `embeddings.py` (provider interface, OpenAI provider, vector checks), `status.py` (admin index status over products, chunks and outbox rows) | db, OpenAI embeddings |
 | voice | `backend/app/voice/` | STT, TTS, sentence splitter, number normalizer | OpenAI, Azure |

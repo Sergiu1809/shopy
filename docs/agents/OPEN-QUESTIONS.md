@@ -20,14 +20,14 @@ Q-001 to Q-006 are the brief's OQ-01 to OQ-06 (`shopy_brief.md` §22), in order.
 - Q-007 · Where is the GitHub repo? · _answered_
 - Q-008 · What are the design tokens? · _answered_
 - Q-009 · How do we screenshot the web UI?
-- Q-010 · What is the exact canonical JSON for the proposal hash?
+- Q-010 · What is the exact canonical JSON for the proposal hash? · _answered_
 - Q-011 · Railway or Fly.io?
 - Q-012 · Which package and dependency tools? · _answered_
 - Q-013 · Does the 1 EUR daily cap fit the monthly budget?
 - Q-014 · Will the web app and the API share one site in production?
 - Q-015 · Who seeds the demo customers' Stripe test cards, and how? · _answered_
 - Q-016 · How should the attribute values the seed schema keeps as text become typed? · _answered_
-- Q-017 · When orders or carts reference a variant, does DELETE become archive, or 409?
+- Q-017 · When orders or carts reference a variant, does DELETE become archive, or 409? · _answered_
 - Q-018 · Who owns the 90-day message purge?
 - Q-019 · How does the client get a product image's bytes?
 
@@ -87,7 +87,8 @@ Q-001 to Q-006 are the brief's OQ-01 to OQ-06 (`shopy_brief.md` §22), in order.
 - **Proposed answer:** a Playwright script (headless Chromium and WebKit, light and dark, 390 px and 1280 px wide) run against the Vite dev server, saving to `docs/design/screens/`.
 
 ## Q-010 · What is the exact canonical JSON for the proposal hash?
-- **Status:** open
+- **Status:** answered 2026-11-30 (the developer, GH-35 gate B)
+- **Answer (2026-11-30, GH-35):** RFC 8785 (JCS) as proposed, written in the repo without a dependency: sorted keys (UTF-16 code units), no whitespace, integers in minor units, IDs as strings, expiry as RFC 3339 UTC with seconds; the fields and encoding are in C-005. Built in `backend/app/orders/canonical.py`.
 - **Blocks:** C-005 and the WebAuthn confirmation (P4).
 - **Who answers:** the developer
 - **Proposed answer:** RFC 8785 (JSON Canonicalization Scheme): sorted keys, no whitespace, integers in minor units, IDs as strings, expiry as RFC 3339 UTC with seconds.
@@ -131,7 +132,8 @@ Q-001 to Q-006 are the brief's OQ-01 to OQ-06 (`shopy_brief.md` §22), in order.
 - **Proposed answer:** the P2 ticket allows typed variant attributes and numeric lists in `seed/schema.py`, converts these values to whole units (one key per measure), and adds validator checks for them.
 
 ## Q-017 · When orders or carts reference a variant, does DELETE become archive, or 409?
-- **Status:** open
+- **Status:** answered 2026-11-30 (the developer, GH-35 gate B)
+- **Answer (2026-11-30, GH-35):** archive. `product_variants.archived_at`: an admin DELETE of a variant that a proposal references sets it (the row stays for the proposal's history; its cart lines are removed); an archived variant is hidden from search, `get_product`, `GET /products/{id}`, the admin routes, the worker's product chunk and the cart tools. A variant no proposal references is still hard-deleted. A product DELETE when any of its variants is referenced is a 409 `product_referenced`. Foreign keys: `cart_items` CASCADE, `proposal_items` RESTRICT, `order_proposals.payment_method_id` SET NULL. `order_items` (P4d) is not built yet. Built in `backend/app/api/admin.py`.
 - **Blocks:** the foreign keys from `cart_items`, `proposal_items` and `order_items` to `product_variants` (P4), and then the admin DELETE routes. Until then GH-6 hard-deletes products and variants (gate A, 2026-11-26): no table references a variant yet, and a product delete cascades to its variants, images and reviews.
 - **Who answers:** the developer, when the P4 tickets are written
 

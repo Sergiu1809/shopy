@@ -503,7 +503,12 @@ Content-Type: application/json
 ```
 
 ### `DELETE /admin/products/{id}`
-`204 No Content`; the variants, images and reviews go with it.
+`204 No Content`; the variants, images, reviews and cart lines go with it. When an
+order proposal references any of its variants (archived or not): `409`.
+
+```json
+{"error": {"code": "product_referenced", "message": "An order proposal references a variant of this product."}}
+```
 
 ### `GET /admin/products/{id}/variants`
 A plain array of the product's variants, ordered by `id` (`[]` when it has none).
@@ -555,7 +560,10 @@ Content-Type: application/json
 ```
 
 ### `DELETE /admin/products/{id}/variants/{variant_id}`
-`204 No Content`; the product's `version` goes up by one.
+`204 No Content`; the product's `version` goes up by one. A variant an order proposal
+references is archived instead of deleted (Q-017): it stays for the proposal, its
+cart lines are removed, and it disappears from every list, detail, search and tool;
+reading or writing it again is a `404`.
 
 ```json
 {"error": {"code": "not_found", "message": "Variant not found."}}
@@ -639,7 +647,7 @@ Authorization: Bearer <access token>
 
 `WS /ws/assistant` (C-002): a text conversation with the assistant. Every message is
 one JSON text frame with `type` and `v: 1`; turn messages carry the client's
-`turn_id`. Voice (`audio.*`), cart, checkout and order events arrive with later
+`turn_id`. Voice (`audio.*`), confirmation and order events arrive with later
 phases.
 
 ### Connect
@@ -680,7 +688,9 @@ socket stays open.
 Nothing of a reply is sent before the output guard approves it (PATTERN-004). A
 completed turn sends, in this order: `agent.text.delta`, then `ui.show_products` (at
 most one), then `ui.show_images` (one per product, in the order the assistant asked),
-then `agent.turn.done`. A refusal or the safe reply ("Nu pot confirma informația
+then `ui.cart_updated` (when the turn changed the cart), then `proposal.created`
+(when the turn created a proposal), then `agent.turn.done`. A proposal turn's delta
+is the proposal's summary, word for word. A refusal or the safe reply ("Nu pot confirma informația
 asta…") is a delta without `ui.*` events. Every turn ends with exactly one
 `agent.turn.done`.
 
@@ -689,6 +699,8 @@ asta…") is a delta without `ui.*` events. Every turn ends with exactly one
 | `agent.text.delta` | `turn_id`, `text` | the approved reply, whole (one event per turn in P3) |
 | `ui.show_products` | `turn_id`, `products` | product cards, read from the database when sent, in the reply's order (1–3; a product deleted meanwhile is left out, and no event is sent when none is left) |
 | `ui.show_images` | `turn_id`, `product_id`, `images` | images the assistant asked to show; no URL yet (Q-019) |
+| `ui.cart_updated` | `turn_id`, `cart` | the cart after a turn that changed it, read when sent: `lines` (`variant_id`, `product_id`, `name`, `brand`, `attributes`, `quantity`, `unit_price_minor`, `line_total_minor`), `subtotal_minor`, `shipping_minor`, `total_minor` |
+| `proposal.created` | `turn_id`, `proposal` | an order proposal, read when sent: `id`, `status`, `lines`, the three totals, `address`, `payment_method {id, brand, last4}` (or null), `summary_text`, `expires_at` (UTC, 5 minutes after creation); never the hash |
 | `limit.reached` | `turn_id`, `text` | a daily limit is reached: show `text` (Romanian) as the reply; no paid call was made |
 | `agent.turn.done` | `turn_id`, `status` | `completed`, `cancelled`, `limit` or `error` |
 | `error` | `code`, `message`, `turn_id` (when the message had a valid one) | see the codes below |
@@ -700,6 +712,19 @@ asta…") is a delta without `ui.*` events. Every turn ends with exactly one
    "variants": [{"id": 31, "attributes": {"size": "S", "color": "negru"}, "price_minor": 24999, "stock": 5}]}]}
 {"type": "ui.show_images", "v": 1, "turn_id": "0b6a3c1e-…", "product_id": 12,
  "images": [{"id": 5, "alt_text": "Față", "position": 1}]}
+{"type": "ui.cart_updated", "v": 1, "turn_id": "0b6a3c1e-…", "cart": {"lines": [
+  {"variant_id": 31, "product_id": 12, "name": "Hanorac Nike", "brand": "Nike", "attributes": {"size": "S", "color": "negru"},
+   "quantity": 1, "unit_price_minor": 24999, "line_total_minor": 24999}],
+  "subtotal_minor": 24999, "shipping_minor": 0, "total_minor": 24999}}
+{"type": "proposal.created", "v": 1, "turn_id": "0b6a3c1e-…", "proposal": {"id": 7, "status": "PROPOSED",
+  "lines": [{"variant_id": 31, "product_id": 12, "name": "Hanorac Nike", "brand": "Nike", "attributes": {"size": "S", "color": "negru"},
+             "quantity": 1, "unit_price_minor": 24999, "line_total_minor": 24999}],
+  "subtotal_minor": 24999, "shipping_minor": 0, "total_minor": 24999,
+  "address": {"label": "Acasă", "full_name": "Ana Popescu", "phone": "+40700000000", "street": "Str. Lalelelor 5",
+              "city": "Cluj-Napoca", "county": "Cluj", "postal_code": "400001"},
+  "payment_method": {"id": 3, "brand": "visa", "last4": "4242"},
+  "summary_text": "Comanda ta: 1 bucată Hanorac Nike (S, negru). Total: 249,99 lei. Plata cu cardul Visa care se termină în 4242. Livrare la Ana Popescu, Str. Lalelelor 5, Cluj-Napoca, județul Cluj, 400001. Confirmi comanda?",
+  "expires_at": "2026-11-30T16:25:00Z"}}
 {"type": "agent.turn.done", "v": 1, "turn_id": "0b6a3c1e-…", "status": "completed"}
 {"type": "limit.reached", "v": 1, "turn_id": "0b6a3c1e-…", "text": "Asistentul nu mai poate răspunde astăzi: limita zilnică a fost atinsă. Încearcă din nou mâine."}
 {"type": "error", "v": 1, "turn_id": "0b6a3c1e-…", "code": "assistant_unavailable", "message": "The assistant is unavailable right now."}

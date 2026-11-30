@@ -12,6 +12,8 @@ one in-memory `AgentSession` (D-018). One turn at a time, run as a task so that
 `turn.cancel` can stop it. A turn checks the caps once, stores the utterance, then
 consumes `run_turn` (GH-21): a `tool` row per tool that ran, the `assistant` row
 with the text sent, then the events (nothing before the guard passed, PATTERN-004).
+The tools get the session's conversation, so its cart (GH-35); `ui.cart_updated` and
+`proposal.created` carry the cart and the proposal as read when they are sent.
 Every row is its own committed write, finished even when the turn is cancelled.
 """
 
@@ -40,6 +42,8 @@ from app.agent.llm import AnthropicLlmProvider, LlmProvider
 from app.agent.metered import check_utterance_caps
 from app.agent.orchestrator import (
     AgentSession,
+    CartUpdated,
+    ProposalCreated,
     ShowImages,
     ShowProducts,
     Speech,
@@ -54,6 +58,8 @@ from app.api.products import product_cards, product_images
 from app.auth.tokens import decode_access_token
 from app.indexing.embeddings import EmbeddingProvider, OpenAIEmbeddingProvider
 from app.models import User
+from app.orders.cart import CheckoutError, read_cart
+from app.orders.proposals import proposal_view
 from app.schemas.assistant import (
     CLIENT_MESSAGE,
     MAX_FRAME_BYTES,
@@ -64,8 +70,10 @@ from app.schemas.assistant import (
     TextUtterance,
     TurnCancel,
     TurnStatus,
+    cart_updated,
     error_event,
     limit_reached,
+    proposal_created,
     show_images,
     show_products,
     text_delta,
@@ -297,6 +305,7 @@ class _Connection:
                 embedding_provider=runtime.embeddings,
                 cache=QueryEmbeddingCache(),
                 env=runtime.env,
+                conversation_id=self.conversation_id,
             )
         except LookupError:
             logger.error("assistant unavailable: no store exists")
@@ -428,6 +437,23 @@ class _Connection:
             if found is not None:
                 images = [image.model_dump(mode="json") for image in found.images]
                 await self._send(show_images(turn.turn_id, item.product_id, images))
+        elif isinstance(item, CartUpdated):
+            # Read now, like the cards (C-002, GH-35).
+            try:
+                async with self.runtime.sessionmaker() as db:
+                    cart = await read_cart(
+                        db,
+                        user_id=self.agent.user_id,
+                        conversation_id=self.conversation_id,
+                    )
+            except CheckoutError:
+                return
+            await self._send(cart_updated(turn.turn_id, cart))
+        elif isinstance(item, ProposalCreated):
+            async with self.runtime.sessionmaker() as db:
+                proposal = await proposal_view(db, item.proposal_id, self.agent.user_id)
+            if proposal is not None:
+                await self._send(proposal_created(turn.turn_id, proposal))
         elif isinstance(item, TurnEnd):
             if item.status == "limit":
                 await self._limit(turn, item.text or LIMIT_REACHED)

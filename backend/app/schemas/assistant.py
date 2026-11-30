@@ -121,3 +121,11 @@ def show_images(
     turn_id: str, product_id: int, images: list[dict[str, Any]]
 ) -> dict[str, Any]:
     return event("ui.show_images", turn_id, product_id=product_id, images=images)
+
+
+def cart_updated(turn_id: str, cart: dict[str, Any]) -> dict[str, Any]:
+    return event("ui.cart_updated", turn_id, cart=cart)
+
+
+def proposal_created(turn_id: str, proposal: dict[str, Any]) -> dict[str, Any]:
+    return event("proposal.created", turn_id, proposal=proposal)

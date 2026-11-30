@@ -4,8 +4,9 @@ PATTERN-005).
 The fixed texts are pinned exactly and live only in `texts.py`: the prompt never
 contains them (the orchestrator sends them, the model never writes them). The prompt
 is checked for its rules by key phrases (its wording quality is for the evals,
-GH-27), and for what it must never hold: a delivery estimate (§8: the estimate is
-not a prompt fact), card or checkout rules (P4). No database, no LLM.
+GH-27), the checkout rules among them (GH-35), and for what it must never hold: a
+delivery estimate (§8: the estimate is not a prompt fact) or a card number. No
+database, no LLM.
 """
 
 from __future__ import annotations
@@ -33,7 +34,9 @@ def test_policy_constants() -> None:
     assert FREE_SHIPPING_THRESHOLD_MINOR == 20000
 
 
-@pytest.mark.parametrize("name", ["REFUSAL", "SAFE_REPLY", "LIMIT_REACHED"])
+@pytest.mark.parametrize(
+    "name", ["REFUSAL", "SAFE_REPLY", "LIMIT_REACHED", "PROPOSAL_SUMMARY"]
+)
 def test_fixed_texts_not_in_prompt(name: str) -> None:
     text = getattr(texts, name)
 
@@ -94,12 +97,30 @@ def test_no_delivery_estimate(pattern: str) -> None:
     assert not re.search(pattern, SYSTEM_PROMPT, flags=re.IGNORECASE)
 
 
+# The checkout rules of brief §10.5 (GH-35 gate B: replaces "no checkout rules").
+CHECKOUT_RULES = {
+    "a checkout section": r"\bcheckout\b",
+    "cart totals from the cart tools": r"\bview_cart\b",
+    "the checkout profile first": r"\bget_checkout_profile\b",
+    "the proposal tool": r"\bcreate_order_proposal\b",
+    "never assume checkout details": r"never assume",
+    "ask which address or card": r"\bwhich (address|card)\b",
+    "primary card question (§10.5)": r"Folosesc cardul principal",
+    "the app reads the summary": r"\bsummary\b",
+}
+
+
 @pytest.mark.parametrize(
-    "pattern", [r"\bcheckout\b", r"\bcard\b", r"\bproposal\b", r"4242"]
+    "pattern", list(CHECKOUT_RULES.values()), ids=list(CHECKOUT_RULES)
 )
-def test_no_checkout_or_card_rules(pattern: str) -> None:
-    """Card and checkout rules wait for P4."""
-    assert not re.search(pattern, SYSTEM_PROMPT, flags=re.IGNORECASE)
+def test_checkout_rules(pattern: str) -> None:
+    """GH-35: the checkout rules of brief §10.5 are in the prompt."""
+    assert re.search(pattern, SYSTEM_PROMPT, flags=re.IGNORECASE), pattern
+
+
+def test_no_card_number_in_prompt() -> None:
+    """The brief's example card (4242) is never a prompt fact."""
+    assert "4242" not in SYSTEM_PROMPT
 
 
 def test_prompt_is_english() -> None:

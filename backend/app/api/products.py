@@ -46,7 +46,10 @@ async def _variants(
 ) -> dict[int, list[VariantCardOut]]:
     rows = await db.scalars(
         select(ProductVariant)
-        .where(ProductVariant.product_id.in_(product_ids))
+        .where(
+            ProductVariant.product_id.in_(product_ids),
+            ProductVariant.archived_at.is_(None),  # Q-017
+        )
         .order_by(ProductVariant.id)
     )
     found: dict[int, list[VariantCardOut]] = {pid: [] for pid in product_ids}

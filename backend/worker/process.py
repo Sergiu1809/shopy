@@ -242,7 +242,10 @@ async def _load(session: AsyncSession, row: ReindexOutbox) -> _Source | None:
         select(Category.name).where(Category.id == product.category_id)
     )
     variants = await session.scalars(
-        select(ProductVariant).where(ProductVariant.product_id == product.id)
+        select(ProductVariant).where(
+            ProductVariant.product_id == product.id,
+            ProductVariant.archived_at.is_(None),  # Q-017: not sold any more
+        )
     )
     text = product_text(product, category_name or "", variants)
     return _Source(product.store_id, product.version, [text])
