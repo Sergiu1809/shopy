@@ -39,7 +39,7 @@ P4 Checkout ticket. Ticket: https://github.com/Sergiu1809/shopy/issues/33
 - **Constraints, where the code is, verify with:** filled by the planner.
 
 ## Resume here ⏯
-Gate B approved 2026-11-30. Builder building (tests first); then one review round, gate C. GH-34 builds stacked on this branch after it.
+**Gate C.** Built (4b7d3cf red, 572c6d0, 7122b48, 48dbb7b), reviewed once (pass). Developer merges PR #41; GH-34 (PR #42) is stacked on it. MT-005 is the developer's.
 
 ## Summary of work so far
 - 2026-11-30 — Ticket created with the P4 set (GH-33 to GH-40); started in the fast lane with GH-33, GH-34 and GH-39 in parallel.
