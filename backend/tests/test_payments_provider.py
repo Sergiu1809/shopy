@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 import stripe
+
 from app.payments import (
     CardInfo,
     PaymentsError,
@@ -99,12 +100,12 @@ async def test_create_setup_intent(
     )
     result = await provider.create_setup_intent("cus_1")
     assert result == SetupIntentInfo(id="seti_1", client_secret="seti_1_secret_x")
-    params = fake.calls[0][2].get(
+    params: Any = fake.calls[0][2].get(
         "params", fake.calls[0][1][0] if fake.calls[0][1] else None
     )
     assert params["customer"] == "cus_1"
     assert params["usage"] == "on_session"
-    assert params["payment_method_types"] == ["card"]
+    assert params["allowed_payment_method_types"] == ["card"]
 
 
 async def test_retrieve_setup_intent_card(
@@ -196,7 +197,7 @@ async def test_attach_test_card(
 async def test_errors_never_quote_stripe(
     fake: FakeClient, provider: StripePaymentsProvider
 ) -> None:
-    fake.fail_with = stripe.InvalidRequestError(
+    fake.fail_with = stripe.InvalidRequestError(  # type: ignore[no-untyped-call]
         "No such customer: 'cus_secret'; key sk_test_***abc", param="customer"
     )
     with pytest.raises(PaymentsError) as caught:
@@ -226,11 +227,12 @@ def test_live_key_fails(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_test_key_builds_stripe_provider(monkeypatch: pytest.MonkeyPatch) -> None:
     built: list[Any] = []
-    monkeypatch.setattr(
-        provider_module,
-        "StripeClient",
-        lambda key, **kw: built.append((key, kw)) or FakeClient(),
-    )
+
+    def build(key: str, **kw: Any) -> FakeClient:
+        built.append((key, kw))
+        return FakeClient()
+
+    monkeypatch.setattr(provider_module, "StripeClient", build)
     result = provider_from_env({"STRIPE_SECRET_KEY": KEY})
     assert isinstance(result, StripePaymentsProvider)
     assert built[0][0] == KEY

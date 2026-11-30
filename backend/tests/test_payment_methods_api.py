@@ -12,11 +12,11 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from app.payments import CardInfo, PaymentsError, SetupIntentCard
 from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.payments import CardInfo, PaymentsError, SetupIntentCard
 from tests.conftest import assert_error
 from tests.stubs import StubPaymentsProvider
 

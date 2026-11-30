@@ -6,6 +6,11 @@ Inserts only what is missing, in file order, in one transaction (GH-5 Q2, Q9):
   and preferences untouched.
 Inserting the catalog also enqueues a full reindex in the same transaction (GH-13 B4,
 PATTERN-010); the reindex worker embeds it.
+Each customer in users.json also gets a test-mode Stripe Customer and `pm_card_visa`
+(Q-015, GH-33 A8), only what is missing, when STRIPE_SECRET_KEY is an `sk_test_` key;
+without one the step is skipped with a message, and a live key refuses the run.
+The Stripe calls happen inside the transaction: a failure after a Customer was
+created leaves an unused test Customer in Stripe (harmless, test mode).
 Passwords come only from SEED_ADMIN_PASSWORD / SEED_CUSTOMER_PASSWORD (PATTERN-013)
 and must meet the register rule; they are checked before any connection.
 """
@@ -27,6 +32,7 @@ from app.indexing.outbox import enqueue_full_reindex
 from app.models import (
     Address,
     Category,
+    PaymentMethod,
     Product,
     ProductVariant,
     Review,
@@ -35,6 +41,7 @@ from app.models import (
     User,
     UserPreferences,
 )
+from app.payments import PaymentsProvider, provider_from_env
 from app.schemas.auth import Password
 from seed.schema import (
     CATALOG_PATH,
@@ -68,6 +75,7 @@ class SeedReport:
     reviews: int = 0
     policies: int = 0
     users: list[tuple[str, str, bool]] = field(default_factory=list)  # email, role, new
+    cards: list[tuple[str, str]] | None = None  # email, outcome; None: skipped
 
 
 def seed_passwords(env: Mapping[str, str]) -> dict[str, str]:
@@ -114,6 +122,49 @@ async def load(
             await _insert_user(session, user, passwords[user.role])
         report.users.append((user.email, user.role, existing is None))
     return report
+
+
+async def load_cards(
+    session: AsyncSession, users: UsersFile, payments: PaymentsProvider
+) -> list[tuple[str, str]]:
+    """A Stripe test Customer and card per customer, only what is missing (Q-015).
+
+    A user who already has a card is skipped whole. Flushes, never commits.
+    """
+    outcomes = []
+    for user_in in users.users:
+        if user_in.role != "customer":
+            continue
+        user = await session.scalar(
+            select(User).where(func.lower(User.email) == user_in.email.lower())
+        )
+        if user is None:
+            outcomes.append((user_in.email, "user missing, skipped"))
+            continue
+        has_card = await session.scalar(
+            select(PaymentMethod.id).where(PaymentMethod.user_id == user.id).limit(1)
+        )
+        if has_card is not None:
+            outcomes.append((user_in.email, "exists, skipped"))
+            continue
+        if user.stripe_customer_id is None:
+            user.stripe_customer_id = await payments.create_customer(user_id=user.id)
+            await session.flush()
+        card = await payments.attach_test_card(user.stripe_customer_id)
+        session.add(
+            PaymentMethod(
+                user_id=user.id,
+                stripe_payment_method_id=card.payment_method_id,
+                brand=card.brand,
+                last4=card.last4,
+                exp_month=card.exp_month,
+                exp_year=card.exp_year,
+                is_primary=True,
+            )
+        )
+        await session.flush()
+        outcomes.append((user_in.email, "card added"))
+    return outcomes
 
 
 async def _insert_catalog(
@@ -218,13 +269,19 @@ async def _insert_user(session: AsyncSession, user_in: UserIn, password: str) ->
 
 
 async def _run(
-    catalog: CatalogFile, users: UsersFile, passwords: Mapping[str, str]
+    catalog: CatalogFile,
+    users: UsersFile,
+    passwords: Mapping[str, str],
+    payments: PaymentsProvider | None,
 ) -> SeedReport:
     engine = create_engine()
     try:
         sessionmaker = create_sessionmaker(engine)
         async with sessionmaker() as session, session.begin():
-            return await load(session, catalog, users, passwords)
+            report = await load(session, catalog, users, passwords)
+            if payments is not None:
+                report.cards = await load_cards(session, users, payments)
+            return report
     finally:
         await engine.dispose()
 
@@ -240,6 +297,14 @@ def _print_report(report: SeedReport) -> None:
         print("Catalog: already seeded, skipped.")
     for email, role, inserted in report.users:
         print(f"User {email} ({role}): {'inserted' if inserted else 'exists, skipped'}")
+    if report.cards is None:
+        print(
+            "Stripe cards: skipped, STRIPE_SECRET_KEY is not a Stripe test key"
+            " (sk_test_...)."
+        )
+    else:
+        for email, outcome in report.cards:
+            print(f"Stripe card {email}: {outcome}")
 
 
 def main() -> int:
@@ -250,12 +315,17 @@ def main() -> int:
         print(f"seed: {exc}", file=sys.stderr)
         return 1
     try:
+        payments = provider_from_env(os.environ)
+    except RuntimeError as exc:
+        print(f"seed: {exc}", file=sys.stderr)
+        return 1
+    try:
         catalog, users = load_catalog(CATALOG_PATH), load_users(USERS_PATH)
     except ValidationError as exc:
         print("seed: the seed files are invalid:", file=sys.stderr)
         print("\n".join(describe(str(exc.title), exc)), file=sys.stderr)
         return 1
-    _print_report(asyncio.run(_run(catalog, users, passwords)))
+    _print_report(asyncio.run(_run(catalog, users, passwords, payments)))
     return 0
 
 

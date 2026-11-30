@@ -5,10 +5,20 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import admin, assistant, auth, me, products
+from app.api import (
+    addresses,
+    admin,
+    assistant,
+    auth,
+    me,
+    payment_methods,
+    products,
+    webhooks,
+)
 from app.auth.tokens import jwt_secret
 from app.db import create_engine, create_sessionmaker
 from app.errors import install_error_handlers
+from app.payments import provider_from_env
 
 
 def app_origin() -> str:
@@ -22,6 +32,8 @@ def app_origin() -> str:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     jwt_secret()  # fail fast, before anything else (Q10)
+    # Stripe for an sk_test_ key, None otherwise; a live key fails here (GH-33 A4).
+    app.state.payments = provider_from_env(os.environ)
     engine = create_engine()
     app.state.sessionmaker = create_sessionmaker(engine)
     # The LLM and embedding providers, or None while unset (GH-26 A24).
@@ -43,9 +55,12 @@ app.add_middleware(
 install_error_handlers(app)
 app.include_router(auth.router)
 app.include_router(me.router)
+app.include_router(addresses.router)
+app.include_router(payment_methods.router)
 app.include_router(admin.router)
 app.include_router(products.router)
 app.include_router(assistant.router)
+app.include_router(webhooks.router)
 
 
 @app.get("/health")
