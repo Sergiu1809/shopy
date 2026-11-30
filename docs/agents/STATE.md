@@ -15,11 +15,13 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 ## In flight
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
-| GH-35 | P4c: Cart, checkout profile and order proposals | built and reviewed; gate C | feat/cart-proposals-GH-35 | #45 | docs/agents/tasks/GH-35/ |
+| GH-36 | P4d: Confirmation: classifier, state machine, Face ID | planning (fast) | feat/confirmation-GH-36 | draft | tasks/GH-36 |
+
 
 ## Recently done (last 10)
 | Ticket | Title | Done | PR |
 |---|---|---|---|
+| GH-35 | P4c: Cart, checkout profile and order proposals | 2026-12-01 | #45 |
 | GH-39 | Design: checkout screens | 2026-11-30 | #43, #44 |
 | GH-34 | P4b: Passkeys: WebAuthn registration | 2026-11-30 | #42 |
 | GH-33 | P4a: Addresses, Stripe cards and the webhook endpoint | 2026-11-30 | #41 |
@@ -29,7 +31,6 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 | GH-20 | P3a: Agent backend: conversations, LLM provider, read tools and caps | 2026-11-29 | #24 |
 | GH-15 | P2c: Admin index status and reindex | 2026-11-29 | #19 |
 | GH-14 | P2b: Hybrid search | 2026-11-29 | #17 |
-| GH-13 | P2a: Reindex outbox, worker, chunking and embeddings | 2026-11-29 | #16 |
 ## Knowledge
 - Ledger: 24 decisions (1 superseded) · 15 patterns (2 candidates) · 5 contracts · 16 open questions.
 - Backfill: none (new repo, seeded from the brief on 2026-11-17).
