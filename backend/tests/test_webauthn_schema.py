@@ -51,9 +51,30 @@ async def test_credential_defaults_and_unique_id(
 async def test_challenge_purposes(
     session: AsyncSession, make_user: Callable[..., Any], purpose: str
 ) -> None:
-    user = await make_user()
+    if purpose == "register":
+        user = await make_user()
+        await session.execute(
+            CHALLENGE, {"u": user.id, "p": purpose, "c": secrets.token_bytes(32)}
+        )
+        return
+    # GH-36 (A7, user-approved): a confirm challenge needs its proposal and nonce.
+    from tests.test_order_schema import add_proposal, setup
+
+    ids = await setup(session, make_user)
+    proposal = await add_proposal(session, ids)
     await session.execute(
-        CHALLENGE, {"u": user.id, "p": purpose, "c": secrets.token_bytes(32)}
+        text(
+            "INSERT INTO webauthn_challenges (user_id, purpose, challenge,"
+            " proposal_id, nonce, expires_at) VALUES (:u, :p, :c, :pr, :n,"
+            " now() + interval '5 minutes')"
+        ),
+        {
+            "u": ids["user"],
+            "p": purpose,
+            "c": secrets.token_bytes(32),
+            "pr": proposal,
+            "n": secrets.token_bytes(32),
+        },
     )
 
 
