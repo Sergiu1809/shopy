@@ -166,7 +166,7 @@ TurnEvent = (
 CART_WRITES = frozenset({"add_to_cart", "update_cart_item", "remove_from_cart"})
 CONFIRMATION_TOOL = "submit_confirmation_utterance"
 # Results whose every `*_minor` amount the reply may state (GH-35).
-PRICED_SOURCES = frozenset({"cart", "order_proposal"})
+PRICED_SOURCES = frozenset({"cart", "order_proposal", "order"})  # GH-37: order
 
 
 # --- what a tool result tells the guard (N3, N4, N6, A6) ------------------------------

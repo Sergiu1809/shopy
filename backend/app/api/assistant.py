@@ -92,6 +92,32 @@ SESSION_START_TIMEOUT_S = 10.0  # from accept to a successful session.start (B3)
 CLOSE_UNAUTHORIZED = 4401
 CLOSE_FORBIDDEN_ORIGIN = 4403
 
+# --- order events to a user's live sockets (GH-37 A8) ---------------------------------
+
+# user id → that user's open sessions in this process. One api instance only: more
+# instances would need Postgres LISTEN/NOTIFY (Q-011).
+_LIVE: dict[int, set["_Connection"]] = {}
+
+
+async def notify_user(user_id: int, event: dict[str, Any]) -> None:
+    """Send `event` to every open session of `user_id` (no turn id); never raises."""
+    for connection in list(_LIVE.get(user_id, ())):
+        await connection._send(event)
+
+
+def order_placed(order_id: int, status: str, total_minor: int) -> dict[str, Any]:
+    return {
+        "type": "order.placed",
+        "v": PROTOCOL_VERSION,
+        "order_id": order_id,
+        "status": status,
+        "total_minor": total_minor,
+    }
+
+
+def order_payment_failed(order_id: int) -> dict[str, Any]:
+    return {"type": "order.payment_failed", "v": PROTOCOL_VERSION, "order_id": order_id}
+
 
 # --- the runtime (A24) ----------------------------------------------------------------
 
@@ -196,7 +222,7 @@ class _Turn:
     ended: bool = False  # its agent.turn.done was sent (or is being sent)
 
 
-@dataclass
+@dataclass(eq=False)  # hashed by identity: kept in _LIVE (GH-37)
 class _Connection:
     websocket: WebSocket
     runtime: AssistantRuntime
@@ -300,6 +326,7 @@ class _Connection:
         self.conversation_id = await _finished(
             start_conversation(runtime.sessionmaker, user_id)
         )
+        _LIVE.setdefault(user_id, set()).add(self)
         if runtime.llm is None or runtime.embeddings is None:
             return  # every utterance gets assistant_unavailable (A24)
         try:
@@ -320,6 +347,12 @@ class _Connection:
 
     async def _shutdown(self) -> None:
         """On any close: stop the running turn (once), then close the conversation."""
+        if self.user_id is not None:
+            live = _LIVE.get(self.user_id)
+            if live is not None:
+                live.discard(self)
+                if not live:
+                    _LIVE.pop(self.user_id, None)
         turn = self.turn
         if turn is not None and turn.task is not None and not turn.task.done():
             turn.task.cancel()

@@ -11,6 +11,7 @@ from app.api import (
     assistant,
     auth,
     me,
+    orders,
     payment_methods,
     products,
     proposals,
@@ -21,6 +22,7 @@ from app.auth.tokens import jwt_secret
 from app.auth.webauthn import relying_party
 from app.db import create_engine, create_sessionmaker
 from app.errors import install_error_handlers
+from app.mail import mail_from_env
 from app.payments import provider_from_env
 
 
@@ -38,6 +40,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     relying_party()  # WEBAUTHN_RP_ID, _RP_NAME, _ORIGIN: no default (GH-34)
     # Stripe for an sk_test_ key, None otherwise; a live key fails here (GH-33 A4).
     app.state.payments = provider_from_env(os.environ)
+    # SMTP for MAIL_PROVIDER=smtp, None otherwise: emails are skipped (GH-37 A5).
+    app.state.mail = mail_from_env(os.environ)
     engine = create_engine()
     app.state.sessionmaker = create_sessionmaker(engine)
     # The LLM and embedding providers, or None while unset (GH-26 A24).
@@ -59,6 +63,7 @@ app.add_middleware(
 install_error_handlers(app)
 app.include_router(auth.router)
 app.include_router(me.router)
+app.include_router(orders.router)
 app.include_router(addresses.router)
 app.include_router(payment_methods.router)
 app.include_router(admin.router)

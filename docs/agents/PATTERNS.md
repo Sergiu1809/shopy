@@ -36,6 +36,7 @@ then.
 - PATTERN-024 · Webhooks: verify the signature over the raw body before parsing · candidate
 - PATTERN-025 · WebAuthn tests: an in-repo software authenticator that forges one field at a time · candidate
 - PATTERN-026 · A row a snapshot references is archived, and every read filters it · candidate
+- PATTERN-027 · Webhook state changes: lock the row, act only from the expected state, side effects after the commit · candidate
 
 ---
 
@@ -262,3 +263,11 @@ then.
 - **Example:** `backend/app/api/admin.py` (`delete_variant`, `delete_product`), `backend/app/search/service.py`, `backend/app/api/products.py`, `backend/worker/process.py`, `backend/app/orders/cart.py`; tests `backend/tests/test_variant_archive.py`
 - **Why:** a proposal must stay explainable and its hash recomputable after the catalog changes (C-005, Q-017), while customers and the assistant never see a variant that is no longer sold.
 - **Source:** GH-35 plan (Q-017) and build · confidence medium
+
+## PATTERN-027 · Webhook state changes: lock the row, act only from the expected state, side effects after the commit
+- **Status:** candidate
+- **Use when:** a provider event (a Stripe webhook, later others) changes a row's state and triggers a side effect (an email, a socket push).
+- **How:** find the row by an id the server put in the event's metadata; lock it `FOR UPDATE`; change it only when it is in the expected state (otherwise acknowledge: replays and late events change nothing); commit; then run the side effects. A side effect that must happen once is tracked by its own timestamp column, set only after it succeeded, under the row lock; a failure answers 5xx so that the provider delivers again.
+- **Example:** `backend/app/orders/placing.py` (`mark_placed`, `mark_failed`, `send_confirmation_email`), `backend/app/api/webhooks.py`; tests `backend/tests/test_orders.py`
+- **Why:** providers deliver at least once and out of order; the state check makes a replay harmless and the timestamp makes the email exactly-once without a separate event table.
+- **Source:** GH-37 plan and build · confidence medium

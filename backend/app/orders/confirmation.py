@@ -14,7 +14,8 @@ EXPIRED first.
   then AWAITING_BIOMETRIC (path screen_fallback).
 - `confirm_proposal`: after a verified assertion. AWAITING_BIOMETRIC and unexpired;
   the challenge must equal SHA-256(recomputed hash ‖ nonce); revalidates; stores
-  the assertion and moves to PLACING. No order, stock or payment yet (GH-37).
+  the assertion, writes the order and takes the stock (`placing.place_order`,
+  GH-37), then moves to PLACING. Payment follows the commit (`placing.pay`).
 
 Revalidation (`revalidate`) locks the variants `FOR UPDATE` in id order: a price
 that differs (up or down), a stock that differs from `stock_at_proposal` or is
@@ -39,6 +40,7 @@ from app.models import (
     ProductVariant,
     ProposalItem,
 )
+from app.orders.placing import place_order
 from app.orders.proposals import TRANSITIONS as TRANSITIONS
 from app.orders.proposals import InvalidTransition as InvalidTransition
 from app.orders.proposals import recompute_hash, rfc3339
@@ -84,6 +86,7 @@ class Outcome:
     ambiguous_count: int = 0
     expires_at: str = ""
     changes: list[dict[str, Any]] = field(default_factory=list)
+    order_id: int | None = None  # set when the proposal reached PLACING (GH-37)
 
 
 async def lock_proposal(
@@ -369,6 +372,7 @@ async def confirm_proposal(
     row.ip = assertion.ip
     row.user_agent = assertion.user_agent
     row.confirmed_at = moment
+    order_id = await place_order(session, proposal)
     transition(proposal, "PLACING")
     await session.flush()
-    return _outcome(proposal, event=None, speech="")
+    return _outcome(proposal, event=None, speech="", order_id=order_id)

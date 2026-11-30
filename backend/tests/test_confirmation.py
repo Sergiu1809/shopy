@@ -46,6 +46,7 @@ from tests.checkout_data import (
 from tests.conftest import BASE_URL
 from tests.indexing_data import execute, rows, scalar
 from tests.llm_data import make_conversation
+from tests.stubs import StubPaymentsProvider
 from tests.tool_data import Catalog, make_catalog, make_customer
 from tests.webauthn_soft import SoftAuthenticator, b64url
 
@@ -86,12 +87,16 @@ async def http(sm: Sessionmaker) -> AsyncIterator[AsyncClient]:
             yield session
 
     app.dependency_overrides[get_session] = _session
+    # GH-37: the verify step pays; a stub provider, never Stripe (PATTERN-012).
+    previous = getattr(app.state, "payments", None)
+    app.state.payments = StubPaymentsProvider()
     transport = ASGITransport(app=app, client=("203.0.113.9", 50000))
     try:
         async with AsyncClient(transport=transport, base_url=BASE_URL) as client:
             yield client
     finally:
         app.dependency_overrides.pop(get_session, None)
+        app.state.payments = previous
 
 
 def headers(user_id: int) -> dict[str, str]:
@@ -583,7 +588,13 @@ async def test_valid_assertion_places(
     response = await verify(http, pid, buyer.user_id, body)
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"proposal_id": pid, "status": "PLACING"}
+    order_id = await scalar(sm, "SELECT id FROM orders WHERE proposal_id = :p", p=pid)
+    assert response.json() == {
+        "proposal_id": pid,
+        "status": "PLACING",
+        "order_id": order_id,
+        "payment": {"status": "succeeded"},
+    }
     assert await status_of(sm, pid) == ("PLACING", 0)
     row = await confirmation(sm, pid)
     assert row.path == "voice"
@@ -601,11 +612,11 @@ async def test_valid_assertion_places(
     assert row.user_agent == "test-agent/1.0"
     [cred] = await rows(sm, "SELECT sign_count, last_used_at FROM webauthn_credentials")
     assert cred.sign_count == 1 and cred.last_used_at is not None
-    # No order, no stock change (GH-37).
+    # GH-37: placing takes the stock (2 → 1).
     stock = await scalar(
         sm, "SELECT stock FROM product_variants WHERE id = :v", v=catalog.lamp_black
     )
-    assert stock == 2
+    assert stock == 1
 
 
 async def test_no_placing_without_assertion(

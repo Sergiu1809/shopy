@@ -157,11 +157,15 @@ class StubPaymentsProvider:
     """
 
     def __init__(self, *, fail_with: BaseException | None = None) -> None:
-        from app.payments import SetupIntentCard
+        from app.payments import PaymentIntentInfo, SetupIntentCard
 
         self.fail_with = fail_with
         self.calls: list[tuple[str, Any]] = []
         self.setup_intents: dict[str, SetupIntentCard] = {}
+        # GH-37: the status a new PaymentIntent gets; `decline` raises PaymentDeclined.
+        self.intent_status = "succeeded"
+        self.decline = False
+        self.payment_intents: dict[str, PaymentIntentInfo] = {}  # by idempotency key
         self._customers = 0
         self._intents = 0
         self._cards = 0
@@ -212,3 +216,65 @@ class StubPaymentsProvider:
             exp_month=12,
             exp_year=2034,
         )
+
+    async def create_payment_intent(
+        self,
+        *,
+        amount_minor: int,
+        customer_id: str | None,
+        payment_method_id: str,
+        idempotency_key: str,
+        order_id: int,
+        proposal_id: int,
+    ) -> Any:
+        """GH-37: the same key returns the same PaymentIntent, as Stripe does."""
+        from app.payments import PaymentDeclined, PaymentIntentInfo
+
+        self._record(
+            "create_payment_intent",
+            {
+                "amount_minor": amount_minor,
+                "currency": "ron",
+                "customer_id": customer_id,
+                "payment_method_id": payment_method_id,
+                "idempotency_key": idempotency_key,
+                "order_id": order_id,
+                "proposal_id": proposal_id,
+            },
+        )
+        if self.decline:
+            raise PaymentDeclined("Stripe declined the card (CardError).")
+        if idempotency_key not in self.payment_intents:
+            n = len(self.payment_intents) + 1
+            secret = (
+                f"pi_test{n}_secret_stub"
+                if self.intent_status == "requires_action"
+                else None
+            )
+            self.payment_intents[idempotency_key] = PaymentIntentInfo(
+                id=f"pi_test{n}", status=self.intent_status, client_secret=secret
+            )
+        return self.payment_intents[idempotency_key]
+
+
+# --- GH-37: mail (PATTERN-012) --------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class SentMail:
+    to: str
+    subject: str
+    text: str
+
+
+class StubMailProvider:
+    """Records every message; `fail_with` is raised instead of sending."""
+
+    def __init__(self, *, fail_with: BaseException | None = None) -> None:
+        self.fail_with = fail_with
+        self.sent: list[SentMail] = []
+
+    async def send(self, *, to: str, subject: str, text: str) -> None:
+        if self.fail_with is not None:
+            raise self.fail_with
+        self.sent.append(SentMail(to, subject, text))

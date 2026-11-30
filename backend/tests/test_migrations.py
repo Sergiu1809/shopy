@@ -47,6 +47,9 @@ TABLES = {
     "proposal_items",
     # GH-36 (P4d): the confirmation audit record.
     "order_confirmations",
+    # GH-37 (P4e): orders and their lines.
+    "orders",
+    "order_items",
 }
 EXTENSIONS = {"vector", "unaccent"}
 
@@ -76,7 +79,7 @@ def test_upgrade_head_creates_all_tables(
 
     assert public_tables(fresh_db_url) == TABLES | {"alembic_version"}
     versions = fetch(fresh_db_url, "SELECT version_num FROM alembic_version")
-    assert [row.version_num for row in versions] == ["0008"]
+    assert [row.version_num for row in versions] == ["0009"]
 
 
 def test_upgrade_creates_extensions(

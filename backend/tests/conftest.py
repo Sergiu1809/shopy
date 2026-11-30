@@ -456,6 +456,19 @@ def _no_real_stripe_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     yield
 
 
+def _forbidden_smtp(*args: Any, **kwargs: Any) -> Any:
+    pytest.fail("real SMTP connection opened in a test")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_smtp(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """GH-37 (PATTERN-019): opening a real SMTP connection fails the test."""
+    import smtplib
+
+    monkeypatch.setattr(smtplib, "SMTP", _forbidden_smtp)
+    yield
+
+
 @pytest.fixture
 def payments(api_app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> Any:
     """GH-33: a stub payments provider on `app.state.payments` for this test."""

@@ -5,7 +5,7 @@ parent:
 covers: []
 delivered_in:
 title: "P4d: Confirmation: classifier, state machine and the Face ID step"
-status: in-review
+status: done
 lane: fast
 branch: feat/confirmation-GH-36
 pr: https://github.com/Sergiu1809/shopy/pull/46

@@ -55,6 +55,7 @@ from app.orders.cart import (
     update_item,
 )
 from app.orders.confirmation import ConfirmationError, submit_utterance
+from app.orders.placing import order_view
 from app.orders.proposals import create_proposal, proposal_view
 from app.schemas.catalog import CategorySlug, Count, Id, Text
 from app.search import (
@@ -156,6 +157,12 @@ class SubmitConfirmationUtteranceArguments(_Arguments):
     proposal_id: Id = Field(description="The id of the open order proposal.")
 
 
+class GetOrderStatusArguments(_Arguments):
+    order_id: Id | None = Field(
+        default=None, description="An order id; leave it out for the latest order."
+    )
+
+
 _DESCRIPTIONS: dict[str, tuple[type[_Arguments], str]] = {
     "search_products": (
         SearchProductsArguments,
@@ -225,6 +232,11 @@ _DESCRIPTIONS: dict[str, tuple[type[_Arguments], str]] = {
         " anything else). The server classifies the customer's own words and moves"
         " the proposal; the app then tells the customer what happens and the turn"
         " ends.",
+    ),
+    "get_order_status": (
+        GetOrderStatusArguments,
+        "Read the status of one of the customer's orders (the latest one when no id"
+        " is given): its lines, amounts and the delivery estimate.",
     ),
 }
 
@@ -812,6 +824,31 @@ async def _submit_confirmation_utterance(
     return _quoted("order_confirmation", data)
 
 
+async def _get_order_status(
+    arguments: GetOrderStatusArguments, ctx: ToolContext
+) -> ToolResult:
+    """GH-37: the caller's own order only; another user's is not_found."""
+    async with ctx.sessionmaker() as session:
+        view = await order_view(session, ctx.user_id, arguments.order_id)
+    if view is None:
+        if arguments.order_id is None:
+            return _error("no_orders", "The customer has no orders yet.")
+        return _error("not_found", "No order with this id.")
+    data = {
+        "order_id": view["id"],
+        "status": view["status"],
+        "items": [
+            {k: i[k] for k in ("name", "quantity", "unit_price_minor")}
+            for i in view["items"]
+        ],
+        "subtotal_minor": view["subtotal_minor"],
+        "shipping_minor": view["shipping_minor"],
+        "total_minor": view["total_minor"],
+        "delivery_estimate": view["delivery_estimate"],
+    }
+    return _quoted("order", data)
+
+
 Handler = Callable[[Any, ToolContext], Awaitable[ToolResult]]
 
 _HANDLERS: dict[str, Handler] = {
@@ -828,6 +865,7 @@ _HANDLERS: dict[str, Handler] = {
     "get_checkout_profile": _get_checkout_profile,
     "create_order_proposal": _create_order_proposal,
     "submit_confirmation_utterance": _submit_confirmation_utterance,
+    "get_order_status": _get_order_status,
 }
 _TOOLS: dict[str, tuple[type[_Arguments], Handler]] = {
     name: (model, _HANDLERS[name]) for name, (model, _) in _DESCRIPTIONS.items()

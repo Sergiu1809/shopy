@@ -15,7 +15,8 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 ## In flight
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
-| GH-36 | P4d: Confirmation: classifier, state machine, Face ID | gate C | feat/confirmation-GH-36 | #46 | tasks/GH-36 |
+| GH-36 | P4d: Confirmation: classifier, state machine and the Face ID step | 2026-12-01 | #46 |
+| GH-37 | P4e: Placing, payment, email and order status | gate C | feat/orders-payment-GH-37 | #47 | tasks/GH-37 |
 
 
 ## Recently done (last 10)
@@ -30,7 +31,6 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 | GH-21 | P3b: Agent turn, with GH-26 (WebSocket) and GH-27 (evals) | 2026-11-30 | #25, #29, #30 |
 | GH-20 | P3a: Agent backend: conversations, LLM provider, read tools and caps | 2026-11-29 | #24 |
 | GH-15 | P2c: Admin index status and reindex | 2026-11-29 | #19 |
-| GH-14 | P2b: Hybrid search | 2026-11-29 | #17 |
 ## Knowledge
 - Ledger: 24 decisions (1 superseded) · 15 patterns (2 candidates) · 5 contracts · 16 open questions.
 - Backfill: none (new repo, seeded from the brief on 2026-11-17).

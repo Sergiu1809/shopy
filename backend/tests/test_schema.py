@@ -36,6 +36,9 @@ TABLES = {
     "proposal_items",
     # GH-36 (P4d): the confirmation audit record.
     "order_confirmations",
+    # GH-37 (P4e): orders and their lines.
+    "orders",
+    "order_items",
 }
 
 BIGINT = "bigint"
@@ -288,6 +291,30 @@ EXPECTED: dict[str, dict[str, Column]] = {
         "created_at": NOW,
         "confirmed_at": (TSTZ, True, NO_DEFAULT),
     },
+    "orders": {
+        "id": ID,
+        "user_id": FK,
+        "proposal_id": FK,
+        "status": REQUIRED_TEXT,
+        "subtotal_minor": (INT, False, NO_DEFAULT),
+        "shipping_minor": (INT, False, NO_DEFAULT),
+        "total_minor": (INT, False, NO_DEFAULT),
+        "address_snapshot": (JSONB, False, NO_DEFAULT),
+        "payment_method_brand": REQUIRED_TEXT,
+        "payment_method_last4": REQUIRED_TEXT,
+        "stripe_payment_intent_id": NULL_TEXT,
+        "confirmation_emailed_at": (TSTZ, True, NO_DEFAULT),
+        "placed_at": (TSTZ, True, NO_DEFAULT),
+        "created_at": NOW,
+    },
+    "order_items": {
+        "id": ID,
+        "order_id": FK,
+        "variant_id": FK,
+        "product_name_snapshot": REQUIRED_TEXT,
+        "quantity": (INT, False, NO_DEFAULT),
+        "unit_price_minor": (INT, False, NO_DEFAULT),
+    },
 }
 
 # The only nullable columns (Q6).
@@ -326,6 +353,10 @@ NULLABLE = {
     ("order_confirmations", "ip"),
     ("order_confirmations", "user_agent"),
     ("order_confirmations", "confirmed_at"),
+    # GH-37: the PaymentIntent id until it is created; the email and placed times.
+    ("orders", "stripe_payment_intent_id"),
+    ("orders", "confirmation_emailed_at"),
+    ("orders", "placed_at"),
 }
 
 # (table, column, referenced table) -> pg_constraint.confdeltype (Q2).
@@ -369,6 +400,11 @@ FK_DELETE_RULES = {
     ("order_confirmations", "proposal_id", "order_proposals"): CASCADE,
     ("order_confirmations", "user_id", "users"): CASCADE,
     ("order_confirmations", "webauthn_credential_id", "webauthn_credentials"): SET_NULL,
+    # GH-37: orders go with the user; a placed proposal or variant is never deleted.
+    ("orders", "user_id", "users"): CASCADE,
+    ("orders", "proposal_id", "order_proposals"): RESTRICT,
+    ("order_items", "order_id", "orders"): CASCADE,
+    ("order_items", "variant_id", "product_variants"): RESTRICT,
 }
 
 

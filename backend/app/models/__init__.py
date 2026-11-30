@@ -14,7 +14,9 @@ from app.models.indexing import KbChunk, ReindexOutbox
 from app.models.order import (
     Cart,
     CartItem,
+    Order,
     OrderConfirmation,
+    OrderItem,
     OrderProposal,
     ProposalItem,
 )
@@ -33,7 +35,9 @@ __all__ = [
     "Conversation",
     "KbChunk",
     "Message",
+    "Order",
     "OrderConfirmation",
+    "OrderItem",
     "OrderProposal",
     "PaymentMethod",
     "Product",

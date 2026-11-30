@@ -10,11 +10,17 @@ brief §12.3–§12.6; D-012–D-015; C-001, C-005).
   consumed and committed before anything is checked (spent even on failure); the
   credential must be the caller's; py_webauthn checks the signature, origin, RP
   ID, user verification and sign count; then `confirm_proposal` checks the hash
-  binding, revalidates and moves to PLACING with the assertion stored.
+  binding, revalidates, writes the order, takes the stock and moves to PLACING
+  with the assertion stored; after that commit the order is paid (GH-37):
+  200 `{proposal_id, status, order_id, payment: {status, client_secret?}}`, the
+  client secret only when the card needs 3-D Secure. A decline answers 200 with
+  status PAYMENT_FAILED and pushes `order.payment_failed`.
 
 Errors: 400 `webauthn_invalid`, 404 `not_found` (also another user's proposal),
 409 `proposal_not_open`, `proposal_expired`, `proposal_invalidated` (with
-`changes`), `proposal_hash_mismatch`. All routes share one per-IP limit.
+`changes`), `proposal_hash_mismatch`; verify also 503 `payments_unavailable`
+(no provider: checked before the challenge is spent) and 502 `payments_error`
+(the order stays PLACING). All routes share one per-IP limit.
 """
 
 import secrets
@@ -26,6 +32,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from webauthn.helpers import base64url_to_bytes
 
+from app.api.assistant import notify_user, order_payment_failed
 from app.auth import webauthn as wa
 from app.auth.dependencies import CurrentUser
 from app.auth.rate_limit import WEBAUTHN_CONFIRM_IP, client_ip, limit_by_ip
@@ -41,7 +48,9 @@ from app.orders.confirmation import (
     lock_proposal,
     screen_confirm,
 )
+from app.orders.placing import pay
 from app.orders.proposals import expire_if_due
+from app.payments import PaymentsError, PaymentsProvider
 from app.schemas.webauthn import AuthenticationBody
 
 router = APIRouter(
@@ -148,6 +157,9 @@ async def confirm_verify(
     db: Session,
 ) -> dict[str, Any]:
     rp = wa.relying_party()
+    payments: PaymentsProvider | None = getattr(request.app.state, "payments", None)
+    if payments is None:
+        raise ApiError(503, "payments_unavailable", "Payments are not configured.")
     try:
         client_data = base64url_to_bytes(body.response.clientDataJSON)
         authenticator_data = base64url_to_bytes(body.response.authenticatorData)
@@ -214,4 +226,23 @@ async def confirm_verify(
         await db.commit()
         raise _error(exc) from None
     await _settle(db, outcome)
-    return {"proposal_id": outcome.proposal_id, "status": outcome.status}
+    user_id = user.id  # `pay` ends transactions: the row's attributes expire
+    if outcome.order_id is None:  # pragma: no cover - PLACING always has an order
+        raise ApiError(500, "internal_error", "No order was placed.")
+    try:
+        payment = await pay(db, payments, outcome.order_id)
+    except PaymentsError:
+        raise ApiError(
+            502, "payments_error", "The payment could not be started."
+        ) from None
+    if payment.order_status == "PAYMENT_FAILED":
+        await notify_user(user_id, order_payment_failed(outcome.order_id))
+    paid: dict[str, Any] = {"status": payment.payment_status}
+    if payment.client_secret is not None:
+        paid["client_secret"] = payment.client_secret
+    return {
+        "proposal_id": outcome.proposal_id,
+        "status": payment.order_status,
+        "order_id": outcome.order_id,
+        "payment": paid,
+    }

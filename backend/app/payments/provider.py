@@ -17,19 +17,33 @@ from typing import Any, Protocol, TypeVar
 
 import stripe
 from stripe import StripeClient as StripeClient
-from stripe.params import SetupIntentCreateParams
+from stripe.params import PaymentIntentCreateParams, SetupIntentCreateParams
 
 SECRET_KEY_VARIABLE = "STRIPE_SECRET_KEY"
 # Stripe's documented test payment method: a Visa ending in 4242 (brief §8).
 TEST_CARD = "pm_card_visa"
 # Retries on network errors (the SDK default is 0); its default timeout stays.
 STRIPE_MAX_NETWORK_RETRIES = 2
+CURRENCY = "ron"  # the store's currency (brief §8)
 
 T = TypeVar("T")
 
 
 class PaymentsError(Exception):
     """A failed payments call; the message never quotes the provider."""
+
+
+class PaymentDeclined(PaymentsError):
+    """The card was declined when the PaymentIntent was confirmed (GH-37 A3)."""
+
+
+@dataclass(frozen=True)
+class PaymentIntentInfo:
+    """`client_secret` is kept only when the card needs 3-D Secure (GH-37)."""
+
+    id: str
+    status: str
+    client_secret: str | None
 
 
 @dataclass(frozen=True)
@@ -69,6 +83,17 @@ class PaymentsProvider(Protocol):
 
     async def attach_test_card(self, customer_id: str) -> CardInfo: ...
 
+    async def create_payment_intent(
+        self,
+        *,
+        amount_minor: int,
+        customer_id: str | None,
+        payment_method_id: str,
+        idempotency_key: str,
+        order_id: int,
+        proposal_id: int,
+    ) -> PaymentIntentInfo: ...
+
 
 def _card(payment_method: Any) -> CardInfo | None:
     card = getattr(payment_method, "card", None)
@@ -99,6 +124,8 @@ class StripePaymentsProvider:
     async def _call(self, what: str, fn: Callable[[], T]) -> T:
         try:
             return await asyncio.to_thread(fn)
+        except stripe.CardError:
+            raise PaymentDeclined(f"Stripe {what} failed (CardError).") from None
         except stripe.StripeError as exc:
             # `from None`: the SDK error carries Stripe's text and the request.
             raise PaymentsError(
@@ -158,6 +185,41 @@ class StripePaymentsProvider:
         if card is None:
             raise PaymentsError("Stripe returned a payment method without a card.")
         return card
+
+    async def create_payment_intent(
+        self,
+        *,
+        amount_minor: int,
+        customer_id: str | None,
+        payment_method_id: str,
+        idempotency_key: str,
+        order_id: int,
+        proposal_id: int,
+    ) -> PaymentIntentInfo:
+        """Charge the saved card on session (GH-37 A2): confirmed at once, never a
+        redirect; the same key returns the same PaymentIntent for 24 hours."""
+        params: PaymentIntentCreateParams = {
+            "amount": amount_minor,
+            "currency": CURRENCY,
+            "payment_method": payment_method_id,
+            "confirm": True,
+            "automatic_payment_methods": {
+                "enabled": True,
+                "allow_redirects": "never",
+            },
+            "metadata": {"order_id": str(order_id), "proposal_id": str(proposal_id)},
+        }
+        if customer_id is not None:
+            params["customer"] = customer_id
+        intent = await self._call(
+            "PaymentIntent creation",
+            lambda: self._client.v1.payment_intents.create(
+                params=params, options={"idempotency_key": idempotency_key}
+            ),
+        )
+        status = str(intent.status)
+        secret = intent.client_secret if status == "requires_action" else None
+        return PaymentIntentInfo(id=str(intent.id), status=status, client_secret=secret)
 
 
 def provider_from_env(env: Mapping[str, str]) -> PaymentsProvider | None:
