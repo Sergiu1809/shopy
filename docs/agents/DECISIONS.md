@@ -36,6 +36,7 @@ Entries live in topic files under `decisions/`; this file is the index.
 - D-009 · Speech and embedding providers
 - D-021 · Language split: Romanian voice, English everything else
 - D-024 · Primary keys are bigint identity
+- D-025 · Money on the interface is shown in RON
 
 ### [Search and indexing](decisions/search-and-indexing.md)
 - D-005 · Hybrid search with SQL filters
