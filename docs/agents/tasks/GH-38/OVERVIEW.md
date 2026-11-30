@@ -26,7 +26,7 @@ P4 Checkout ticket. Ticket: https://github.com/Sergiu1809/shopy/issues/36
 - **Ownership:** integration owner: conductor · one builder
 
 ## Resume here ⏯
-Planner running (fast lane). Stacked on feat/orders-payment-GH-37 (PR #47). Next: gate B.
+Gate B approved 2026-12-01 (all recommended, A8 confirmed). Builder running. Stacked on feat/orders-payment-GH-37 (PR #47). Next: gate B.
 
 ## Summary of work so far
 - 2026-12-01 — branch, draft PR, planner started.
