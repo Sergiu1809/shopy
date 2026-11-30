@@ -8,7 +8,7 @@ title: "Design: Sign up and Log in screens"
 status: in-progress
 lane: fast
 branch: feat/auth-design-GH-22
-pr:
+pr: https://github.com/Sergiu1809/shopy/pull/31
 design_refs: [DS-shopy-auth-signup, DS-shopy-auth-login]
 summary: "mocks for the web Sign up and Log in screens (phone and desktop, light and dark), confirmed before GH-23 builds them"
 created: 2026-11-30 10:20
@@ -42,3 +42,4 @@ Fast lane: plan next (planner), then gate B.
 
 ## Links
 - Ticket: https://github.com/Sergiu1809/shopy/issues/22
+- PR: https://github.com/Sergiu1809/shopy/pull/31
