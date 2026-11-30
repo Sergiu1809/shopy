@@ -24,6 +24,8 @@ TABLES = {
     # GH-20 (P3a): conversations and their messages.
     "conversations",
     "messages",
+    # GH-33 (P4a): saved cards.
+    "payment_methods",
 }
 
 BIGINT = "bigint"
@@ -185,6 +187,17 @@ EXPECTED: dict[str, dict[str, Column]] = {
         "transcript_audio_ms": (INT, True, NO_DEFAULT),
         "created_at": NOW,
     },
+    # GH-33 (P4a, brief §7): only Stripe's id, brand, last4 and expiry (D-016).
+    "payment_methods": {
+        "id": ID,
+        "user_id": FK,
+        "stripe_payment_method_id": REQUIRED_TEXT,
+        "brand": REQUIRED_TEXT,
+        "last4": REQUIRED_TEXT,
+        "exp_month": ("smallint", False, NO_DEFAULT),
+        "exp_year": ("smallint", False, NO_DEFAULT),
+        "is_primary": ("boolean", False, "false"),
+    },
 }
 
 # The only nullable columns (Q6).
@@ -226,6 +239,8 @@ FK_DELETE_RULES = {
     # GH-20 (N5): a user's conversations and their messages go with the user.
     ("conversations", "user_id", "users"): CASCADE,
     ("messages", "conversation_id", "conversations"): CASCADE,
+    # GH-33: a user's saved cards go with the user.
+    ("payment_methods", "user_id", "users"): CASCADE,
 }
 
 

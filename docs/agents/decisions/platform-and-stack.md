@@ -78,3 +78,13 @@
 - **Evidence:** user decision at GH-3 gate A, 2026-11-18
 - **Source:** user · confidence high
 - **Confirmed:** 2026-11-18
+
+## D-025 · Money on the interface is shown in RON
+- **Status:** approved
+- **Date:** 2026-11-30
+- **Rule:** Every amount in the UI (customer app and admin) is written as `279.97 RON`: English number format, two decimals, the code `RON` after the amount, never "lei". Formatting happens only in the UI formatter, from integer minor units (PATTERN-001). The assistant's Romanian replies and spoken text keep Romanian usage ("lei"), per D-021.
+- **Why:** the developer's call at GH-39 gate B ("RON, not lei, it should be RON everywhere on the interface").
+- **Rejected:** "279,97 lei" in the UI (the GH-23 format, changed by GH-40).
+- **Evidence:** docs/agents/tasks/GH-39/PLAN.md (gate B); `web/src/lib/format.ts` (to change in GH-40)
+- **Source:** user · confidence high
+- **Confirmed:** 2026-11-30
