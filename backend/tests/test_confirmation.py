@@ -45,6 +45,7 @@ from tests.checkout_data import (
 )
 from tests.conftest import BASE_URL
 from tests.indexing_data import execute, rows, scalar
+from tests.llm_data import make_conversation
 from tests.tool_data import Catalog, make_catalog, make_customer
 from tests.webauthn_soft import SoftAuthenticator, b64url
 
@@ -716,11 +717,7 @@ async def test_challenge_for_a_cannot_confirm_b(
     authenticator = await register(sm, buyer.user_id)
     first = await awaiting(ctx, catalog, buyer)
     data = await options(http, first, buyer.user_id)
-    other_conversation = await scalar(
-        sm,
-        "INSERT INTO conversations (user_id, channel) VALUES (:u, 'text') RETURNING id",
-        u=buyer.user_id,
-    )
+    other_conversation = await make_conversation(sm, buyer.user_id)
     other_ctx = await context_for(sm, buyer.user_id, other_conversation)
     second = await awaiting(other_ctx, catalog, buyer)
 

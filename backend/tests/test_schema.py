@@ -34,6 +34,8 @@ TABLES = {
     "cart_items",
     "order_proposals",
     "proposal_items",
+    # GH-36 (P4d): the confirmation audit record.
+    "order_confirmations",
 }
 
 BIGINT = "bigint"
@@ -227,6 +229,8 @@ EXPECTED: dict[str, dict[str, Column]] = {
         "proposal_id": (BIGINT, True, NO_DEFAULT),
         "expires_at": (TSTZ, False, NO_DEFAULT),
         "used_at": (TSTZ, True, NO_DEFAULT),
+        # GH-36 (A7): confirm challenges only.
+        "nonce": ("bytea", True, NO_DEFAULT),
     },
     # GH-35 (P4c, brief §7): one cart per conversation; proposals snapshot DB values.
     "carts": {
@@ -266,6 +270,24 @@ EXPECTED: dict[str, dict[str, Column]] = {
         "variant_version": (INT, False, NO_DEFAULT),
         "stock_at_proposal": (INT, False, NO_DEFAULT),
     },
+    # GH-36 (P4d, brief §7, A6): one per proposal; the assertion after Face ID.
+    "order_confirmations": {
+        "id": ID,
+        "proposal_id": FK,
+        "user_id": FK,
+        "voice_transcripts": (JSONB, False, "'[]'"),
+        "path": REQUIRED_TEXT,
+        "webauthn_credential_id": (BIGINT, True, NO_DEFAULT),
+        "webauthn_challenge": ("bytea", True, NO_DEFAULT),
+        "authenticator_data": ("bytea", True, NO_DEFAULT),
+        "client_data_json": ("bytea", True, NO_DEFAULT),
+        "signature": ("bytea", True, NO_DEFAULT),
+        "user_verified": ("boolean", True, NO_DEFAULT),
+        "ip": NULL_TEXT,
+        "user_agent": NULL_TEXT,
+        "created_at": NOW,
+        "confirmed_at": (TSTZ, True, NO_DEFAULT),
+    },
 }
 
 # The only nullable columns (Q6).
@@ -293,6 +315,17 @@ NULLABLE = {
     # GH-35: archived variants only (Q-017); a deleted card leaves the proposal.
     ("product_variants", "archived_at"),
     ("order_proposals", "payment_method_id"),
+    # GH-36: confirm challenges only; the assertion columns until Face ID.
+    ("webauthn_challenges", "nonce"),
+    ("order_confirmations", "webauthn_credential_id"),
+    ("order_confirmations", "webauthn_challenge"),
+    ("order_confirmations", "authenticator_data"),
+    ("order_confirmations", "client_data_json"),
+    ("order_confirmations", "signature"),
+    ("order_confirmations", "user_verified"),
+    ("order_confirmations", "ip"),
+    ("order_confirmations", "user_agent"),
+    ("order_confirmations", "confirmed_at"),
 }
 
 # (table, column, referenced table) -> pg_constraint.confdeltype (Q2).
@@ -330,6 +363,12 @@ FK_DELETE_RULES = {
     ("order_proposals", "payment_method_id", "payment_methods"): SET_NULL,
     ("proposal_items", "proposal_id", "order_proposals"): CASCADE,
     ("proposal_items", "variant_id", "product_variants"): RESTRICT,
+    # GH-36: challenges and confirmations go with their proposal; a deleted passkey
+    # leaves the audit record.
+    ("webauthn_challenges", "proposal_id", "order_proposals"): CASCADE,
+    ("order_confirmations", "proposal_id", "order_proposals"): CASCADE,
+    ("order_confirmations", "user_id", "users"): CASCADE,
+    ("order_confirmations", "webauthn_credential_id", "webauthn_credentials"): SET_NULL,
 }
 
 
