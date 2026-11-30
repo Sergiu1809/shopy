@@ -15,7 +15,7 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 ## In flight
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
-| GH-36 | P4d: Confirmation: classifier, state machine, Face ID | planning (fast) | feat/confirmation-GH-36 | #46 | tasks/GH-36 |
+| GH-36 | P4d: Confirmation: classifier, state machine, Face ID | building | feat/confirmation-GH-36 | #46 | tasks/GH-36 |
 
 
 ## Recently done (last 10)
