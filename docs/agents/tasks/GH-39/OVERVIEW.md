@@ -8,7 +8,7 @@ title: "Design: checkout screens"
 status: in-progress
 lane: fast
 branch: chore/checkout-design-GH-39
-pr:
+pr: https://github.com/Sergiu1809/shopy/pull/43
 design_refs: []
 summary: "Design: checkout screens"
 created: 2026-11-30 11:30
@@ -40,3 +40,4 @@ Fast lane: plan next (planner), then gate B.
 
 ## Links
 - Ticket: https://github.com/Sergiu1809/shopy/issues/39
+- PR: https://github.com/Sergiu1809/shopy/pull/43
