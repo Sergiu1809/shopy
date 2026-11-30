@@ -173,6 +173,9 @@ default; dark comes from `prefers-color-scheme: dark`. Source: `web/src/styles/t
 | desktop | 768px | — |
 
 ## Hard-coded values found (to migrate)
+
+Known gap: do not use accent text on `--color-surface-2` (4.31:1 light) or on `--color-accent-soft` (4.12:1 light); both fail AA.
+
 | path:line | Value | Should be |
 |---|---|---|
 | `web/src/styles/app.css` | 44px, 50px, 60px, 36px hit and control heights; 220px card width, 140px card image, 110px image tile; 390px phone and 720px desktop columns, 400px auth card; 160px space above the input bar; 8px status dot, 18px spinner | layout size tokens, if the token set grows (sizes come from the approved mocks) |
