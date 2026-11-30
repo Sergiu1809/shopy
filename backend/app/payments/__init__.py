@@ -2,6 +2,8 @@
 
 from app.payments.provider import (
     CardInfo,
+    PaymentDeclined,
+    PaymentIntentInfo,
     PaymentsError,
     PaymentsProvider,
     SetupIntentCard,
@@ -14,6 +16,8 @@ from app.payments.webhooks import InvalidSignature, verify_event, webhook_secret
 __all__ = [
     "CardInfo",
     "InvalidSignature",
+    "PaymentDeclined",
+    "PaymentIntentInfo",
     "PaymentsError",
     "PaymentsProvider",
     "SetupIntentCard",

@@ -178,3 +178,69 @@ class OrderConfirmation(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# GH-37: an order's own states (brief §7); a placed or failed order keeps its row.
+ORDER_STATES = ("PLACING", "PLACED", "PAYMENT_FAILED")
+_ORDER_STATES_SQL = ", ".join(f"'{state}'" for state in ORDER_STATES)
+
+
+class Order(Base):
+    """An order, made when a proposal reaches PLACING (GH-37; brief §7, §12.7).
+
+    Its lines, amounts, address and card are snapshots: later edits to the catalog,
+    the address book or the saved cards never change it. One order per proposal
+    (unique), the backstop of brief test 14."""
+
+    __tablename__ = "orders"
+    __table_args__ = (
+        CheckConstraint(f"status IN ({_ORDER_STATES_SQL})", name="status"),
+        CheckConstraint("subtotal_minor >= 0", name="subtotal_minor_non_negative"),
+        CheckConstraint("shipping_minor >= 0", name="shipping_minor_non_negative"),
+        CheckConstraint("total_minor >= 0", name="total_minor_non_negative"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    proposal_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("order_proposals.id", ondelete="RESTRICT"), unique=True
+    )
+    status: Mapped[str] = mapped_column(Text)
+    # Money in bani (PATTERN-001).
+    subtotal_minor: Mapped[int] = mapped_column(Integer)
+    shipping_minor: Mapped[int] = mapped_column(Integer)
+    total_minor: Mapped[int] = mapped_column(Integer)
+    address_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    payment_method_brand: Mapped[str] = mapped_column(Text)
+    payment_method_last4: Mapped[str] = mapped_column(Text)
+    stripe_payment_intent_id: Mapped[str | None] = mapped_column(Text, unique=True)
+    confirmation_emailed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+    placed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class OrderItem(Base):
+    __tablename__ = "order_items"
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="quantity_positive"),
+        CheckConstraint("unit_price_minor >= 0", name="unit_price_minor_non_negative"),
+        # Leads with order_id, so it also serves the order_id foreign key.
+        UniqueConstraint("order_id", "variant_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    order_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("orders.id", ondelete="CASCADE")
+    )
+    variant_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("product_variants.id", ondelete="RESTRICT"), index=True
+    )
+    product_name_snapshot: Mapped[str] = mapped_column(Text)
+    quantity: Mapped[int] = mapped_column(Integer)
+    unit_price_minor: Mapped[int] = mapped_column(Integer)

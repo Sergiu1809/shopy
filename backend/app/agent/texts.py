@@ -40,3 +40,20 @@ PROPOSAL_INVALIDATED = (
 # The name used in PROPOSAL_INVALIDATED when the chosen card is gone.
 CARD_NAME = "cardul ales"
 PROPOSAL_EXPIRED = "Propunerea a expirat. Vrei să fac una nouă?"
+
+# The order confirmation email (GH-37 A1, A5, A7; D-021): Romanian plain text, from
+# DB values only. `order_id` is shown as "#<id>"; amounts in lei with a decimal
+# comma; `lines` one "- <quantity> x <product name>: <unit price> lei" per line.
+ORDER_EMAIL_SUBJECT = "Comanda #{order_id} a fost plasată"
+ORDER_EMAIL_BODY = (
+    "Bună, {full_name}!\n\n"
+    "Comanda ta #{order_id} a fost plasată și plata a fost primită.\n\n"
+    "Produse:\n{lines}\n\n"
+    "Subtotal: {subtotal} lei\n"
+    "Livrare: {shipping} lei\n"
+    "Total: {total} lei\n\n"
+    "Plătit cu cardul {brand} care se termină în {last4}.\n"
+    "Livrare la: {full_name}, {street}, {city}, județul {county}, {postal_code}.\n"
+    "Livrare estimată: {delivery_estimate}.\n\n"
+    "Mulțumim!\nShopy"
+)
