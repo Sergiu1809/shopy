@@ -68,7 +68,7 @@ holds everything. Locally all runs in Docker Compose; production is Railway or F
 ## Parts
 | Part | Path | Responsibility | Talks to |
 |---|---|---|---|
-| web | `web/` | PWA: assistant screen, cart, confirmation sheet, settings, admin | api (REST, WS), Stripe.js |
+| web | `web/` | PWA: assistant screen, cart, confirmation sheet, settings, admin. P3c (GH-23): `App.tsx` routes (`/login`, `/signup`, `/app`), `lib/auth/session.ts` (access token in memory, single-flight refresh), `lib/http.ts` (C-001 envelope), `lib/ws/` (C-002 client), `lib/assistant/reducer.ts`, `screens/`, `styles/tokens.css` | api (REST, WS), Stripe.js |
 | api | `backend/app/` | REST, WebSocket, Stripe webhook, agent, search, orders; `main.py` (lifespan, CORS, routers), `errors.py` (C-001 envelope) | db, all external services |
 | routers | `backend/app/api/` | REST routers: `auth.py`, `me.py`, `admin.py` (router-level admin dependency; products, variants, reindex and index status) | auth, schemas, db |
 | schemas | `backend/app/schemas/` | Pydantic request and response bodies (PATTERN-006) | — |
