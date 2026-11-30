@@ -12,11 +12,11 @@ designs:
   - id: DS-shopy-assistant
     kind: screen
     name: Assistant (home)
-    status: approved
+    status: implemented
     mock: docs/design/mocks/DS-shopy-assistant.html
-    source: null
+    source: web/src/screens/AssistantScreen.tsx
     brief: "§9.5 Assistant (home)"
-    notes: "Phone mock (390 px), light/dark, provisional tokens (Q-008). GH-8."
+    notes: "Phone mock (390 px), light/dark, provisional tokens (Q-008). GH-8. Built in GH-23 (text input only; mic, settings, cart and Add to cart hidden until P4/P5; Thinking, limit, error, image placeholders composed from mock components, gate B B2 (b))."
   - id: DS-shopy-settings
     kind: screen
     name: Settings (addresses, cards)
@@ -28,16 +28,16 @@ designs:
   - id: DS-shopy-auth-login
     kind: screen
     name: Log in
-    status: draft
+    status: implemented
     mock: docs/design/mocks/DS-shopy-auth-login.html
-    source: null
+    source: web/src/screens/AuthScreens.tsx
     brief: "§9.5 Auth screens"
-    notes: "Phone 390 px and desktop card (>= 768 px), light/dark, provisional tokens (Q-008). States: empty, focus, 422, 401, 429, network error, loading. GH-22."
+    notes: "Phone 390 px and desktop card (>= 768 px), light/dark, provisional tokens (Q-008). States: empty, focus, 422, 401, 429, network error, loading. GH-22. Built in GH-23."
   - id: DS-shopy-auth-signup
     kind: screen
     name: Sign up
-    status: draft
+    status: implemented
     mock: docs/design/mocks/DS-shopy-auth-signup.html
-    source: null
+    source: web/src/screens/AuthScreens.tsx
     brief: "§9.5 Auth screens"
-    notes: "Phone 390 px and desktop card (>= 768 px), light/dark, provisional tokens (Q-008). States: empty, focus, 422 (email, password rule, length), 409, 429, network error, loading. GH-22."
+    notes: "Phone 390 px and desktop card (>= 768 px), light/dark, provisional tokens (Q-008). States: empty, focus, 422 (email, password rule, length), 409, 429, network error, loading. GH-22. Built in GH-23."

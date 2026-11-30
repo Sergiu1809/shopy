@@ -98,7 +98,7 @@ them; a ticket with UI has a design subtask instead (team addon).
 ## Source
 - Design board: none yet (published from `mocks/`, never pulled)
 - Figma: none
-- Token source in code: none yet — planned as CSS custom properties in `web/src/styles/tokens.css` (Q-008)
+- Token source in code: `web/src/styles/tokens.css` (CSS custom properties; Q-008 answered 2026-11-30)
 
 ## Project requirements (brief §9.5, §9.7)
 - UI text is English; assistant content (transcript, replies) is Romanian (D-021).
@@ -109,28 +109,70 @@ them; a ticket with UI has a design subtask instead (team addon).
 - Reviews, transcripts and LLM text render as plain text (PATTERN-009).
 
 ## Tokens
-No tokens yet (Q-008). UI work is blocked until they are confirmed.
+The provisional block of the approved mocks, adopted unchanged (Q-008, 2026-11-30). Light is the
+default; dark comes from `prefers-color-scheme: dark`. Source: `web/src/styles/tokens.css`.
 
 ### Color
 | Token | Light | Dark | Use |
 |---|---|---|---|
+| `--color-bg` | `#ffffff` | `#000000` | page background |
+| `--color-surface` | `#ffffff` | `#1c1c1e` | inputs, cards on a tinted page, alerts |
+| `--color-surface-2` | `#f5f5f7` | `#161617` | assistant bubbles, product cards, desktop auth page |
+| `--color-glass` | `rgb(255 255 255 / .72)` | `rgb(22 22 23 / .72)` | nav and input bar (with backdrop blur) |
+| `--color-text` | `#1d1d1f` | `#f5f5f7` | body text |
+| `--color-text-muted` | `#6e6e73` | `#a1a1a6` | secondary text, labels, input outlines (≥ 3:1) |
+| `--color-border` | `#d2d2d7` | `#424245` | dividers only (below 3:1: never an input outline) |
+| `--color-accent` | `#0071e3` | `#2997ff` | primary buttons, links, user bubbles |
+| `--color-on-accent` | `#ffffff` | `#000000` | text on accent |
+| `--color-accent-soft` | `#e8f1fc` | `#0b2a4a` | accent halo |
+| `--color-success` | `#1a7f37` | `#30d158` | "In stock" (always with text) |
+| `--color-warning` | `#b64400` | `#ff9f0a` | "Out of stock", limit bubble outline |
+| `--color-danger` | `#d70015` | `#ff453a` | errors (always with icon and text) |
+| `--color-focus` | `#0071e3` | `#2997ff` | focus ring |
 
 ### Typography
 | Token | Family | Size / line height | Weight | Use |
 |---|---|---|---|---|
+| `--font-sans` | -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif | — | — | all text |
+| `--text-xs` | sans | 12px | 400 | brand, stock, image captions |
+| `--text-sm` | sans | 14px / 1.4 | 400 | labels, hints, errors, status |
+| `--text-md` | sans | 17px / 1.4 | 400–600 | body, inputs, buttons, wordmark |
+| `--text-lg` | sans | 21px / 1.3 | 400–600 | hero subtitle, section titles |
+| `--text-xl` | sans | 28px / 1.15 | 700 | auth heading |
+| `--text-2xl` | sans | 40px / 1.1 | 700 | assistant hero heading |
+| `--tracking-tight` | — | -0.02em | — | headings, wordmark, card names |
 
 ### Spacing
 | Token | Value |
 |---|---|
+| `--space-1` | 4px |
+| `--space-2` | 8px |
+| `--space-3` | 12px |
+| `--space-4` | 16px |
+| `--space-5` | 24px |
+| `--space-6` | 32px |
+| `--space-7` | 48px |
 
 ### Radius, shadow, motion
 | Token | Value | Use |
 |---|---|---|
+| `--radius-sm` | 10px | inputs, alerts, focus ring |
+| `--radius-md` | 18px | bubbles, image placeholders |
+| `--radius-lg` | 28px | product cards, desktop auth card |
+| `--radius-full` | 980px | pill buttons, message input |
+| `--shadow-1` | light `0 2px 12px rgb(0 0 0 / .06)`, dark `… / .6` | desktop auth card |
+| `--shadow-2` | light `0 -8px 32px rgb(0 0 0 / .10)`, dark `… / .6` | bottom sheets (cart, P4) |
+| `--duration-fast` | 150ms (0 with reduced motion) | button feedback |
+| `--duration-base` | 300ms (0 with reduced motion) | larger transitions |
+| `--ease` | `cubic-bezier(.25,.1,.25,1)` | all transitions |
 
 ### Breakpoints / window sizes
 | Name | Min | Max |
 |---|---|---|
+| phone | 0 | 767px |
+| desktop | 768px | — |
 
 ## Hard-coded values found (to migrate)
 | path:line | Value | Should be |
 |---|---|---|
+| `web/src/styles/app.css` | 44px, 50px, 60px, 36px hit and control heights; 220px card width, 140px card image, 110px image tile; 390px phone and 720px desktop columns, 400px auth card; 160px space above the input bar; 8px status dot, 18px spinner | layout size tokens, if the token set grows (sizes come from the approved mocks) |
