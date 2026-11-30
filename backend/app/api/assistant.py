@@ -1,0 +1,437 @@
+"""`WS /ws/assistant`: the text assistant, protocol v1 (GH-26 B1, B3, B6–B8, N7–N10,
+A17–A24; C-002, D-018, D-019, D-020, PATTERN-004, PATTERN-006, PATTERN-007).
+
+Connect: the `Origin` header must equal `APP_ORIGIN`, else the handshake is refused
+with close code 4403 (a dependency, before accept). After accept, a successful
+`session.start {access_token}` must arrive within `SESSION_START_TIMEOUT_S`, else
+the socket closes with 4401; a bad token or an unknown user closes it with 4401 at
+once. The token is checked once: the session may outlive it. Any role.
+
+A session: one `conversations` row (channel `text`, `ended_at` set on any close) and
+one in-memory `AgentSession` (D-018). One turn at a time, run as a task so that
+`turn.cancel` can stop it. A turn checks the caps once, stores the utterance, then
+consumes `run_turn` (GH-21): a `tool` row per tool that ran, the `assistant` row
+with the text sent, then the events (nothing before the guard passed, PATTERN-004).
+Every row is its own committed write, finished even when the turn is cancelled.
+"""
+
+import asyncio
+import json
+import logging
+import os
+from collections.abc import AsyncGenerator, Coroutine, Mapping
+from contextlib import aclosing
+from dataclasses import dataclass, field
+from typing import Annotated, Any, cast
+
+import jwt
+from fastapi import APIRouter, Depends, WebSocket, WebSocketException
+from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from starlette.websockets import WebSocketDisconnect
+
+from app.agent.conversation import (
+    Role,
+    add_message,
+    end_conversation,
+    start_conversation,
+)
+from app.agent.llm import AnthropicLlmProvider, LlmProvider
+from app.agent.metered import check_utterance_caps
+from app.agent.orchestrator import (
+    AgentSession,
+    ShowImages,
+    ShowProducts,
+    Speech,
+    ToolRan,
+    TurnEnd,
+    TurnEvent,
+    run_turn,
+)
+from app.agent.texts import LIMIT_REACHED
+from app.agent.tools import tool_context_for
+from app.api.products import product_cards, product_images
+from app.auth.tokens import decode_access_token
+from app.indexing.embeddings import EmbeddingProvider, OpenAIEmbeddingProvider
+from app.models import User
+from app.schemas.assistant import (
+    CLIENT_MESSAGE,
+    MAX_FRAME_BYTES,
+    PROTOCOL_VERSION,
+    ClientMessage,
+    ErrorCode,
+    SessionStart,
+    TextUtterance,
+    TurnCancel,
+    TurnStatus,
+    error_event,
+    limit_reached,
+    show_images,
+    show_products,
+    text_delta,
+    turn_done,
+)
+from app.search import QueryEmbeddingCache
+from app.usage.ledger import ConfigError
+
+logger = logging.getLogger("app.assistant")
+
+SESSION_START_TIMEOUT_S = 10.0  # from accept to a successful session.start (B3)
+CLOSE_UNAUTHORIZED = 4401
+CLOSE_FORBIDDEN_ORIGIN = 4403
+
+
+# --- the runtime (A24) ----------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class AssistantRuntime:
+    """What every socket shares; built once in the lifespan, replaced in tests."""
+
+    sessionmaker: async_sessionmaker[AsyncSession]
+    llm: LlmProvider | None  # None while the key or the model is unset
+    embeddings: EmbeddingProvider | None  # likewise
+    env: Mapping[str, str]
+
+
+def runtime_from_env(
+    env: Mapping[str, str], sessionmaker: async_sessionmaker[AsyncSession]
+) -> AssistantRuntime:
+    """The real providers, each only when its key and model are set (PATTERN-019)."""
+    llm: LlmProvider | None = None
+    anthropic_key = env.get("ANTHROPIC_API_KEY", "").strip()
+    llm_model = env.get("LLM_MODEL", "").strip()
+    if anthropic_key and llm_model:
+        llm = AnthropicLlmProvider(api_key=anthropic_key, model=llm_model)
+    embeddings: EmbeddingProvider | None = None
+    openai_key = env.get("OPENAI_API_KEY", "").strip()
+    embedding_model = env.get("EMBEDDING_MODEL", "").strip()
+    if openai_key and embedding_model:
+        embeddings = OpenAIEmbeddingProvider(api_key=openai_key, model=embedding_model)
+    return AssistantRuntime(
+        sessionmaker=sessionmaker, llm=llm, embeddings=embeddings, env=env
+    )
+
+
+def get_assistant_runtime(websocket: WebSocket) -> AssistantRuntime:
+    runtime: AssistantRuntime = websocket.app.state.assistant
+    return runtime
+
+
+def require_app_origin(websocket: WebSocket) -> None:
+    """Before accept: a browser page of another origin never gets a socket (B3)."""
+    expected = os.environ.get("APP_ORIGIN")
+    if not expected or websocket.headers.get("origin") != expected:
+        raise WebSocketException(code=CLOSE_FORBIDDEN_ORIGIN)
+
+
+Runtime = Annotated[AssistantRuntime, Depends(get_assistant_runtime)]
+
+router = APIRouter(tags=["assistant"])
+
+
+@router.websocket("/ws/assistant", dependencies=[Depends(require_app_origin)])
+async def assistant_socket(websocket: WebSocket, runtime: Runtime) -> None:
+    await websocket.accept()
+    await _Connection(websocket, runtime).serve()
+
+
+# --- frames (A18) ---------------------------------------------------------------------
+
+
+def parse_frame(frame: Mapping[str, Any]) -> ClientMessage | ErrorCode:
+    """The message, or the error code to answer with; never the input itself."""
+    text = frame.get("text")
+    if not isinstance(text, str) or len(text.encode("utf-8", "replace")) > (
+        MAX_FRAME_BYTES
+    ):
+        return "invalid_message"
+    try:
+        data = json.loads(text)
+        # A lone surrogate escape ("\ud800") cannot be stored as UTF-8.
+        json.dumps(data, ensure_ascii=False).encode()
+    except (ValueError, UnicodeEncodeError):
+        return "invalid_message"
+    if not isinstance(data, dict):
+        return "invalid_message"
+    version = data.get("v")
+    if type(version) is not int or version != PROTOCOL_VERSION:
+        return "unsupported_version"
+    try:
+        return CLIENT_MESSAGE.validate_python(data)
+    except ValidationError:
+        return "invalid_message"
+
+
+async def _finished[T](write: Coroutine[Any, Any, T]) -> T:
+    """Run a write to its end even when the caller is cancelled (once), then let the
+    cancel go on (A22)."""
+    task = asyncio.ensure_future(write)
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await asyncio.wait([task])
+        raise
+
+
+# --- one connection -------------------------------------------------------------------
+
+
+@dataclass
+class _Turn:
+    turn_id: str
+    task: asyncio.Task[None] | None = None
+    ended: bool = False  # its agent.turn.done was sent (or is being sent)
+
+
+@dataclass
+class _Connection:
+    websocket: WebSocket
+    runtime: AssistantRuntime
+    send_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    closed: bool = False
+    user_id: int | None = None
+    conversation_id: int | None = None
+    agent: AgentSession | None = None
+    turn: _Turn | None = None
+
+    async def serve(self) -> None:
+        try:
+            if not await self._await_session():
+                return
+            while True:
+                message = await self._next_message()
+                if message is None:
+                    return
+                if isinstance(message, SessionStart):
+                    await self._send(error_event("session_already_started"))
+                elif isinstance(message, TextUtterance):
+                    await self._start_turn(message)
+                elif isinstance(message, TurnCancel):
+                    await self._cancel_turn(message.turn_id)
+        finally:
+            await self._shutdown()
+
+    # --- frames in and out ------------------------------------------------------------
+
+    async def _next_message(self) -> ClientMessage | None:
+        """The next valid message; None once the client is gone. Invalid frames are
+        answered here and the socket stays open."""
+        while True:
+            frame = await self.websocket.receive()
+            if frame["type"] == "websocket.disconnect":
+                self.closed = True
+                return None
+            parsed = parse_frame(frame)
+            if isinstance(parsed, str):
+                await self._send(error_event(parsed))
+                continue
+            return parsed
+
+    async def _send(self, event: dict[str, Any]) -> None:
+        text = json.dumps(event, ensure_ascii=False)
+        async with self.send_lock:
+            if self.closed:
+                return
+            try:
+                await self.websocket.send_text(text)
+            except (WebSocketDisconnect, RuntimeError, OSError):
+                self.closed = True
+
+    async def _close(self, code: int) -> None:
+        async with self.send_lock:
+            if self.closed:
+                return
+            self.closed = True
+            try:
+                await self.websocket.close(code=code)
+            except (WebSocketDisconnect, RuntimeError, OSError):
+                pass
+
+    # --- session.start (B3, N7) -------------------------------------------------------
+
+    async def _await_session(self) -> bool:
+        """True once a session started; False when the socket closed first."""
+        deadline = asyncio.get_running_loop().time() + SESSION_START_TIMEOUT_S
+        while True:
+            try:
+                async with asyncio.timeout_at(deadline):
+                    message = await self._next_message()
+            except TimeoutError:
+                await self._close(CLOSE_UNAUTHORIZED)
+                return False
+            if message is None:
+                return False
+            if not isinstance(message, SessionStart):
+                await self._send(error_event("no_session", message.turn_id))
+                continue
+            user_id = await self._authenticate(message.access_token)
+            if user_id is None:
+                await self._close(CLOSE_UNAUTHORIZED)
+                return False
+            await self._start_session(user_id)
+            return True
+
+    async def _authenticate(self, token: str) -> int | None:
+        """The user of a valid access token, any role; checked once per session."""
+        try:
+            user_id = decode_access_token(token)
+        except jwt.InvalidTokenError:
+            return None
+        async with self.runtime.sessionmaker() as db:
+            user = await db.get(User, user_id)
+        return None if user is None else user.id
+
+    async def _start_session(self, user_id: int) -> None:
+        runtime = self.runtime
+        self.user_id = user_id
+        self.conversation_id = await _finished(
+            start_conversation(runtime.sessionmaker, user_id)
+        )
+        if runtime.llm is None or runtime.embeddings is None:
+            return  # every utterance gets assistant_unavailable (A24)
+        try:
+            tools = await tool_context_for(
+                runtime.sessionmaker,
+                user_id=user_id,
+                embedding_provider=runtime.embeddings,
+                cache=QueryEmbeddingCache(),
+                env=runtime.env,
+            )
+        except LookupError:
+            logger.error("assistant unavailable: no store exists")
+            return
+        self.agent = AgentSession(
+            user_id=user_id, conversation_id=self.conversation_id, tools=tools
+        )
+
+    async def _shutdown(self) -> None:
+        """On any close: stop the running turn (once), then close the conversation."""
+        turn = self.turn
+        if turn is not None and turn.task is not None and not turn.task.done():
+            turn.task.cancel()
+            await asyncio.wait([turn.task])
+        if self.conversation_id is not None:
+            await _finished(
+                end_conversation(self.runtime.sessionmaker, self.conversation_id)
+            )
+
+    # --- turns (N8, N10) --------------------------------------------------------------
+
+    async def _start_turn(self, message: TextUtterance) -> None:
+        if self.turn is not None and not self.turn.ended:
+            await self._send(error_event("turn_in_progress", message.turn_id))
+            return
+        turn = _Turn(message.turn_id)
+        turn.task = asyncio.create_task(self._run_turn(turn, message.text))
+        self.turn = turn
+
+    async def _cancel_turn(self, turn_id: str) -> None:
+        """Cancel the running turn once; an unknown or ended turn is ignored."""
+        turn = self.turn
+        if turn is None or turn.ended or turn.turn_id != turn_id or turn.task is None:
+            return
+        turn.task.cancel()
+        await asyncio.wait([turn.task])
+        await self._end(turn, "cancelled")
+
+    async def _end(self, turn: _Turn, status: TurnStatus) -> None:
+        if turn.ended:
+            return
+        turn.ended = True
+        await self._send(turn_done(turn.turn_id, status))
+
+    async def _store(
+        self, role: Role, content: str, tool_name: str | None = None
+    ) -> None:
+        assert self.conversation_id is not None
+        await _finished(
+            add_message(
+                self.runtime.sessionmaker,
+                self.conversation_id,
+                role,
+                content,
+                tool_name,
+            )
+        )
+
+    async def _limit(self, turn: _Turn, text: str) -> None:
+        await self._store("assistant", text)
+        await self._send(limit_reached(turn.turn_id, text))
+        await self._end(turn, "limit")
+
+    async def _unavailable(self, turn: _Turn) -> None:
+        await self._send(error_event("assistant_unavailable", turn.turn_id))
+        await self._end(turn, "error")
+
+    async def _run_turn(self, turn: _Turn, text: str) -> None:
+        try:
+            await self._play_turn(turn, text)
+        except Exception:
+            logger.exception(
+                "assistant turn failed conversation_id=%s turn_id=%s",
+                self.conversation_id,
+                turn.turn_id,
+            )
+            if not turn.ended:
+                await self._unavailable(turn)
+
+    async def _play_turn(self, turn: _Turn, text: str) -> None:
+        runtime = self.runtime
+        assert self.user_id is not None
+        configured = True
+        try:
+            limit = await check_utterance_caps(
+                runtime.sessionmaker, user_id=self.user_id, env=runtime.env
+            )
+        except ConfigError as exc:
+            logger.error("assistant unavailable: %s", exc)
+            limit, configured = None, False
+        # Stored always, also at a cap: it counts toward the per-user cap (D-019).
+        await self._store("user", text)
+        if limit is not None:
+            await self._limit(turn, limit.text)
+            return
+        if not configured or self.agent is None or runtime.llm is None:
+            await self._unavailable(turn)
+            return
+
+        stream = cast(
+            AsyncGenerator[TurnEvent, None],
+            run_turn(self.agent, text, turn_id=turn.turn_id, llm=runtime.llm),
+        )
+        async with aclosing(stream) as events:
+            async for item in events:
+                await self._handle(turn, item)
+
+    async def _handle(self, turn: _Turn, item: TurnEvent) -> None:
+        assert self.agent is not None
+        store_id = self.agent.tools.store_id
+        if isinstance(item, ToolRan):
+            content = {"input": item.input, "result": json.loads(item.result)}
+            await self._store(
+                "tool", json.dumps(content, ensure_ascii=False), tool_name=item.name
+            )
+        elif isinstance(item, Speech):
+            await self._store("assistant", item.text)
+            await self._send(text_delta(turn.turn_id, item.text))
+        elif isinstance(item, ShowProducts):
+            # Card data read now, not from the tool result (D-010, B6).
+            async with self.runtime.sessionmaker() as db:
+                cards = await product_cards(db, store_id, item.product_ids)
+            if cards:
+                products = [card.model_dump(mode="json") for card in cards]
+                await self._send(show_products(turn.turn_id, products))
+        elif isinstance(item, ShowImages):
+            async with self.runtime.sessionmaker() as db:
+                found = await product_images(db, store_id, item.product_id)
+            if found is not None:
+                images = [image.model_dump(mode="json") for image in found.images]
+                await self._send(show_images(turn.turn_id, item.product_id, images))
+        elif isinstance(item, TurnEnd):
+            if item.status == "limit":
+                await self._limit(turn, item.text or LIMIT_REACHED)
+            elif item.status == "error":
+                await self._unavailable(turn)
+            else:
+                await self._end(turn, "completed")

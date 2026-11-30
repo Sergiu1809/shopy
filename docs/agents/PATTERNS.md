@@ -32,6 +32,7 @@ then.
 - PATTERN-020 · Migration DDL that autogenerate cannot see: by hand, pinned by catalog tests · candidate
 - PATTERN-021 · Transaction-local settings through `set_config(…, true)` with bound values · candidate
 - PATTERN-022 · An LLM turn with replayed thinking is append-only · candidate
+- PATTERN-023 · WebSocket tests: an in-repo ASGI driver on the test's event loop · candidate
 
 ---
 
@@ -227,3 +228,11 @@ then.
 - **Example:** `backend/app/agent/orchestrator.py` (`run_turn`), `backend/tests/test_orchestrator.py` (`assert_every_call_is_the_turn_request`, `test_six_call_bound_*`, `test_regeneration_passes`)
 - **Why:** Haiku 5.5 returns a 400 when a replayed thinking block follows a change to `system`, `tools` or earlier messages (shared/model-migration.md, Migrating to Claude Haiku 5.5, breaking change 5); `tool_choice` is outside that check.
 - **Source:** GH-21 plan, A2 and A11 (approved at gate B, 2026-11-29) and build · confidence medium
+
+## PATTERN-023 · WebSocket tests: an in-repo ASGI driver on the test's event loop
+- **Status:** candidate
+- **Use when:** a test drives a WebSocket route that uses the database (asyncpg).
+- **How:** `tests/ws.py`: run the app's ASGI callable as a task on the test's own loop with two queues (client → app: `websocket.connect`, `websocket.receive`, `websocket.disconnect`; app → client: `websocket.accept`, `websocket.send`, `websocket.close`); `connect(app, origin=…)` plays the handshake and records an accept or a refusal code; `receive_json`, `receive_until(type)`, `expect_close`, `expect_silence`, `close`, `stop` (teardown). Override the route's runtime dependency with stub providers; use `indexing_db` when the handler opens its own sessions. Wait on events (`asyncio.Event` gates, `HangingLlm.hanging`), never on sleeps. Never Starlette's `TestClient` with DB fixtures.
+- **Example:** `backend/tests/ws.py`, `backend/tests/test_ws_turns.py` (`serve`, `test_cancel_a_running_turn`)
+- **Why:** the same reason as PATTERN-015: one event loop for the app and asyncpg; no new dependency (`httpx-ws` rejected); cancellation and disconnects are exact.
+- **Source:** GH-26 plan, A23 (approved at gate B, 2026-11-29) and build · confidence medium

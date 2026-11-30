@@ -5,9 +5,9 @@ parent: GH-21
 covers: []
 delivered_in: GH-21
 title: "P3b-2: Assistant WebSocket, session persistence and product routes"
-status: not-started
+status: in-progress
 lane: full
-branch:
+branch: feat/assistant-ws-GH-26
 pr:
 design_refs: []
 summary: "sub-issue of GH-21; journal in docs/agents/tasks/GH-21/"

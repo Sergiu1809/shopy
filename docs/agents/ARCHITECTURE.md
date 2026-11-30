@@ -28,8 +28,10 @@
 > ledger rows, `texts.py`, `tools.py` the six read tools), `product_info_chunks` in
 > `backend/app/search/`, `GET/PUT /me/preferences`. P3b agent turn (GH-21 core,
 > 2026-11-29): `reply.py`, `guard.py`, `prompt.py`, `orchestrator.py` (`run_turn`) in
-> `backend/app/agent/`, shipping constants in `backend/app/orders/pricing.py`; no
-> caller yet (the WebSocket is GH-26, the evals GH-27). Everything else on
+> `backend/app/agent/`, shipping constants in `backend/app/orders/pricing.py`; P3b-2
+> (GH-26): `/ws/assistant` (`backend/app/api/assistant.py`, protocol v1, C-002),
+> `backend/app/agent/conversation.py` (message rows), `GET /products/{id}` and
+> `/images` (`backend/app/api/products.py`); the evals are GH-27. Everything else on
 > this page is still the target from `shopy_brief.md` §5–§6, §11, §12. Update it as
 > each phase lands.
 
@@ -121,6 +123,11 @@ holds everything. Locally all runs in Docker Compose; production is Railway or F
 4. A final attempt: `stop_reason` `refusal` (any call) or `refused: true` → the fixed refusal text; `max_tokens`, a `tool_use`, invalid JSON or schema → a violation; otherwise the guard (`guard.check_reply`) against the session's known ids and texts, the store catalog read fresh, this turn's prices and stock and the shipping constants.
 5. A violation: WARNING log each, one regeneration with English feedback (tools still allowed within the budget); a second → ERROR log and the safe reply. At most 8 LLM calls per turn.
 6. Events after the guard: `Speech`, then (only for a guarded reply) `ShowProducts` and the queued `ShowImages`, then `TurnEnd("completed")`; or `TurnEnd("limit")` (`LimitReached`, `CostCapReached`) or `TurnEnd("error")` (configuration, LLM, search or embedding error, logged). History grows only on a completed turn. Caps per utterance and message rows are the caller's (GH-26).
+
+**Assistant socket** (GH-26; C-002, D-019, D-020; `app/api/assistant.py`)
+1. `Origin` ≠ `APP_ORIGIN` → close 4403 before accept; `session.start {access_token}` within 10 s, else close 4401; one `conversations` row per session, `ended_at` on every close.
+2. Each frame: ≤ 4 KB, `v` = 1, a strict Pydantic union (PATTERN-006); one turn at a time, run as a task (`turn.cancel` cancels it).
+3. A turn: `check_utterance_caps`, the `user` row; at a cap the limit text (row + `limit.reached`); otherwise `run_turn` events → a `tool` row per call, the `assistant` row then `agent.text.delta`, `ui.show_products` (cards read fresh), `ui.show_images` (no URL); always one `agent.turn.done`. Row writes are shielded from a cancel.
 
 ## State and storage
 | What | Where | Owner | Notes |
