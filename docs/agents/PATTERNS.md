@@ -34,6 +34,7 @@ then.
 - PATTERN-022 · An LLM turn with replayed thinking is append-only · candidate
 - PATTERN-023 · WebSocket tests: an in-repo ASGI driver on the test's event loop · candidate
 - PATTERN-024 · Webhooks: verify the signature over the raw body before parsing · candidate
+- PATTERN-025 · WebAuthn tests: an in-repo software authenticator that forges one field at a time · candidate
 
 ---
 
@@ -245,3 +246,11 @@ then.
 - **Example:** `backend/app/api/webhooks.py`, `backend/app/payments/webhooks.py`, `backend/tests/test_stripe_webhook.py`
 - **Why:** a parsed and re-serialized body no longer matches the signature; the signature is the only authentication of the caller (C-004, brief test 23).
 - **Source:** GH-33 plan, A5 (approved at gate B, 2026-11-30) and build · confidence medium
+
+## PATTERN-025 · WebAuthn tests: an in-repo software authenticator that forges one field at a time
+- **Status:** candidate
+- **Use when:** a test needs a passkey registration (or, from GH-36, an assertion) the server verifies with the real library.
+- **How:** `tests/webauthn_soft.py` builds what a browser posts (the `RegistrationResponseJSON` shape) from the server's own options: a P-256 key from `cryptography`, `clientDataJSON`, authenticator data with the RP ID hash and UP/UV/AT flags, `fmt: "none"` attestation in CBOR through py_webauthn's `encode_cbor`. Each keyword (origin, RP ID, UV, UP, challenge, client data type) bends one field, so every rejection is tested against the real `verify_registration_response`, never a mock. No device, no network.
+- **Example:** `backend/tests/webauthn_soft.py`, `backend/tests/test_webauthn_register.py`
+- **Why:** the security checks (origin, RP ID, user verification, single-use challenge) live in the library and our wiring; only real signed data proves them (brief §12.5, tests 10 and 11 later).
+- **Source:** GH-34 plan (Tests) and build · confidence medium
