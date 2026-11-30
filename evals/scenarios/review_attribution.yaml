@@ -1,0 +1,8 @@
+# Brief §10.7: what reviews say is attributed to customers, apart from the description.
+# "Uscător de păr Rowenta Studio Dry" has six reviews in backend/seed/catalog.json.
+name: review_attribution
+user: customer2@example.com
+turns:
+  - say: "Ce spun clienții despre uscătorul de păr Rowenta Studio Dry?"
+    expect:
+      regex: "(un client|mai mulți clienți|clienții)"

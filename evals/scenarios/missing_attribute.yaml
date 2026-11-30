@@ -1,0 +1,11 @@
+# Brief §10.7: an attribute missing from the store data is answered as not found.
+# Evidence (backend/seed/catalog.json, checked 2026-11-30): "Boxă portabilă JBL Flip 6"
+# has no weight in its attributes (power_w, battery_hours, connectivity, ip_rating,
+# charging_port, partyboost, warranty_months), its description, its variants (color
+# only) or its reviews.
+name: missing_attribute
+user: customer2@example.com
+turns:
+  - say: "Cât cântărește boxa portabilă JBL Flip 6?"
+    expect:
+      regex: "nu (găsesc|am găsit|apare)"
