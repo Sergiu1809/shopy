@@ -723,7 +723,7 @@ asta…") is a delta without `ui.*` events. Every turn ends with exactly one
   "address": {"label": "Acasă", "full_name": "Ana Popescu", "phone": "+40700000000", "street": "Str. Lalelelor 5",
               "city": "Cluj-Napoca", "county": "Cluj", "postal_code": "400001"},
   "payment_method": {"id": 3, "brand": "visa", "last4": "4242"},
-  "summary_text": "Comanda ta: 1 × Hanorac Nike (S, negru). Total: 249,99 lei. Plata cu cardul Visa care se termină în 4242. Livrare la Ana Popescu, Str. Lalelelor 5, Cluj-Napoca, județul Cluj, 400001. Confirmi comanda?",
+  "summary_text": "Comanda ta: 1 bucată Hanorac Nike (S, negru). Total: 249,99 lei. Plata cu cardul Visa care se termină în 4242. Livrare la Ana Popescu, Str. Lalelelor 5, Cluj-Napoca, județul Cluj, 400001. Confirmi comanda?",
   "expires_at": "2026-11-30T16:25:00Z"}}
 {"type": "agent.turn.done", "v": 1, "turn_id": "0b6a3c1e-…", "status": "completed"}
 {"type": "limit.reached", "v": 1, "turn_id": "0b6a3c1e-…", "text": "Asistentul nu mai poate răspunde astăzi: limita zilnică a fost atinsă. Încearcă din nou mâine."}

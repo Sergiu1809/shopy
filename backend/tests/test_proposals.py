@@ -19,6 +19,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from sqlalchemy import text
+
+from app.agent.tools import ToolContext
+from app.models import OrderProposal
 from app.orders.canonical import canonical_json, proposal_hash
 from app.orders.proposals import (
     PROPOSAL_TTL,
@@ -26,10 +30,6 @@ from app.orders.proposals import (
     is_confirmable,
     recompute_hash,
 )
-from sqlalchemy import text
-
-from app.agent.tools import ToolContext
-from app.models import OrderProposal
 from tests.checkout_data import (
     Buyer,
     Sessionmaker,
@@ -45,7 +45,7 @@ from tests.indexing_data import execute, rows, scalar
 from tests.tool_data import Catalog, make_catalog, make_customer
 
 SUMMARY = (
-    "Comanda ta: 2 × Hanorac Nike (S, negru); 1 × Lampă de birou (negru)."
+    "Comanda ta: 2 bucăți Hanorac Nike (S, negru); 1 bucată Lampă de birou (negru)."
     " Total: 649,98 lei. Plata cu cardul Visa care se termină în 4242."
     " Livrare la Ana Popescu, Str. Lalelelor 5, Cluj-Napoca, județul Cluj, 400001."
     " Confirmi comanda?"
@@ -203,7 +203,7 @@ async def test_summary_shipping_and_card_brand(
     )
 
     assert data["summary_text"] == (
-        "Comanda ta: 1 × Tricou Adidas (L, alb). Total: 119,98 lei."
+        "Comanda ta: 1 bucată Tricou Adidas (L, alb). Total: 119,98 lei."
         " Plata cu cardul Mastercard care se termină în 5555."
         " Livrare la Ion Ionescu, Bd. Eroilor 10, Brașov, județul Brașov, 500007."
         " Confirmi comanda?"

@@ -42,7 +42,7 @@ from tests.stubs import StubEmbeddingProvider, StubLlmProvider
 from tests.tool_data import Catalog, make_catalog, make_customer
 
 TURN_ID = "7f8e9d6c-0000-4000-8000-000000000035"
-SUMMARY_START = "Comanda ta: 1 × Lampă de birou (negru). Total: 169,99 lei."
+SUMMARY_START = "Comanda ta: 1 bucată Lampă de birou (negru). Total: 169,99 lei."
 
 
 @pytest.fixture

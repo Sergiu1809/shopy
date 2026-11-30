@@ -18,7 +18,7 @@ SAFE_REPLY = "Nu pot confirma informația asta. Vrei să-ți citesc detaliile pr
 
 # The order proposal's summary, filled from DB values only and sent verbatim (brief
 # §10.4 point 4, §12.2; GH-35 A4): products and quantities, total, card, address.
-# `lines` = "<quantity> × <product name> (<variant values>)" joined by "; ";
+# `lines` = "<quantity> bucată|bucăți <product name> (<variant values>)" joined by "; ";
 # `total` in lei with a decimal comma ("649,98").
 PROPOSAL_SUMMARY = (
     "Comanda ta: {lines}. Total: {total} lei. Plata cu cardul {brand} care se"

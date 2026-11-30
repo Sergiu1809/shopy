@@ -95,7 +95,10 @@ def summary_text(
     lines: list[CartLine], total_minor: int, card: PaymentMethod, address: Address
 ) -> str:
     def item(line: CartLine) -> str:
-        text = f"{line.quantity} × {line.name}"
+        # Romanian plural (gate B): 1 → "bucată", otherwise "bucăți"; quantities
+        # are 1–10, so the "de bucăți" form (20+) never occurs.
+        unit = "bucată" if line.quantity == 1 else "bucăți"
+        text = f"{line.quantity} {unit} {line.name}"
         values = _values(line.attributes)
         return f"{text} ({values})" if values else text
 
