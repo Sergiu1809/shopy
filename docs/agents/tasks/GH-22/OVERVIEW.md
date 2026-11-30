@@ -35,10 +35,11 @@ Ticket: https://github.com/Sergiu1809/shopy/issues/22
 - **Verify with:** planner.
 
 ## Resume here ⏯
-Gate B approved 2026-11-30; builder building the two mocks on the branch; then one review round, then gate C (developer confirms the design).
+**Gate C:** mocks built (e9e118b, 1a6fff3), reviewed once (pass). The developer opens both mocks and confirms; then registry status draft → approved, PR ready, and GH-23 (P3c) can start.
 
 ## Summary of work so far
 - 2026-11-30 — Started in the fast lane; branch and draft PR opened.
+- 2026-11-30 — Gate B approved (A1–A6); both mocks and registry entries built; one review round: pass; at gate C (design confirmation).
 
 ## Links
 - Ticket: https://github.com/Sergiu1809/shopy/issues/22

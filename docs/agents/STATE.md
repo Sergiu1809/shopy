@@ -15,7 +15,7 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 ## In flight
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
-| GH-22 | Design: Sign up and Log in screens | fast lane: plan next | feat/auth-design-GH-22 | #31 | docs/agents/tasks/GH-22/ |
+| GH-22 | Design: Sign up and Log in screens | mocks built and reviewed; gate C: design confirmation | feat/auth-design-GH-22 | #31 | docs/agents/tasks/GH-22/ |
 
 ## Recently done (last 10)
 | Ticket | Title | Done | PR |
