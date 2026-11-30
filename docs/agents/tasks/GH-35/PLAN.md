@@ -33,4 +33,4 @@ Cancelled turn after a cart change sends no `ui.cart_updated`; canonical encoder
 D-010, D-014, D-018, D-021, D-024, D-025, PATTERN-001–008, PATTERN-012, C-002, C-003, C-005; candidates PATTERN-014, 017, 023 (awareness); brief §7, §10.2–§10.5, §12.1, §12.2, §12.6, §17 tests 3, 9, 16.
 
 ## Gate B
-Pending.
+Approved — 2026-11-30 — the user: "yes". PROPOSALs C-002, C-003, C-005 + Q-010, Q-017 approved; the `test_no_checkout_or_card_rules` change approved; A1–A8 approved; knowledge used confirmed.

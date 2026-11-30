@@ -15,7 +15,7 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 ## In flight
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
-| GH-35 | P4c: Cart, checkout profile and order proposals | fast lane: plan next | feat/cart-proposals-GH-35 | #45 | docs/agents/tasks/GH-35/ |
+| GH-35 | P4c: Cart, checkout profile and order proposals | gate B approved; building | feat/cart-proposals-GH-35 | #45 | docs/agents/tasks/GH-35/ |
 
 ## Recently done (last 10)
 | Ticket | Title | Done | PR |
