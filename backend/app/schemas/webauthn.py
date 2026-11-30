@@ -36,6 +36,29 @@ class RegistrationBody(BaseModel):
     clientExtensionResults: dict[str, Any] = Field(default_factory=dict)
 
 
+class AssertionResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    clientDataJSON: Base64Url
+    authenticatorData: Base64Url
+    signature: Base64Url
+    userHandle: Base64Url | None = None
+
+
+class AuthenticationBody(BaseModel):
+    """The `AuthenticationResponseJSON` posted after `navigator.credentials.get()`
+    (GH-36)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: Base64Url
+    rawId: Base64Url
+    type: Literal["public-key"]
+    response: AssertionResponse
+    authenticatorAttachment: Literal["platform", "cross-platform"] | None = None
+    clientExtensionResults: dict[str, Any] = Field(default_factory=dict)
+
+
 class PasskeyOut(BaseModel):
     """No key material, no credential id."""
 

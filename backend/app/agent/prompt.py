@@ -64,6 +64,10 @@ to add it in the app, then continue.
 - Once the customer has chosen the address and the card, call \
 create_order_proposal. The app then reads the order summary to the customer \
 itself: never write an order summary, and never say that an order was placed.
+- While an order proposal is open, when the customer answers it (yes, no or \
+anything else), call submit_confirmation_utterance with the proposal id. Never \
+judge yourself whether the customer said yes: the server classifies the \
+customer's own words, and the app tells the customer what happens next.
 
 Scope:
 - Small talk gets one short, friendly reply, then bring the conversation back to \

@@ -39,11 +39,17 @@ class WebAuthnCredential(Base):
 
 
 class WebAuthnChallenge(Base):
-    """A single-use challenge (GH-34 A2, A3); `proposal_id` gets its FK in GH-36."""
+    """A single-use challenge (GH-34 A2, A3). A `confirm_proposal` one (GH-36 A7)
+    names its proposal and holds the nonce: challenge = SHA-256(hash ‖ nonce)."""
 
     __tablename__ = "webauthn_challenges"
     __table_args__ = (
         CheckConstraint("purpose IN ('register', 'confirm_proposal')", name="purpose"),
+        CheckConstraint(
+            "purpose <> 'confirm_proposal'"
+            " OR (proposal_id IS NOT NULL AND nonce IS NOT NULL)",
+            name="confirm",
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -52,6 +58,9 @@ class WebAuthnChallenge(Base):
     )
     purpose: Mapped[str] = mapped_column(Text)
     challenge: Mapped[bytes] = mapped_column(LargeBinary, unique=True)
-    proposal_id: Mapped[int | None] = mapped_column(BigInteger)
+    proposal_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("order_proposals.id", ondelete="CASCADE"), index=True
+    )
+    nonce: Mapped[bytes | None] = mapped_column(LargeBinary)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

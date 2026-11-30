@@ -66,6 +66,7 @@ locked: a limit ends with its window.
 | `POST /auth/refresh` | 60 per IP per minute |
 | `POST /auth/logout` | 60 per IP per minute (a bucket of its own) |
 | `POST /webauthn/register/options`, `POST /webauthn/register/verify` | 30 per IP per 15 min, both routes together (invalid requests count) |
+| `POST /proposals/{id}/screen-confirm`, `/webauthn/options`, `/webauthn/verify` | 30 per IP per 15 min, the three routes together (invalid requests count) |
 
 ## Auth
 
@@ -326,6 +327,57 @@ The caller's passkeys (the shape above), by id. No credential id, no public key.
 ### `DELETE /me/passkeys/{id}`
 `204 No Content`. Another user's passkey is `404 not_found`. The last passkey may be
 deleted; an order then needs a new one (P4d).
+
+## Proposals (confirmation and Face ID)
+
+GH-36 (brief §12.3–§12.6). Every route needs `Authorization: Bearer <access>`; a
+proposal of another user is 404 `not_found`. The three routes share one limit per
+IP (30 per 15 minutes). Nothing reaches `PLACING` without a verified assertion.
+
+| Code | Status | When |
+|---|---|---|
+| `webauthn_invalid` | 400 | the assertion does not verify (signature, challenge, origin, RP ID, user verification, sign count, a passkey of another user, a spent or expired challenge) |
+| `proposal_not_open` | 409 | the proposal is not in a state this route accepts |
+| `proposal_expired` | 409 | the proposal passed `expires_at`; it is now `EXPIRED` |
+| `proposal_invalidated` | 409 | a price, stock, variant or card changed; it is now `INVALIDATED`; `error.changes` lists what |
+| `proposal_hash_mismatch` | 409 | the proposal rows no longer hash to the challenge's hash; nothing changes |
+
+```json
+{"error": {"code": "proposal_invalidated", "message": "A price, stock or card changed since the proposal.",
+  "changes": [{"variant_id": 31, "name": "Hanorac Nike", "field": "price", "was": 24999, "now": 26999}]}}
+```
+
+`field` is `price`, `stock` (`was` = stock at proposal) or `unavailable` (archived;
+`was` and `now` null); a card that is gone is `{"field": "payment_method"}`.
+
+### `POST /proposals/{id}/screen-confirm`
+The on-screen tap, from `PROPOSED` or `SCREEN_FALLBACK`. Revalidates, then
+`AWAITING_BIOMETRIC`.
+
+```json
+{"proposal_id": 7, "status": "AWAITING_BIOMETRIC", "expires_at": "2026-11-30T16:25:00Z"}
+```
+
+### `POST /proposals/{id}/webauthn/options`
+Only in `AWAITING_BIOMETRIC`. Stores a single-use challenge = SHA-256(proposal hash ‖
+32-byte nonce), 5 minutes, and returns `PublicKeyCredentialRequestOptionsJSON` for
+`navigator.credentials.get()`:
+
+```json
+{"challenge": "q8f…", "timeout": 300000, "rpId": "app.test",
+ "allowCredentials": [{"id": "AbC…", "type": "public-key", "transports": ["internal"]}],
+ "userVerification": "required"}
+```
+
+### `POST /proposals/{id}/webauthn/verify`
+Body: the `AuthenticationResponseJSON` of `navigator.credentials.get()` (`id`, `rawId`,
+`type`, `response {clientDataJSON, authenticatorData, signature, userHandle?}`,
+`authenticatorAttachment?`, `clientExtensionResults?`). The challenge is spent before
+it is checked. On success the assertion is stored in `order_confirmations` and:
+
+```json
+{"proposal_id": 7, "status": "PLACING"}
+```
 
 ## Products
 
@@ -690,7 +742,9 @@ completed turn sends, in this order: `agent.text.delta`, then `ui.show_products`
 most one), then `ui.show_images` (one per product, in the order the assistant asked),
 then `ui.cart_updated` (when the turn changed the cart), then `proposal.created`
 (when the turn created a proposal), then `agent.turn.done`. A proposal turn's delta
-is the proposal's summary, word for word. A refusal or the safe reply ("Nu pot confirma informația
+is the proposal's summary, word for word. A turn that answered an open proposal
+(GH-36) sends its fixed Romanian text as the delta, then one `proposal.*` or
+`confirmation.required` event (none after a cancel), then `agent.turn.done`. A refusal or the safe reply ("Nu pot confirma informația
 asta…") is a delta without `ui.*` events. Every turn ends with exactly one
 `agent.turn.done`.
 
@@ -701,6 +755,11 @@ asta…") is a delta without `ui.*` events. Every turn ends with exactly one
 | `ui.show_images` | `turn_id`, `product_id`, `images` | images the assistant asked to show; no URL yet (Q-019) |
 | `ui.cart_updated` | `turn_id`, `cart` | the cart after a turn that changed it, read when sent: `lines` (`variant_id`, `product_id`, `name`, `brand`, `attributes`, `quantity`, `unit_price_minor`, `line_total_minor`), `subtotal_minor`, `shipping_minor`, `total_minor` |
 | `proposal.created` | `turn_id`, `proposal` | an order proposal, read when sent: `id`, `status`, `lines`, the three totals, `address`, `payment_method {id, brand, last4}` (or null), `summary_text`, `expires_at` (UTC, 5 minutes after creation); never the hash |
+| `proposal.ambiguous` | `turn_id`, `proposal_id`, `ambiguous_count` | the answer was not a clear yes or no; the delta repeats the summary |
+| `proposal.screen_fallback` | `turn_id`, `proposal_id` | a second unclear answer (or any answer once there): confirm on screen |
+| `confirmation.required` | `turn_id`, `proposal_id`, `expires_at` | a clear yes (revalidated): start the Face ID step |
+| `proposal.invalidated` | `turn_id`, `proposal_id`, `changes` | a price, stock, variant or card changed (same `changes` as the REST 409) |
+| `proposal.expired` | `turn_id`, `proposal_id` | the proposal passed `expires_at` |
 | `limit.reached` | `turn_id`, `text` | a daily limit is reached: show `text` (Romanian) as the reply; no paid call was made |
 | `agent.turn.done` | `turn_id`, `status` | `completed`, `cancelled`, `limit` or `error` |
 | `error` | `code`, `message`, `turn_id` (when the message had a valid one) | see the codes below |
@@ -725,6 +784,8 @@ asta…") is a delta without `ui.*` events. Every turn ends with exactly one
   "payment_method": {"id": 3, "brand": "visa", "last4": "4242"},
   "summary_text": "Comanda ta: 1 bucată Hanorac Nike (S, negru). Total: 249,99 lei. Plata cu cardul Visa care se termină în 4242. Livrare la Ana Popescu, Str. Lalelelor 5, Cluj-Napoca, județul Cluj, 400001. Confirmi comanda?",
   "expires_at": "2026-11-30T16:25:00Z"}}
+{"type": "proposal.ambiguous", "v": 1, "turn_id": "0b6a3c1e-…", "proposal_id": 7, "ambiguous_count": 1}
+{"type": "confirmation.required", "v": 1, "turn_id": "0b6a3c1e-…", "proposal_id": 7, "expires_at": "2026-11-30T16:25:00Z"}
 {"type": "agent.turn.done", "v": 1, "turn_id": "0b6a3c1e-…", "status": "completed"}
 {"type": "limit.reached", "v": 1, "turn_id": "0b6a3c1e-…", "text": "Asistentul nu mai poate răspunde astăzi: limita zilnică a fost atinsă. Încearcă din nou mâine."}
 {"type": "error", "v": 1, "turn_id": "0b6a3c1e-…", "code": "assistant_unavailable", "message": "The assistant is unavailable right now."}

@@ -12,11 +12,13 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
     Identity,
     Integer,
+    LargeBinary,
     Text,
     UniqueConstraint,
     func,
@@ -27,7 +29,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
 
-# Every state of the brief §12.1 machine; GH-35 writes PROPOSED and EXPIRED only.
+# Every state of the brief §12.1 machine; GH-36 moves them (app.orders.confirmation).
 PROPOSAL_STATES = (
     "PROPOSED",
     "AWAITING_BIOMETRIC",
@@ -135,3 +137,44 @@ class ProposalItem(Base):
     unit_price_minor: Mapped[int] = mapped_column(Integer)
     variant_version: Mapped[int] = mapped_column(Integer)
     stock_at_proposal: Mapped[int] = mapped_column(Integer)
+
+
+class OrderConfirmation(Base):
+    """The confirmation audit record (GH-36 A6; brief §7, §12.3, §12.5): one per
+    proposal, made at its first evaluated utterance or screen tap. Every evaluated
+    utterance is appended to `voice_transcripts` as `{text, classification, at}`;
+    the assertion columns stay NULL until the Face ID step verifies."""
+
+    __tablename__ = "order_confirmations"
+    __table_args__ = (
+        CheckConstraint("path IN ('voice', 'screen_fallback')", name="path"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    # Unique: one row per proposal; it also serves the foreign key.
+    proposal_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("order_proposals.id", ondelete="CASCADE"), unique=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    voice_transcripts: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb")
+    )
+    path: Mapped[str] = mapped_column(Text)
+    webauthn_credential_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("webauthn_credentials.id", ondelete="SET NULL"),
+        index=True,
+    )
+    webauthn_challenge: Mapped[bytes | None] = mapped_column(LargeBinary)
+    authenticator_data: Mapped[bytes | None] = mapped_column(LargeBinary)
+    client_data_json: Mapped[bytes | None] = mapped_column(LargeBinary)
+    signature: Mapped[bytes | None] = mapped_column(LargeBinary)
+    user_verified: Mapped[bool | None] = mapped_column(Boolean)
+    ip: Mapped[str | None] = mapped_column(Text)
+    user_agent: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
