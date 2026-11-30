@@ -565,3 +565,116 @@ async def test_the_stub_is_a_provider() -> None:
         TOOLS,
         MAX_TOKENS,
     )
+
+
+# --- GH-21 A3: structured output and tool_choice, sent only when given -------------
+
+REPLY_FORMAT_EXAMPLE = {
+    "type": "json_schema",
+    "schema": {
+        "type": "object",
+        "properties": {"speech": {"type": "string"}},
+        "required": ["speech"],
+        "additionalProperties": False,
+    },
+}
+
+
+async def test_output_format_and_tool_choice_sent_when_given() -> None:
+    """tool-use.md "Using Both Together": `output_config={"format": …}` next to
+    `tools`; tool-use-concepts.md "Tool Choice Options": `{"type": "none"}`."""
+    events, final = tool_use_script()
+    client = fake_client(events, final)
+
+    async for _ in provider_with(client).stream(
+        system=SYSTEM,
+        messages=MESSAGES,
+        tools=TOOLS,
+        max_tokens=MAX_TOKENS,
+        output_format=REPLY_FORMAT_EXAMPLE,
+        tool_choice={"type": "none"},
+    ):
+        pass
+
+    assert client.messages.requests == [
+        {
+            "model": LLM_MODEL,
+            "max_tokens": 4096,
+            "system": SYSTEM,
+            "messages": MESSAGES,
+            "tools": TOOLS,
+            "output_config": {"format": REPLY_FORMAT_EXAMPLE},
+            "tool_choice": {"type": "none"},
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    ("output_format", "tool_choice", "extra"),
+    [
+        (
+            REPLY_FORMAT_EXAMPLE,
+            None,
+            {"output_config": {"format": REPLY_FORMAT_EXAMPLE}},
+        ),
+        (None, {"type": "none"}, {"tool_choice": {"type": "none"}}),
+        (None, None, {}),
+    ],
+    ids=["format-only", "tool-choice-only", "neither"],
+)
+async def test_each_key_only_when_given(
+    output_format: dict[str, Any] | None,
+    tool_choice: dict[str, Any] | None,
+    extra: dict[str, Any],
+) -> None:
+    events, final = tool_use_script()
+    client = fake_client(events, final)
+
+    async for _ in provider_with(client).stream(
+        system=SYSTEM,
+        messages=MESSAGES,
+        tools=TOOLS,
+        max_tokens=MAX_TOKENS,
+        output_format=output_format,
+        tool_choice=tool_choice,
+    ):
+        pass
+
+    [request] = client.messages.requests
+    assert request == {
+        "model": LLM_MODEL,
+        "max_tokens": 4096,
+        "system": SYSTEM,
+        "messages": MESSAGES,
+        "tools": TOOLS,
+        **extra,
+    }
+
+
+async def test_the_stub_records_format_and_tool_choice() -> None:
+    result = LlmResult(
+        content=[TEXT],
+        text="Bună ziua",
+        tool_calls=[],
+        stop_reason="end_turn",
+        refusal_category=None,
+        input_tokens=10,
+        output_tokens=3,
+    )
+    stub = StubLlmProvider([result])
+
+    async for _ in stub.stream(
+        system=SYSTEM,
+        messages=MESSAGES,
+        tools=TOOLS,
+        max_tokens=MAX_TOKENS,
+        output_format=REPLY_FORMAT_EXAMPLE,
+        tool_choice={"type": "none"},
+    ):
+        pass
+    await collect(stub)  # a call without them records None
+
+    first, second = stub.calls
+    assert first.output_format == REPLY_FORMAT_EXAMPLE
+    assert first.tool_choice == {"type": "none"}
+    assert (second.output_format, second.tool_choice) == (None, None)

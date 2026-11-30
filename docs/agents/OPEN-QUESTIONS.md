@@ -29,6 +29,7 @@ Q-001 to Q-006 are the brief's OQ-01 to OQ-06 (`shopy_brief.md` §22), in order.
 - Q-016 · How should the attribute values the seed schema keeps as text become typed? · _answered_
 - Q-017 · When orders or carts reference a variant, does DELETE become archive, or 409?
 - Q-018 · Who owns the 90-day message purge?
+- Q-019 · How does the client get a product image's bytes?
 
 ---
 
@@ -138,3 +139,9 @@ Q-001 to Q-006 are the brief's OQ-01 to OQ-06 (`shopy_brief.md` §22), in order.
 - **Blocks:** D-020's 90-day retention of `messages`. GH-20 (P3a) creates `conversations` and `messages` but no purge (GH-20 gate A N6, 2026-11-29); no ticket holds it yet.
 - **Who answers:** the developer, when the P6 tickets are written
 - **Proposed answer:** a daily purge in the worker deletes `messages` older than 90 days, under the P6 admin conversations ticket.
+
+## Q-019 · How does the client get a product image's bytes?
+- **Status:** open
+- **Blocks:** showing product images in the app. GH-21 gate A B7 (a), 2026-11-29: `GET /products/{id}/images` and `ui.show_images` return `{product_id, images: [{id, alt_text, position}]}` with no URL; the api has no storage client and images have only a `storage_key`. Tied to Q-001 (the seed has 0 images).
+- **Who answers:** the developer, when Q-001 is answered
+- **Proposed answer:** presigned GET URLs from MinIO/R2 behind a storage provider interface (PATTERN-012), or an api proxy route `GET /products/{id}/images/{image_id}` that streams the bytes (GH-21 gate A, options B7 (b) and (c)).

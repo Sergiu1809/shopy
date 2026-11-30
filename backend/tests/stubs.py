@@ -79,6 +79,8 @@ class LlmCall:
     messages: list[Any]
     tools: list[Any]
     max_tokens: int
+    output_format: Any = None  # GH-21 A3: None when the caller did not send one
+    tool_choice: Any = None
 
 
 class StubLlmProvider:
@@ -113,8 +115,19 @@ class StubLlmProvider:
         messages: Sequence[Mapping[str, Any]],
         tools: Sequence[Mapping[str, Any]],
         max_tokens: int,
+        output_format: Mapping[str, Any] | None = None,
+        tool_choice: Mapping[str, Any] | None = None,
     ) -> AsyncIterator[Any]:
-        self.calls.append(LlmCall(system, list(messages), list(tools), max_tokens))
+        self.calls.append(
+            LlmCall(
+                system,
+                list(messages),
+                list(tools),
+                max_tokens,
+                output_format=output_format,
+                tool_choice=tool_choice,
+            )
+        )
         turn = self.turns[min(len(self.calls), len(self.turns)) - 1]
         return self._play(turn)
 

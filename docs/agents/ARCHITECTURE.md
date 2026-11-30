@@ -26,7 +26,10 @@
 > (GH-20, 2026-11-29): revision `0004` (`conversations`, `messages`; LLM ledger
 > operations), `backend/app/agent/` (`llm.py` Anthropic provider, `metered.py` caps and
 > ledger rows, `texts.py`, `tools.py` the six read tools), `product_info_chunks` in
-> `backend/app/search/`, `GET/PUT /me/preferences`. No LLM caller yet (GH-21). Everything else on
+> `backend/app/search/`, `GET/PUT /me/preferences`. P3b agent turn (GH-21 core,
+> 2026-11-29): `reply.py`, `guard.py`, `prompt.py`, `orchestrator.py` (`run_turn`) in
+> `backend/app/agent/`, shipping constants in `backend/app/orders/pricing.py`; no
+> caller yet (the WebSocket is GH-26, the evals GH-27). Everything else on
 > this page is still the target from `shopy_brief.md` §5–§6, §11, §12. Update it as
 > each phase lands.
 
@@ -67,8 +70,8 @@ holds everything. Locally all runs in Docker Compose; production is Railway or F
 | api | `backend/app/` | REST, WebSocket, Stripe webhook, agent, search, orders; `main.py` (lifespan, CORS, routers), `errors.py` (C-001 envelope) | db, all external services |
 | routers | `backend/app/api/` | REST routers: `auth.py`, `me.py`, `admin.py` (router-level admin dependency; products, variants, reindex and index status) | auth, schemas, db |
 | schemas | `backend/app/schemas/` | Pydantic request and response bodies (PATTERN-006) | — |
-| agent | `backend/app/agent/` | built (GH-20): `llm.py` (`LlmProvider`, Anthropic streaming provider keeping every content block), `metered.py` (`check_utterance_caps`, `metered_llm_stream`: config and cap checks, two ledger rows per call), `texts.py` (fixed texts), `tools.py` (C-003: six read tools, quoted-data results); to come: orchestrator, prompts, output guard (GH-21), confirmation classifier (P4) | LLM, search, usage |
-| orders | `backend/app/orders/` | state machine, proposals, pricing | db, payments, mail |
+| agent | `backend/app/agent/` | built (GH-20): `llm.py` (`LlmProvider`, Anthropic streaming provider keeping every content block), `metered.py` (`check_utterance_caps`, `metered_llm_stream`: config and cap checks, two ledger rows per call), `texts.py` (fixed texts), `tools.py` (C-003: six read tools, quoted-data results); built (GH-21): `reply.py` (`REPLY_FORMAT`, `AgentReply`: the structured final message), `guard.py` (pure output guard: ids, names and brands, amounts, stock), `prompt.py` (`SYSTEM_PROMPT`), `orchestrator.py` (`AgentSession`, `run_turn`: the bounded tool loop yielding turn events); to come: confirmation classifier (P4) | LLM, search, usage |
+| orders | `backend/app/orders/` | built (GH-21): `pricing.py` (shipping fee and free-shipping threshold in bani); to come: state machine, proposals (P4) | db, payments, mail |
 | search | `backend/app/search/` | `hybrid_search` (no route; used by the P3 tools): `schemas.py` (`SearchQuery` input, `ProductHit` output), `embedding.py` (query normalization, per-session `QueryEmbeddingCache`, cost gate and ledger row), `service.py` (full-text and vector arms, RRF k = 60, filters, grouping, live variants), `product_info.py` (`product_info_chunks`: RRF inside one product) | db, embeddings, usage |
 | indexing | `backend/app/indexing/` | `outbox.py` (enqueue one source or a full reindex, in the caller's transaction), `chunking.py` (pure chunk text rules and `content_hash`), `embeddings.py` (provider interface, OpenAI provider, vector checks), `status.py` (admin index status over products, chunks and outbox rows) | db, OpenAI embeddings |
 | voice | `backend/app/voice/` | STT, TTS, sentence splitter, number normalizer | OpenAI, Azure |
@@ -110,6 +113,14 @@ holds everything. Locally all runs in Docker Compose; production is Railway or F
 2. The global daily cap: reached → `LimitReached` with the fixed limit text; no call, no row. The per-user message cap is checked once per utterance (`check_utterance_caps`), not here.
 3. One streaming call: text deltas as they arrive, then the result.
 4. Two `usage_ledger` rows (`llm_input`, `llm_output`) committed in their own session before the result is yielded; on an error or an early close, from the last usage report (none reported: no rows). Never two pairs.
+
+**Agent turn** (GH-21; D-010, D-018, C-003, PATTERN-004; `app/agent/orchestrator.py`)
+1. `run_turn(session, utterance, turn_id=…, llm=…)`: messages = the session's earlier turns as plain text (user text, the text sent) + the utterance as a user message; the system prompt is a constant.
+2. Each LLM call is a metered call with the same `SYSTEM_PROMPT`, `TOOLS` and `REPLY_FORMAT` (`output_config.format`); text deltas are dropped. The turn is append-only: assistant content goes back unchanged (thinking included), all tool results of a response in one user message (PATTERN-022).
+3. Tool rounds: each `tool_use` block counts; up to 6 run in order (a `ToolRan` event each; product ids and folded results join the session's knowledge; prices and stock join this turn's facts; successful `show_images` are queued); calls beyond 6 get a `tool_call_limit` error; with 6 spent the next call keeps the tools under `tool_choice: none`.
+4. A final attempt: `stop_reason` `refusal` (any call) or `refused: true` → the fixed refusal text; `max_tokens`, a `tool_use`, invalid JSON or schema → a violation; otherwise the guard (`guard.check_reply`) against the session's known ids and texts, the store catalog read fresh, this turn's prices and stock and the shipping constants.
+5. A violation: WARNING log each, one regeneration with English feedback (tools still allowed within the budget); a second → ERROR log and the safe reply. At most 8 LLM calls per turn.
+6. Events after the guard: `Speech`, then (only for a guarded reply) `ShowProducts` and the queued `ShowImages`, then `TurnEnd("completed")`; or `TurnEnd("limit")` (`LimitReached`, `CostCapReached`) or `TurnEnd("error")` (configuration, LLM, search or embedding error, logged). History grows only on a completed turn. Caps per utterance and message rows are the caller's (GH-26).
 
 ## State and storage
 | What | Where | Owner | Notes |

@@ -9,7 +9,7 @@ its value.
 """
 
 import os
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -96,8 +96,10 @@ async def metered_llm_stream(
     system: str,
     messages: Sequence[Mapping[str, Any]],
     tools: Sequence[Mapping[str, Any]],
+    output_format: Mapping[str, Any] | None = None,
+    tool_choice: Mapping[str, Any] | None = None,
     env: Mapping[str, str] = os.environ,
-) -> AsyncIterator[TextDelta | LlmResult | LimitReached]:
+) -> AsyncGenerator[TextDelta | LlmResult | LimitReached, None]:
     """One LLM call behind the caps: text deltas, then the result; or `LimitReached`.
 
     The two ledger rows are committed before the result is yielded, from its usage.
@@ -105,6 +107,7 @@ async def metered_llm_stream(
     last usage report, then the error goes on as it came; nothing reported (the call
     failed before it started) means no rows. Never two pairs. A started call is
     always recorded, so concurrent turns can pass the cap together (N2).
+    `output_format` and `tool_choice` go to the provider as given (GH-21 A3).
 
     Consume it with `contextlib.aclosing(...)`, so an early exit records at once. The
     rows are written in `finally`: a second cancellation while they are written
@@ -133,7 +136,12 @@ async def metered_llm_stream(
                 )
 
     items = provider.stream(
-        system=system, messages=messages, tools=tools, max_tokens=MAX_TOKENS
+        system=system,
+        messages=messages,
+        tools=tools,
+        max_tokens=MAX_TOKENS,
+        output_format=output_format,
+        tool_choice=tool_choice,
     )
     last_report: UsageReport | None = None
     recorded = False

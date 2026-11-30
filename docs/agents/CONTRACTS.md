@@ -45,11 +45,10 @@ the producer's `path:line` once it is written.
 - **Status:** approved
 - **Interface:** LLM tool definitions; source of truth `backend/app/agent/tools.py`.
 - **Consumers:** the LLM (Claude Haiku) through the orchestrator; evals in `evals/`.
-- **Shape:** the tools in brief §10.2: `search_products`, `get_product`, `get_reviews`, `search_product_info`, `get_policy`, `show_images`, `add_to_cart`, `update_cart_item`, `remove_from_cart`, `view_cart`, `get_checkout_profile`, `create_order_proposal`, `submit_confirmation_utterance`, `get_order_status`, `create_cancellation_proposal`, `open_screen`. Final message: `{speech, product_refs, ui}` (brief §10.3).
-- **Rules:** parameters are IDs, quantities, enums and free-text queries (PATTERN-002), never a price, total or stock value; the only price-valued argument is `search_products.filters.max_price_minor` (GH-20 B4); no tool places or cancels an order; max 6 tool calls per turn.
-- **Evidence:** `backend/app/agent/tools.py` (`TOOLS`: the six read tools of GH-20, strict argument models, `run_tool`, quoted-data envelope); the other tools and the final message: `shopy_brief.md` §10.1–§10.3 (not built yet)
+- **Shape:** the tools in brief §10.2: `search_products`, `get_product`, `get_reviews`, `search_product_info`, `get_policy`, `show_images`, `add_to_cart`, `update_cart_item`, `remove_from_cart`, `view_cart`, `get_checkout_profile`, `create_order_proposal`, `submit_confirmation_utterance`, `get_order_status`, `create_cancellation_proposal`, `open_screen`. Final message: `{speech, product_refs, ui, refused}` (brief §10.3; GH-21 B2), sent as structured output (`output_config.format`, schema `REPLY_FORMAT`) and parsed by `AgentReply` in `backend/app/agent/reply.py`: `speech` 1–1000 characters; `product_refs` integer ids; `ui` at most one `{type: "show_products", product_ids}` with 1–3 ids; `refused` optional bool, default false — when true the orchestrator sends the fixed refusal text (PATTERN-005).
+- **Rules:** parameters are IDs, quantities, enums and free-text queries (PATTERN-002), never a price, total or stock value; the only price-valued argument is `search_products.filters.max_price_minor` (GH-20 B4); no tool places or cancels an order; max 6 tool calls per turn: each `tool_use` block counts, parallel calls included; calls beyond the bound get a `tool_error` and the turn ends with one call under `tool_choice: none` (GH-21 B5).
+- **Evidence:** `backend/app/agent/tools.py` (`TOOLS`: the six read tools of GH-20, strict argument models, `run_tool`, quoted-data envelope); `backend/app/agent/reply.py` (`REPLY_FORMAT`, `AgentReply`, `parse_reply`: the final message, GH-21); `backend/app/agent/orchestrator.py` (`run_turn`: the 6-call bound, `tool_call_limit` errors, the last call under `tool_choice: none`, GH-21); the cart, checkout and order tools: `shopy_brief.md` §10.1–§10.2 (not built yet)
 - **Source:** user (project brief) · confidence high
-- **Confirmed:** 2026-11-29
 
 ### C-004 · Stripe webhook handling
 - **Status:** approved
@@ -77,10 +76,9 @@ _None: no other repo._
 
 ### Anthropic · Messages API with tool use
 - **Interface:** Messages API, streaming, tool use; model from `LLM_MODEL` (`claude-haiku-5-5`).
-- **We rely on:** tool calls, streamed text, token usage for the cost ledger.
-- **Known quirks:** output can invent numbers or products; the output guard handles it (D-010).
-- **Evidence:** `backend/app/agent/llm.py` (`AnthropicLlmProvider`: `anthropic` 2.x streaming, content blocks kept as sent, usage from `message_start`/`message_delta`, refusal reported, SDK errors reduced to class and status), `backend/app/agent/metered.py` (ledger rows `llm_input`/`llm_output`)
-- **Confirmed:** 2026-11-29
+- **We rely on:** tool calls; structured outputs alongside tools (`output_config.format` with a JSON schema: the final reply is one JSON text block); `tool_choice: {"type": "none"}` (tools kept in the request, none called) once the tool budget is spent; the `refusal` stop reason (`stop_reason: "refusal"`, HTTP 200, with `stop_details.category`); streamed text; token usage for the cost ledger.
+- **Known quirks:** output can invent numbers or products; the output guard handles it (D-010). Haiku 5.5 thinks by default (adaptive) and rejects (400) a replayed thinking block after any change to `system`, `tools` or earlier `messages`; the check is enforced by default for accounts created on or after 2026-08-31, and on older accounts only for requests that set `thinking.block_binding.prefix_mismatch_behavior` (bundled claude-api `shared/model-migration.md`, "Migrating to Claude Haiku 5.5", breaking change 5). Either way a turn stays append-only, thinking blocks sent back unchanged (PATTERN-022). Thinking counts toward `max_tokens`, so a reply can stop on `max_tokens` after thinking and before any text.
+- **Evidence:** `backend/app/agent/llm.py` (`AnthropicLlmProvider`: request keys `model`, `max_tokens`, `system`, `messages`, `tools`, `output_config.format` and `tool_choice` only when given, no thinking or sampling settings; `anthropic` 2.x streaming, content blocks kept as sent, usage from `message_start`/`message_delta`, refusal reported, SDK errors reduced to class and status), `backend/app/agent/reply.py` (`REPLY_FORMAT`), `backend/app/agent/orchestrator.py` (same system, tools and format on every call; append-only turn; `tool_choice: none` after the budget; refusal and `max_tokens` handling), `backend/app/agent/metered.py` (ledger rows `llm_input`/`llm_output`)
 
 ### OpenAI · transcription and embeddings
 - **Interface:** transcription API with `language=ro` (model from `STT_MODEL`, Q-004); embeddings `text-embedding-3-small` (1536 dimensions, `EMBEDDING_MODEL`).
