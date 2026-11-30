@@ -166,6 +166,9 @@ class StubPaymentsProvider:
         self.intent_status = "succeeded"
         self.decline = False
         self.payment_intents: dict[str, PaymentIntentInfo] = {}  # by idempotency key
+        # GH-38: refunds by idempotency key; `refund_error` is raised after recording.
+        self.refunds: dict[str, Any] = {}
+        self.refund_error: BaseException | None = None
         self._customers = 0
         self._intents = 0
         self._cards = 0
@@ -255,6 +258,29 @@ class StubPaymentsProvider:
                 id=f"pi_test{n}", status=self.intent_status, client_secret=secret
             )
         return self.payment_intents[idempotency_key]
+
+    async def create_refund(
+        self, *, payment_intent_id: str, idempotency_key: str, order_id: int
+    ) -> Any:
+        """GH-38: the same key returns the same refund, as Stripe does."""
+        from app.payments import RefundInfo
+
+        self._record(
+            "create_refund",
+            {
+                "payment_intent_id": payment_intent_id,
+                "idempotency_key": idempotency_key,
+                "order_id": order_id,
+            },
+        )
+        if self.refund_error is not None:
+            raise self.refund_error
+        if idempotency_key not in self.refunds:
+            n = len(self.refunds) + 1
+            self.refunds[idempotency_key] = RefundInfo(
+                id=f"re_test{n}", status="succeeded"
+            )
+        return self.refunds[idempotency_key]
 
 
 # --- GH-37: mail (PATTERN-012) --------------------------------------------------------

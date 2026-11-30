@@ -79,7 +79,7 @@ def test_upgrade_head_creates_all_tables(
 
     assert public_tables(fresh_db_url) == TABLES | {"alembic_version"}
     versions = fetch(fresh_db_url, "SELECT version_num FROM alembic_version")
-    assert [row.version_num for row in versions] == ["0009"]
+    assert [row.version_num for row in versions] == ["0010"]
 
 
 def test_upgrade_creates_extensions(
