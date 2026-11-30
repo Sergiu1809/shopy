@@ -26,7 +26,7 @@ P4 Checkout ticket. Ticket: https://github.com/Sergiu1809/shopy/issues/36
 - **Ownership:** integration owner: conductor · one builder
 
 ## Resume here ⏯
-Planner running (fast lane). Next: gate B.
+Gate B approved 2026-12-01 (all recommended, D-021 amendment). Builder running.
 
 ## Summary of work so far
 - 2026-12-01 — branch, draft PR, planner started.
