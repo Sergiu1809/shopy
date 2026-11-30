@@ -62,12 +62,12 @@
 ## D-021 · Language split: Romanian voice, English everything else
 - **Status:** approved
 - **Date:** 2026-11-17
-- **Rule:** Voice input, TTS output and the assistant's spoken and written replies are Romanian. UI labels, admin panel, code, comments, docs and commit messages are English.
+- **Rule:** Voice input, TTS output and the assistant's spoken and written replies are Romanian. Emails to customers (the order confirmation, GH-37) are Romanian too, with amounts in lei. UI labels, admin panel, code, comments, docs and commit messages are English.
 - **Why:** The users speak Romanian; the codebase stays readable in English.
 - **Rejected:** none stated
-- **Evidence:** shopy_brief.md §1, §20
-- **Source:** user (project brief §20) · confidence high
-- **Confirmed:** 2026-11-18
+- **Evidence:** shopy_brief.md §1, §20; customer emails: the developer at GH-37 gate B (2026-12-01), `backend/app/agent/texts.py` (`ORDER_EMAIL_*`)
+- **Source:** user (project brief §20; customer emails: the developer, GH-37 gate B) · confidence high
+- **Confirmed:** 2026-12-01
 
 ## D-024 · Primary keys are bigint identity
 - **Status:** approved

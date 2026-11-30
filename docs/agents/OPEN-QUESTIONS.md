@@ -41,7 +41,7 @@ Q-001 to Q-006 are the brief's OQ-01 to OQ-06 (`shopy_brief.md` §22), in order.
 
 ## Q-002 · What is the store-wide delivery estimate?
 - **Status:** open
-- **Blocks:** the final shipping policy text and the confirmation email; stored in `store_policies` and config, never in prompts.
+- **Blocks:** the final shipping policy text and the confirmation email; stored in `store_policies` and config, never in prompts. Also `DELIVERY_ESTIMATE` in `backend/app/orders/placing.py` ("2–4 zile lucrătoare", GH-37: the email, the order view and `get_order_status`), provisional until answered.
 - **Who answers:** the developer
 - **Proposed answer:** placeholder "2 to 4 business days" until answered (brief §8).
 

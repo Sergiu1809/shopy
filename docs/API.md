@@ -373,10 +373,43 @@ Only in `AWAITING_BIOMETRIC`. Stores a single-use challenge = SHA-256(proposal h
 Body: the `AuthenticationResponseJSON` of `navigator.credentials.get()` (`id`, `rawId`,
 `type`, `response {clientDataJSON, authenticatorData, signature, userHandle?}`,
 `authenticatorAttachment?`, `clientExtensionResults?`). The challenge is spent before
-it is checked. On success the assertion is stored in `order_confirmations` and:
+it is checked. On success the assertion is stored in `order_confirmations`, the order
+is written (status `PLACING`, the stock taken) and, after that commit, its Stripe
+PaymentIntent is created (key: the proposal id; currency `ron`):
 
 ```json
-{"proposal_id": 7, "status": "PLACING"}
+{"proposal_id": 7, "status": "PLACING", "order_id": 12, "payment": {"status": "succeeded"}}
+```
+
+The card needs 3-D Secure: `"payment": {"status": "requires_action", "client_secret":
+"pi_…_secret_…"}` (the client finishes it with Stripe.js). Declined:
+`{"proposal_id": 7, "status": "PAYMENT_FAILED", "order_id": 12, "payment": {"status":
+"declined"}}`, the stock given back and `order.payment_failed` pushed. The order
+becomes `PLACED` when the `payment_intent.succeeded` webhook arrives. Errors besides
+the ones above: `503 payments_unavailable` (no payments provider; checked before the
+challenge is spent), `502 payments_error` (Stripe failed otherwise; the order stays
+`PLACING`).
+
+## Orders
+
+### `GET /me/orders`
+The caller's orders, newest first:
+
+```json
+[{"id": 12, "status": "PLACED", "total_minor": 64998, "created_at": "2026-12-01T10:00:00Z", "placed_at": "2026-12-01T10:00:03Z"}]
+```
+
+### `GET /me/orders/{id}`
+One of the caller's orders (another user's: `404 not_found`):
+
+```json
+{"id": 12, "status": "PLACED",
+ "items": [{"variant_id": 3, "name": "Hanorac Nike Club", "quantity": 2, "unit_price_minor": 24999}],
+ "subtotal_minor": 49998, "shipping_minor": 0, "total_minor": 49998,
+ "address": {"label": "Acasă", "full_name": "Ana Popescu", "phone": "+40712345678", "street": "Str. Lalelelor 5", "city": "Cluj-Napoca", "county": "Cluj", "postal_code": "400001"},
+ "payment_method": {"brand": "visa", "last4": "4242"},
+ "delivery_estimate": "2–4 zile lucrătoare",
+ "created_at": "2026-12-01T10:00:00Z", "placed_at": "2026-12-01T10:00:03Z"}
 ```
 
 ## Products
@@ -800,6 +833,14 @@ asta…") is a delta without `ui.*` events. Every turn ends with exactly one
 | `turn_in_progress` | `A turn is already in progress.` | an utterance while a turn runs (with its `turn_id`) |
 | `assistant_unavailable` | `The assistant is unavailable right now.` | the LLM, search or embeddings failed or are not configured; followed by `agent.turn.done` with `status: "error"` |
 
+### Order events
+Sent outside any turn (no `turn_id`) to every open session of the order's owner:
+
+```json
+{"type": "order.placed", "v": 1, "order_id": 12, "status": "PLACED", "total_minor": 64998}
+{"type": "order.payment_failed", "v": 1, "order_id": 12}
+```
+
 ### Turns and storage
 - Each utterance is checked against the daily limits first (the customer's message
   count and the store's daily cost). At a limit: `limit.reached`, then
@@ -818,8 +859,12 @@ asta…") is a delta without `ui.*` events. Every turn ends with exactly one
 ### `POST /webhooks/stripe`
 Called by Stripe; no token. The `Stripe-Signature` header is checked over the raw
 body with `STRIPE_WEBHOOK_SECRET` (C-004). A verified event answers `200 OK`
-`{"received": true}`; no event type is acted on yet (PaymentIntent events arrive
-with P4d). Missing, invalid or too old signatures (over 300 s) and unparsable
+`{"received": true}`. `payment_intent.succeeded` places the order named in its
+`metadata.order_id` (only while it is `PLACING`), pushes `order.placed` and sends
+the Romanian confirmation email once (a failed send answers `500 mail_error`, so
+Stripe delivers again); `payment_intent.payment_failed` moves it to `PAYMENT_FAILED`
+and gives the stock back. Replays, unknown orders and other event types change
+nothing. Missing, invalid or too old signatures (over 300 s) and unparsable
 bodies: `400 invalid_signature`. Without the secret on the server:
 `503 webhooks_unavailable`.
 
