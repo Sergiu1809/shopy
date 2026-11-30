@@ -8,7 +8,7 @@ title: "P4d: Confirmation: classifier, state machine and the Face ID step"
 status: in-progress
 lane: fast
 branch: feat/confirmation-GH-36
-pr:
+pr: https://github.com/Sergiu1809/shopy/pull/46
 design_refs: []
 summary: "P4d: Confirmation: classifier, state machine and the Face ID step"
 created: 2026-12-01 09:00
