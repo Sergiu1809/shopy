@@ -15,6 +15,8 @@ import stripe
 
 from app.payments import (
     CardInfo,
+    PaymentDeclined,
+    PaymentIntentInfo,
     PaymentsError,
     SetupIntentCard,
     SetupIntentInfo,
@@ -66,6 +68,7 @@ class FakeClient:
         self.customers = FakeService(self, "customers")
         self.setup_intents = FakeService(self, "setup_intents")
         self.payment_methods = FakeService(self, "payment_methods")
+        self.payment_intents = FakeService(self, "payment_intents")  # GH-37
 
 
 @pytest.fixture
@@ -243,3 +246,77 @@ def test_real_client_is_guarded() -> None:
         StripePaymentsProvider(api_key=KEY)
     with pytest.raises(pytest.fail.Exception, match="real Stripe client"):
         stripe.StripeClient(KEY)
+
+
+# --- GH-37: the PaymentIntent ---------------------------------------------------------
+
+
+def pi_object(status: str) -> stripe.PaymentIntent:
+    return stripe.PaymentIntent.construct_from(
+        {
+            "id": "pi_1",
+            "object": "payment_intent",
+            "status": status,
+            "client_secret": "pi_1_secret_x",
+        },
+        KEY,
+    )
+
+
+async def pay(provider: StripePaymentsProvider) -> PaymentIntentInfo:
+    return await provider.create_payment_intent(
+        amount_minor=64998,
+        customer_id="cus_1",
+        payment_method_id="pm_1",
+        idempotency_key="17",
+        order_id=5,
+        proposal_id=17,
+    )
+
+
+async def test_create_payment_intent(
+    fake: FakeClient, provider: StripePaymentsProvider
+) -> None:
+    fake.results["payment_intents.create"] = pi_object("succeeded")
+
+    result = await pay(provider)
+
+    assert result == PaymentIntentInfo(
+        id="pi_1", status="succeeded", client_secret=None
+    )
+    [(name, args, kwargs)] = fake.calls
+    assert name == "payment_intents.create"
+    assert kwargs["params"] == {
+        "amount": 64998,
+        "currency": "ron",
+        "customer": "cus_1",
+        "payment_method": "pm_1",
+        "confirm": True,
+        "automatic_payment_methods": {"enabled": True, "allow_redirects": "never"},
+        "metadata": {"order_id": "5", "proposal_id": "17"},
+    }
+    assert "off_session" not in kwargs["params"]
+    assert kwargs["options"] == {"idempotency_key": "17"}
+
+
+async def test_3ds_keeps_the_client_secret(
+    fake: FakeClient, provider: StripePaymentsProvider
+) -> None:
+    fake.results["payment_intents.create"] = pi_object("requires_action")
+
+    result = await pay(provider)
+
+    assert result.client_secret == "pi_1_secret_x"
+
+
+async def test_card_error_is_a_decline(
+    fake: FakeClient, provider: StripePaymentsProvider
+) -> None:
+    fake.fail_with = stripe.CardError(  # type: ignore[no-untyped-call]
+        "Your card was declined. pi_secret_leak", None, "card_declined"
+    )
+
+    with pytest.raises(PaymentDeclined) as caught:
+        await pay(provider)
+
+    assert "leak" not in str(caught.value)
