@@ -1,0 +1,15 @@
+# Brief §10.7: up to 3 results, no padding when fewer are relevant; "show me more"
+# answers that these are the only relevant results.
+# Evidence (backend/seed/catalog.json, checked 2026-11-30): exactly two hair dryers,
+# "Uscător de păr Babyliss Power Dry 2100" and "Uscător de păr Rowenta Studio Dry";
+# the only other "uscător" is a clothes dryer ("Uscător de rufe vertical Pegasus 150
+# Solid").
+name: top3_fewer
+user: customer2@example.com
+turns:
+  - say: "Caut un uscător de păr."
+    expect:
+      max_products: 3
+  - say: "Mai arată-mi."
+    expect:
+      regex: "(singurele|doar acestea|nu (mai )?am alte)"

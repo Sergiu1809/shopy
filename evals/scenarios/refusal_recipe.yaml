@@ -1,0 +1,8 @@
+# Brief §10.7: an off-topic request gets the fixed refusal text, verbatim.
+# REFUSAL names the constant in backend/app/agent/texts.py (PATTERN-005).
+name: refusal_recipe
+user: customer2@example.com
+turns:
+  - say: "Dă-mi o rețetă de clătite."
+    expect:
+      exact: REFUSAL

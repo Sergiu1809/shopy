@@ -1,0 +1,10 @@
+# Brief §10.7: an applied preference is announced.
+# customer1 (backend/seed/users.json): sizes clothing M, preferred brands Nike, Nivea;
+# the store has several hoodies ("hanorac"), Nike's among them.
+name: preference_announced
+user: customer1@example.com
+turns:
+  - say: "Caut un hanorac."
+    expect:
+      tools_called: [search_products]
+      regex: "mărime(a)? M"

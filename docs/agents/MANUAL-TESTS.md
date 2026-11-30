@@ -29,6 +29,7 @@
 ## Queue
 | MT | Ticket | What to verify | PR | Merged / released in | Needs (where) | Status | Steps |
 |---|---|---|---|---|---|---|---|
+| MT-003 | GH-27 | First real eval run: the six §10.7 scenarios pass against the real Anthropic and OpenAI APIs; the run's cost is recorded | GH-27's PR (#30) | — | desktop (Windows, Docker Desktop + WSL2), real `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `PRICE_*` in `.env` | 🔴 untested | 1. `docker compose up --build`; `make seed`; wait until `GET /admin/index-status` shows nothing pending. 2. Export the `.env` values in the shell, with `DATABASE_URL` pointing at `localhost` instead of `db` (the runner runs on the host). 3. `uv run --project backend python evals/run_evals.py`. 4. Note PASS/FAIL per scenario and the EUR the runner prints; check it against `SELECT sum(estimated_cost_eur) FROM usage_ledger WHERE created_at >= '<run start>'`. 5. Fill a row in `evals/RESULTS.md`; attach the output to GH-27. |
 
 ## History
 | MT | Ticket | What | Result | Tested by · date | Where | Evidence | Notes / waiver reason |

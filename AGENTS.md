@@ -104,7 +104,8 @@ PREFIX=GH python3 .github/scripts/team-checks.py --branch <branch> --base main
 cd backend && uv run python -m seed.validate_catalog    # checks seed/catalog.json and seed/users.json (also in CI)
 make seed                                           # loads the demo store and accounts; needs SEED_* in .env, a built and migrated api (docker compose up --build); safe to rerun; a first run enqueues a full reindex
 make reindex                                        # enqueues every product, its reviews and every policy; the worker embeds what changed (needs OPENAI_API_KEY, EMBEDDING_MODEL, PRICE_OPENAI_EMBEDDING_EUR_PER_1M_TOKENS in .env)
-# Planned: python evals/run_evals.py (P3, manual only); screenshots: Q-009
+uv run --project backend python evals/run_evals.py         # manual only (MT-003), real keys; run on the host with DATABASE_URL pointing at localhost, not db
+# Planned: screenshots: Q-009
 ```
 
 ## 3. Layout

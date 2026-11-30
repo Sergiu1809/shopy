@@ -5,9 +5,9 @@ parent: GH-21
 covers: []
 delivered_in: GH-21
 title: "P3b-3: Assistant evals: YAML scenarios and a manual runner"
-status: not-started
+status: in-progress
 lane: full
-branch:
+branch: feat/assistant-evals-GH-27
 pr:
 design_refs: []
 summary: "sub-issue of GH-21; journal in docs/agents/tasks/GH-21/"
