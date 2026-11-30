@@ -1,5 +1,6 @@
 """The assistant's tools (GH-20 read tools; GH-35 cart, checkout profile and order
-proposal; C-003 source of truth; PATTERN-002, PATTERN-003, PATTERN-006, D-006, D-010).
+proposal; GH-36 the answer to a proposal; C-003 source of truth; PATTERN-002,
+PATTERN-003, PATTERN-006, D-006, D-010, D-011).
 
 `TOOLS` is what the LLM sees; `run_tool(name, arguments, ctx)` validates the
 arguments, then runs the tool. Arguments are IDs, enums, limits and the customer's
@@ -53,6 +54,7 @@ from app.orders.cart import (
     remove_item,
     update_item,
 )
+from app.orders.confirmation import ConfirmationError, submit_utterance
 from app.orders.proposals import create_proposal, proposal_view
 from app.schemas.catalog import CategorySlug, Count, Id, Text
 from app.search import (
@@ -150,6 +152,10 @@ class CreateOrderProposalArguments(_Arguments):
     payment_method_id: Id = Field(description="A card id from get_checkout_profile.")
 
 
+class SubmitConfirmationUtteranceArguments(_Arguments):
+    proposal_id: Id = Field(description="The id of the open order proposal.")
+
+
 _DESCRIPTIONS: dict[str, tuple[type[_Arguments], str]] = {
     "search_products": (
         SearchProductsArguments,
@@ -213,6 +219,13 @@ _DESCRIPTIONS: dict[str, tuple[type[_Arguments], str]] = {
         " customer chose. The app then reads the order summary to the customer and"
         " the turn ends.",
     ),
+    "submit_confirmation_utterance": (
+        SubmitConfirmationUtteranceArguments,
+        "Call it when the customer answers an open order proposal (yes, no, or"
+        " anything else). The server classifies the customer's own words and moves"
+        " the proposal; the app then tells the customer what happens and the turn"
+        " ends.",
+    ),
 }
 
 TOOLS: list[dict[str, Any]] = [
@@ -240,6 +253,9 @@ class ToolContext:
     env: Mapping[str, str]
     # The session's conversation: its cart (GH-35 A1); None in the eval runner (A5).
     conversation_id: int | None = None
+    # The current turn's utterance, set by `run_turn` (GH-36 A3): the confirmation
+    # tool classifies it; never a model argument.
+    utterance: str | None = None
 
 
 async def tool_context_for(
@@ -763,6 +779,39 @@ async def _create_order_proposal(
     return _quoted("order_proposal", view)
 
 
+async def _submit_confirmation_utterance(
+    arguments: SubmitConfirmationUtteranceArguments, ctx: ToolContext
+) -> ToolResult:
+    """GH-36: the customer's answer, classified on the server (D-011)."""
+    if ctx.utterance is None:
+        return _error("no_utterance", "No customer utterance in this turn.")
+    try:
+        async with ctx.sessionmaker() as session, session.begin():
+            outcome = await submit_utterance(
+                session,
+                user_id=ctx.user_id,
+                proposal_id=arguments.proposal_id,
+                text=ctx.utterance,
+                conversation_id=ctx.conversation_id,
+            )
+    except ConfirmationError as exc:
+        return _error(exc.code, exc.message)
+    data: dict[str, Any] = {
+        "proposal_id": outcome.proposal_id,
+        "classification": outcome.classification,
+        "status": outcome.status,
+        "event": outcome.event,
+        "speech": outcome.speech,
+    }
+    if outcome.event == "ambiguous":
+        data["ambiguous_count"] = outcome.ambiguous_count
+    if outcome.event == "confirmation_required":
+        data["expires_at"] = outcome.expires_at
+    if outcome.changes:
+        data["changes"] = outcome.changes
+    return _quoted("order_confirmation", data)
+
+
 Handler = Callable[[Any, ToolContext], Awaitable[ToolResult]]
 
 _HANDLERS: dict[str, Handler] = {
@@ -778,6 +827,7 @@ _HANDLERS: dict[str, Handler] = {
     "view_cart": _view_cart,
     "get_checkout_profile": _get_checkout_profile,
     "create_order_proposal": _create_order_proposal,
+    "submit_confirmation_utterance": _submit_confirmation_utterance,
 }
 _TOOLS: dict[str, tuple[type[_Arguments], Handler]] = {
     name: (model, _HANDLERS[name]) for name, (model, _) in _DESCRIPTIONS.items()

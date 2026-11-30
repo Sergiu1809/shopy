@@ -1,8 +1,10 @@
 """One error envelope for every error (C-001, PATTERN-006).
 
 `{"error": {"code": "...", "message": "...", "fields": [{"field", "message"}]}}`,
-with `fields` only for validation errors. The submitted input is never sent back
-(an unknown field is reported under its location, e.g. `body`, not its name):
+with `fields` only for validation errors; an `ApiError` may add named keys of its
+own (GH-36: `changes` on 409 `proposal_invalidated`). The submitted input is never
+sent back (an unknown field is reported under its location, e.g. `body`, not its
+name):
 validation errors keep pydantic's `msg` and drop its `input` and `ctx`.
 """
 
@@ -33,9 +35,11 @@ class ApiError(HTTPException):
         code: str,
         message: str,
         headers: Mapping[str, str] | None = None,
+        extra: Mapping[str, Any] | None = None,
     ) -> None:
         super().__init__(status_code, message, dict(headers) if headers else None)
         self.code = code
+        self.extra = dict(extra or {})
 
 
 def error_response(
@@ -45,8 +49,9 @@ def error_response(
     *,
     fields: list[dict[str, str]] | None = None,
     headers: Mapping[str, str] | None = None,
+    extra: Mapping[str, Any] | None = None,
 ) -> JSONResponse:
-    error: dict[str, Any] = {"code": code, "message": message}
+    error: dict[str, Any] = {**(extra or {}), "code": code, "message": message}
     if fields is not None:
         error["fields"] = fields
     return JSONResponse(
@@ -74,12 +79,16 @@ async def validation_error_handler(request: Request, exc: Exception) -> JSONResp
 
 async def http_error_handler(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, HTTPException)
+    extra: dict[str, Any] = {}
     if isinstance(exc, ApiError):
         code = exc.code
+        extra = exc.extra
     else:
         code = _CODES.get(exc.status_code, "http_error")
     message = exc.detail if isinstance(exc.detail, str) and exc.detail else code
-    return error_response(exc.status_code, code, message, headers=exc.headers)
+    return error_response(
+        exc.status_code, code, message, headers=exc.headers, extra=extra
+    )
 
 
 def install_error_handlers(app: FastAPI) -> None:

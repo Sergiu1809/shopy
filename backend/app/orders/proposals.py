@@ -6,10 +6,12 @@ in the caller's transaction: the caller's own address and card; each line's live
 price, version and stock (the variants held FOR SHARE until the end, so an admin
 edit waits); totals from the pricing module; `expires_at` = the creation second + 5
 minutes; status PROPOSED; the fixed Romanian summary; `proposal_hash` over the
-canonical snapshot (`snapshot`). Earlier proposals are left as they are (A6).
+canonical snapshot (`snapshot`). The open proposals of the same user and
+conversation become INVALIDATED in the same transaction (GH-36 A5).
 
-For GH-36: `recompute_hash` rebuilds the hash from the stored rows, `is_confirmable`
-and `expire_if_due` read the clock the caller passes.
+`TRANSITIONS` and `transition` are the brief §12.1 state machine: every status
+write goes through them (GH-36). `recompute_hash` rebuilds the hash from the stored
+rows, `is_confirmable` and `expire_if_due` read the clock the caller passes.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -32,6 +34,38 @@ from app.orders.cart import CartLine, CheckoutError, cart_id, cart_lines, line_d
 from app.orders.pricing import price
 
 PROPOSAL_TTL = timedelta(minutes=5)
+# The brief §12.1 moves (GH-36); a state without an entry is final.
+TRANSITIONS: dict[str, frozenset[str]] = {
+    "PROPOSED": frozenset(
+        {
+            "AWAITING_BIOMETRIC",
+            "PROPOSED",
+            "SCREEN_FALLBACK",
+            "CANCELLED",
+            "INVALIDATED",
+            "EXPIRED",
+        }
+    ),
+    "SCREEN_FALLBACK": frozenset(
+        {"AWAITING_BIOMETRIC", "CANCELLED", "INVALIDATED", "EXPIRED"}
+    ),
+    "AWAITING_BIOMETRIC": frozenset({"PLACING", "INVALIDATED", "EXPIRED"}),
+    "PLACING": frozenset({"PLACED", "PAYMENT_FAILED"}),
+}
+
+
+class InvalidTransition(Exception):
+    def __init__(self, old: str, new: str) -> None:
+        super().__init__(f"{old} -> {new} is not allowed")
+
+
+def transition(proposal: OrderProposal, new: str) -> None:
+    """Move `proposal` to `new`, or raise `InvalidTransition` and leave it as is."""
+    if new not in TRANSITIONS.get(proposal.status, frozenset()):
+        raise InvalidTransition(proposal.status, new)
+    proposal.status = new
+
+
 # States a proposal can still be confirmed from (brief §12.1).
 OPEN_STATES = frozenset({"PROPOSED", "SCREEN_FALLBACK", "AWAITING_BIOMETRIC"})
 ADDRESS_FIELDS = (
@@ -149,6 +183,22 @@ async def create_proposal(
             "insufficient_stock", "Not enough stock for an item in the cart."
         )
 
+    # A5: one open proposal per conversation; the earlier ones are invalidated.
+    earlier = await session.scalars(
+        select(OrderProposal)
+        .where(
+            OrderProposal.user_id == user_id,
+            OrderProposal.conversation_id.is_(None)
+            if conversation_id is None
+            else OrderProposal.conversation_id == conversation_id,
+            OrderProposal.status.in_(OPEN_STATES),
+        )
+        .order_by(OrderProposal.id)
+        .with_for_update()
+    )
+    for open_proposal in earlier:
+        transition(open_proposal, "INVALIDATED")
+
     created = (now or datetime.now(UTC)).replace(microsecond=0)
     expires = created + PROPOSAL_TTL
     totals = price((line.unit_price_minor, line.quantity) for line in lines)
@@ -235,7 +285,7 @@ async def expire_if_due(
     The caller holds the row (FOR UPDATE) and commits."""
     if proposal.status not in OPEN_STATES or now < proposal.expires_at:
         return False
-    proposal.status = "EXPIRED"
+    transition(proposal, "EXPIRED")
     await session.flush()
     return True
 

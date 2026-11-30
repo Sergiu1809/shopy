@@ -13,6 +13,7 @@ from app.api import (
     me,
     payment_methods,
     products,
+    proposals,
     webauthn,
     webhooks,
 )
@@ -65,6 +66,7 @@ app.include_router(products.router)
 app.include_router(assistant.router)
 app.include_router(webhooks.router)
 app.include_router(webauthn.router)
+app.include_router(proposals.router)
 
 
 @app.get("/health")

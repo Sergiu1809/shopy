@@ -23,7 +23,7 @@ from tests.checkout_data import Sessionmaker, add_address, add_card
 from tests.indexing_data import rows
 from tests.stubs import StubEmbeddingProvider, StubLlmProvider
 from tests.tool_data import Catalog, make_catalog, make_customer
-from tests.ws import TURN_ID, WsClient, make_runtime, open_session, utterance
+from tests.ws import TURN_ID, TURN_ID_2, WsClient, make_runtime, open_session, utterance
 
 
 @pytest.fixture
@@ -194,3 +194,84 @@ async def test_proposal_events(
         sm, "SELECT role, content FROM messages WHERE role = 'assistant'"
     )
     assert [r.content for r in stored] == [row.summary_text]
+
+
+# --- GH-36: the answer to an open proposal (C-002) ---------------------------------
+
+TURN_ID_3 = "2d8c5e3a-4b6f-4c7d-8e9f-1a2b3c4d5e6f"
+
+
+def answer() -> list[Any]:
+    return tool_round(("submit_confirmation_utterance", {"proposal_id": 1}))
+
+
+async def test_confirmation_events(
+    serve: Any, sm: Sessionmaker, catalog: Catalog, customer: dict[str, int]
+) -> None:
+    llm = StubLlmProvider(
+        tool_round(("add_to_cart", {"variant_id": catalog.lamp_black, "quantity": 1})),
+        tool_round(
+            (
+                "create_order_proposal",
+                {
+                    "address_id": customer["address"],
+                    "payment_method_id": customer["card"],
+                },
+            )
+        ),
+        answer(),
+        answer(),
+        final("Comanda a fost plasată."),  # never played: the tool ends the turn
+    )
+    client = await serve(llm)
+    await client.send_json(utterance("Comandă lampa."))
+    created = await client.receive_until("agent.turn.done")
+    assert created[-2]["proposal"]["id"] == 1  # the script names proposal 1
+
+    await client.send_json(utterance("poate", TURN_ID_2))
+    events = await client.receive_until("agent.turn.done")
+
+    [row] = await rows(
+        sm,
+        "SELECT summary_text, to_char(expires_at AT TIME ZONE 'UTC',"
+        ' \'YYYY-MM-DD"T"HH24:MI:SS"Z"\') AS expires FROM order_proposals',
+    )
+    assert [e["type"] for e in events] == [
+        "agent.text.delta",
+        "proposal.ambiguous",
+        "agent.turn.done",
+    ]
+    assert events[0]["text"] == "Nu am înțeles clar. " + row.summary_text
+    assert events[1] == {
+        "type": "proposal.ambiguous",
+        "v": 1,
+        "turn_id": TURN_ID_2,
+        "proposal_id": 1,
+        "ambiguous_count": 1,
+    }
+
+    await client.send_json(utterance("Da, plasează comanda.", TURN_ID_3))
+    events = await client.receive_until("agent.turn.done")
+
+    assert [e["type"] for e in events] == [
+        "agent.text.delta",
+        "confirmation.required",
+        "agent.turn.done",
+    ]
+    assert events[0]["text"] == "Confirmă cu Face ID pe ecran."
+    assert events[1] == {
+        "type": "confirmation.required",
+        "v": 1,
+        "turn_id": TURN_ID_3,
+        "proposal_id": 1,
+        "expires_at": row.expires,
+    }
+    assert events[2]["status"] == "completed"
+    await client.expect_silence()
+    stored = await rows(
+        sm, "SELECT content FROM messages WHERE role = 'assistant' ORDER BY id"
+    )
+    assert [r.content for r in stored][1:] == [
+        "Nu am înțeles clar. " + row.summary_text,
+        "Confirmă cu Face ID pe ecran.",
+    ]

@@ -25,3 +25,18 @@ PROPOSAL_SUMMARY = (
     " termină în {last4}. Livrare la {full_name}, {street}, {city}, județul"
     " {county}, {postal_code}. Confirmi comanda?"
 )
+
+# The answer to an open proposal (brief §12.3, §12.6; GH-36 A2): the tool's fixed
+# reply ends the turn. AMBIGUOUS_PREFIX is followed by the proposal's summary text.
+AMBIGUOUS_PREFIX = "Nu am înțeles clar. "
+CONFIRM_ON_SCREEN = "Te rog să confirmi comanda pe ecran."
+CONFIRM_FACE_ID = "Confirmă cu Face ID pe ecran."
+PROPOSAL_CANCELLED = "Am anulat propunerea. Cu ce te mai pot ajuta?"
+# `names`: the changed products' names joined by ", ".
+PROPOSAL_INVALIDATED = (
+    "Între timp s-a schimbat prețul sau stocul pentru: {names}."
+    " Vrei o propunere nouă cu valorile actuale?"
+)
+# The name used in PROPOSAL_INVALIDATED when the chosen card is gone.
+CARD_NAME = "cardul ales"
+PROPOSAL_EXPIRED = "Propunerea a expirat. Vrei să fac una nouă?"

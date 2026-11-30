@@ -105,3 +105,62 @@ class SoftAuthenticator:
                 else transports,
             },
         }
+
+    def authenticate(
+        self,
+        options: dict[str, Any],
+        *,
+        origin: str,
+        rp_id: str | None = None,
+        user_verified: bool = True,
+        user_present: bool = True,
+        challenge: str | None = None,
+        client_type: str = "webauthn.get",
+        sign_count: int | None = None,
+        bad_signature: bool = False,
+    ) -> dict[str, Any]:
+        """The JSON a browser posts after `navigator.credentials.get()` (GH-36).
+
+        `options` is the server's `PublicKeyCredentialRequestOptionsJSON`. Each
+        assertion bumps the sign count by one unless `sign_count` forces a value.
+        """
+        from cryptography.hazmat.primitives import hashes
+
+        self.sign_count = self.sign_count + 1 if sign_count is None else sign_count
+        client_data = json.dumps(
+            {
+                "type": client_type,
+                "challenge": challenge or options["challenge"],
+                "origin": origin,
+                "crossOrigin": False,
+            },
+            separators=(",", ":"),
+        ).encode()
+        flags = 0
+        if user_present:
+            flags |= FLAG_UP
+        if user_verified:
+            flags |= FLAG_UV
+        auth_data = (
+            hashlib.sha256((rp_id or options["rpId"]).encode()).digest()
+            + bytes([flags])
+            + struct.pack(">I", self.sign_count)
+        )
+        signature = self.private_key.sign(
+            auth_data + hashlib.sha256(client_data).digest(),
+            ec.ECDSA(hashes.SHA256()),
+        )
+        if bad_signature:
+            signature = self.private_key.sign(b"other", ec.ECDSA(hashes.SHA256()))
+        return {
+            "id": b64url(self.credential_id),
+            "rawId": b64url(self.credential_id),
+            "type": "public-key",
+            "authenticatorAttachment": "platform",
+            "clientExtensionResults": {},
+            "response": {
+                "clientDataJSON": b64url(client_data),
+                "authenticatorData": b64url(auth_data),
+                "signature": b64url(signature),
+            },
+        }

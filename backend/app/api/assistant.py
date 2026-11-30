@@ -14,6 +14,8 @@ consumes `run_turn` (GH-21): a `tool` row per tool that ran, the `assistant` row
 with the text sent, then the events (nothing before the guard passed, PATTERN-004).
 The tools get the session's conversation, so its cart (GH-35); `ui.cart_updated` and
 `proposal.created` carry the cart and the proposal as read when they are sent.
+An answer to a proposal sends one `proposal.*` or `confirmation.required` event
+(GH-36).
 Every row is its own committed write, finished even when the turn is cancelled.
 """
 
@@ -44,6 +46,7 @@ from app.agent.orchestrator import (
     AgentSession,
     CartUpdated,
     ProposalCreated,
+    ProposalStatus,
     ShowImages,
     ShowProducts,
     Speech,
@@ -74,6 +77,7 @@ from app.schemas.assistant import (
     error_event,
     limit_reached,
     proposal_created,
+    proposal_status,
     show_images,
     show_products,
     text_delta,
@@ -454,6 +458,10 @@ class _Connection:
                 proposal = await proposal_view(db, item.proposal_id, self.agent.user_id)
             if proposal is not None:
                 await self._send(proposal_created(turn.turn_id, proposal))
+        elif isinstance(item, ProposalStatus):
+            await self._send(
+                proposal_status(turn.turn_id, item.proposal_id, item.event, item.detail)
+            )
         elif isinstance(item, TurnEnd):
             if item.status == "limit":
                 await self._limit(turn, item.text or LIMIT_REACHED)

@@ -129,3 +129,26 @@ def cart_updated(turn_id: str, cart: dict[str, Any]) -> dict[str, Any]:
 
 def proposal_created(turn_id: str, proposal: dict[str, Any]) -> dict[str, Any]:
     return event("proposal.created", turn_id, proposal=proposal)
+
+
+# GH-36: the answer to a proposal (C-002). Orchestrator event → socket event type.
+PROPOSAL_EVENTS = {
+    "ambiguous": "proposal.ambiguous",
+    "screen_fallback": "proposal.screen_fallback",
+    "invalidated": "proposal.invalidated",
+    "expired": "proposal.expired",
+    "confirmation_required": "confirmation.required",
+}
+# The detail fields each event carries.
+_PROPOSAL_EVENT_FIELDS = {
+    "ambiguous": ("ambiguous_count",),
+    "invalidated": ("changes",),
+    "confirmation_required": ("expires_at",),
+}
+
+
+def proposal_status(
+    turn_id: str, proposal_id: int, kind: str, detail: dict[str, Any]
+) -> dict[str, Any]:
+    fields = {name: detail[name] for name in _PROPOSAL_EVENT_FIELDS.get(kind, ())}
+    return event(PROPOSAL_EVENTS[kind], turn_id, proposal_id=proposal_id, **fields)

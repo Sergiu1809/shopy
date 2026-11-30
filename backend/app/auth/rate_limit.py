@@ -113,6 +113,8 @@ REFRESH_IP = FixedWindowLimiter(limit=60, window_s=60)
 LOGOUT_IP = FixedWindowLimiter(limit=60, window_s=60)
 # GH-34: passkey registration options and verify, together.
 WEBAUTHN_REGISTER_IP = FixedWindowLimiter(limit=30, window_s=900)
+# GH-36: the proposal routes (screen confirm, Face ID options and verify), together.
+WEBAUTHN_CONFIRM_IP = FixedWindowLimiter(limit=30, window_s=900)
 
 _BUCKETS = (
     LOGIN_IP,
@@ -121,6 +123,7 @@ _BUCKETS = (
     REFRESH_IP,
     LOGOUT_IP,
     WEBAUTHN_REGISTER_IP,
+    WEBAUTHN_CONFIRM_IP,
 )
 
 

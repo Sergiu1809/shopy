@@ -13,6 +13,10 @@ as `Speech(…, "proposal")` (verbatim, no guard), the queued `ShowImages`, then
 `TurnEnd`, whatever the ending. Cart and proposal results let the reply state their
 `*_minor` amounts.
 
+GH-36: the turn's utterance reaches the tools in `ToolContext.utterance`; a
+successful `submit_confirmation_utterance` also ends the turn at once with its
+fixed text as `Speech(…, "proposal")`, then `ProposalStatus` (none for a cancel).
+
 Every call of a turn sends the same system prompt, tools and reply format; the turn
 grows append-only, thinking blocks sent back unchanged (Haiku 5.5 rejects replayed
 thinking after a change to `system`, `tools` or earlier messages). At most 6 tool
@@ -23,6 +27,7 @@ a second rejection sends the safe reply. Caps per utterance and every write of
 """
 
 import asyncio
+import dataclasses
 import json
 import logging
 from collections.abc import AsyncIterator, Iterable
@@ -136,6 +141,17 @@ class ProposalCreated:
     proposal_id: int
 
 
+@dataclass(frozen=True)
+class ProposalStatus:
+    """An answer moved the proposal (GH-36): `event` is ambiguous,
+    screen_fallback, confirmation_required, invalidated or expired; `detail`
+    holds `ambiguous_count`, `expires_at` or `changes`."""
+
+    proposal_id: int
+    event: str
+    detail: dict[str, Any] = field(default_factory=dict)
+
+
 TurnEvent = (
     ToolRan
     | Speech
@@ -143,10 +159,12 @@ TurnEvent = (
     | ShowImages
     | CartUpdated
     | ProposalCreated
+    | ProposalStatus
     | TurnEnd
 )
 # Tools that change the cart when they succeed (GH-35).
 CART_WRITES = frozenset({"add_to_cart", "update_cart_item", "remove_from_cart"})
+CONFIRMATION_TOOL = "submit_confirmation_utterance"
 # Results whose every `*_minor` amount the reply may state (GH-35).
 PRICED_SOURCES = frozenset({"cart", "order_proposal"})
 
@@ -313,7 +331,8 @@ async def run_turn(
     History grows only when the turn completes (A13); knowledge grows as tools
     return, also in a turn that is later cancelled.
     """
-    ctx = session.tools
+    # The confirmation tool classifies this utterance, never a model argument.
+    ctx = dataclasses.replace(session.tools, utterance=utterance)
     where = f"conversation_id={session.conversation_id} turn_id={turn_id}"
     # The utterance is only ever this user message, never in the system prompt (N14).
     messages: list[dict[str, Any]] = [
@@ -380,6 +399,26 @@ async def run_turn(
                         cart_changed = cart_changed or call.name in CART_WRITES
                     results.append(block)
                     yield ToolRan(call.name, call.input, ran.content, ran.is_error)
+                    if call.name == CONFIRMATION_TOOL and not ran.is_error:
+                        # The fixed text ends the turn (PATTERN-005, GH-36 A2).
+                        answer = json.loads(ran.content)["data"]
+                        finish(answer["speech"])
+                        yield Speech(answer["speech"], "proposal")
+                        for product_id in dict.fromkeys(images):
+                            yield ShowImages(product_id)
+                        if cart_changed:
+                            yield CartUpdated()
+                        if answer["event"] is not None:
+                            detail = {
+                                key: answer[key]
+                                for key in ("ambiguous_count", "expires_at", "changes")
+                                if key in answer
+                            }
+                            yield ProposalStatus(
+                                answer["proposal_id"], answer["event"], detail
+                            )
+                        yield TurnEnd("completed")
+                        return
                     if call.name == "create_order_proposal" and not ran.is_error:
                         # The summary ends the turn verbatim, never through the
                         # guard (brief §10.4 point 4, PATTERN-005); no more calls.

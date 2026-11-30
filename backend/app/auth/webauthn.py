@@ -1,5 +1,5 @@
-"""Passkey registration with py_webauthn 3.x (GH-34; brief §12.5; D-012; the
-WebAuthn External entry).
+"""Passkey registration and authentication with py_webauthn 3.x (GH-34, GH-36;
+brief §12.5; D-012; the WebAuthn External entry).
 
 The relying party (RP ID, name, origin) comes from the env only; the api refuses to
 start without it. Options: no attestation, a platform authenticator (A5), resident
@@ -13,7 +13,12 @@ import secrets
 from dataclasses import dataclass
 from typing import Any
 
-from webauthn import generate_registration_options, verify_registration_response
+from webauthn import (
+    generate_authentication_options,
+    generate_registration_options,
+    verify_authentication_response,
+    verify_registration_response,
+)
 from webauthn.helpers import options_to_json_dict, parse_client_data_json
 from webauthn.helpers.cose import COSEAlgorithmIdentifier
 from webauthn.helpers.exceptions import WebAuthnException
@@ -144,4 +149,57 @@ def verify_registration(
         credential_id=verified.credential_id,
         public_key=verified.credential_public_key,
         sign_count=verified.sign_count,
+    )
+
+
+def authentication_options(
+    rp: RelyingParty, *, challenge: bytes, allow: list[ExistingCredential]
+) -> dict[str, Any]:
+    """`PublicKeyCredentialRequestOptionsJSON` for `navigator.credentials.get`
+    (GH-36): the user's own passkeys, user verification required, 5 minutes."""
+    options = generate_authentication_options(
+        rp_id=rp.id,
+        challenge=challenge,
+        timeout=CHALLENGE_TTL_S * 1000,
+        allow_credentials=[
+            PublicKeyCredentialDescriptor(
+                id=c.credential_id, transports=_transports(c.transports) or None
+            )
+            for c in allow
+        ],
+        user_verification=UserVerificationRequirement.REQUIRED,
+    )
+    return dict(options_to_json_dict(options))
+
+
+@dataclass(frozen=True)
+class VerifiedAssertion:
+    new_sign_count: int
+    user_verified: bool
+
+
+def verify_authentication(
+    rp: RelyingParty,
+    credential: dict[str, Any],
+    *,
+    expected_challenge: bytes,
+    public_key: bytes,
+    sign_count: int,
+) -> VerifiedAssertion:
+    """Signature, challenge, origin, RP ID, user verification and sign count."""
+    try:
+        verified = verify_authentication_response(
+            credential=credential,
+            expected_challenge=expected_challenge,
+            expected_rp_id=rp.id,
+            expected_origin=rp.origin,
+            credential_public_key=public_key,
+            credential_current_sign_count=sign_count,
+            require_user_verification=True,
+        )
+    except (WebAuthnException, ValueError, TypeError, KeyError):
+        raise WebAuthnInvalid from None
+    return VerifiedAssertion(
+        new_sign_count=verified.new_sign_count,
+        user_verified=verified.user_verified,
     )
