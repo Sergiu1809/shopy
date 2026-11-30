@@ -35,7 +35,7 @@ Ticket: https://github.com/Sergiu1809/shopy/issues/22
 - **Verify with:** planner.
 
 ## Resume here ⏯
-Fast lane: plan next (planner), then gate B.
+Gate B approved 2026-11-30; builder building the two mocks on the branch; then one review round, then gate C (developer confirms the design).
 
 ## Summary of work so far
 - 2026-11-30 — Started in the fast lane; branch and draft PR opened.

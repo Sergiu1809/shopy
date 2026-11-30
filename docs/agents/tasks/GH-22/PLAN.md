@@ -27,4 +27,4 @@ A1 success → `/app`; A2 no confirm-password, show-password or forgot-password;
 Light border token fails 3:1 (also in the GH-8 mocks: Observation, not fixed there). The desktop breakpoint becomes the de facto rule. The pydantic length text may change with an upgrade.
 
 ## Gate B
-Pending.
+Approved — 2026-11-30 — the user: "approve all, go ahead". A1–A6 approved as written; knowledge used confirmed.
