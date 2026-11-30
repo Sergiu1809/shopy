@@ -1,0 +1,44 @@
+---
+ticket: GH-22
+type: task
+parent:
+covers: []
+delivered_in:
+title: "Design: Sign up and Log in screens"
+status: in-progress
+lane: fast
+branch: feat/auth-design-GH-22
+pr:
+design_refs: [DS-shopy-auth-signup, DS-shopy-auth-login]
+summary: "mocks for the web Sign up and Log in screens (phone and desktop, light and dark), confirmed before GH-23 builds them"
+created: 2026-11-30 10:20
+updated: 2026-11-30 10:20
+---
+
+# GH-22 — Design: Sign up and Log in screens
+
+## Goal
+Mocks for the web Sign up and Log in screens, so a customer can reach the assistant
+(brief §9.5, §9.7; `docs/design/DESIGN.md`). GH-23 (P3c) is blocked by this design.
+Ticket: https://github.com/Sergiu1809/shopy/issues/22
+
+## Context brief 🧾
+- **Acceptance criteria (approved, ticket text):**
+  - [ ] DS-shopy-auth-signup and DS-shopy-auth-login mocks in `docs/design/mocks/` (phone 390 px and desktop, light and dark), entries in `docs/design/registry.yaml`.
+  - [ ] Labels on every input, visible focus, error states (wrong password, rate limited, 422 messages), WCAG AA contrast.
+  - [ ] Confirmed by the developer before P3c builds them.
+- **Out of scope:** passkey onboarding (P4).
+- **Tickets covered:** GH-22 (Fixes)
+- **Constraints that apply:** filled by the planner.
+- **Where the code is:** `docs/design/` (planner).
+- **Ownership:** integration owner: conductor · one builder.
+- **Verify with:** planner.
+
+## Resume here ⏯
+Fast lane: plan next (planner), then gate B.
+
+## Summary of work so far
+- 2026-11-30 — Started in the fast lane; branch and draft PR opened.
+
+## Links
+- Ticket: https://github.com/Sergiu1809/shopy/issues/22
