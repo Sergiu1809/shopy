@@ -6,13 +6,13 @@ covers: [GH-26, GH-27]
 delivered_in:
 title: "P3b: Agent turn: orchestrator, output guard, refusal and the text WebSocket"
 status: in-progress
-lane: full
+lane: fast
 branch: feat/agent-turn-GH-21
 pr: https://github.com/Sergiu1809/shopy/pull/25
 design_refs: []
 summary: "orchestrator with a 6-call bound, structured reply, output guard, prompt and refusal (GH-21); WebSocket, persistence and product routes (GH-26); evals (GH-27)"
 created: 2026-11-29 21:36
-updated: 2026-11-29 21:36
+updated: 2026-11-30 10:00
 ---
 
 # GH-21 — P3b: Agent turn: orchestrator, output guard, refusal and the text WebSocket
@@ -99,9 +99,11 @@ Ticket: https://github.com/Sergiu1809/shopy/issues/21
   - manual, GH-27 only (MT-003, real keys, never CI): `uv run --project backend python evals/run_evals.py`
 
 ## Resume here ⏯
-Gate A answered; tickets GH-26 and GH-27 created as sub-issues. Next: `/plan` for the whole delivery (GH-21 core first, GH-26 and GH-27 stacked on `feat/agent-turn-GH-21`), with the C-003 `refused` PROPOSAL at gate B.
+GH-21 core built and reviewed (2 rounds, fixes in `15fcb04`, `56e3c30`). Fast lane from here (user, 2026-11-30). GH-26 (`feat/assistant-ws-GH-26`, PR #29) and GH-27 (`feat/assistant-evals-GH-27`, PR #30) are stacked on `feat/agent-turn-GH-21`, worktrees under `.claude/worktrees/`; next: builders (failing tests first), one review round each, then gate C for the delivery.
 
 ## Summary of work so far
+- 2026-11-30 — Resumed in the fast lane; GH-26 and GH-27 builds started in parallel.
+- 2026-11-29/30 — Plan approved at gate B (A1–A31); tests first; core built; review rounds 1 and 2 with the tuning decisions in the Decisions log; GH-26 and GH-27 branches and draft PRs opened.
 - 2026-11-29 — Product owner coverage report; gate A answered ("accept tot"): B1–B9 and N1–N17 as recommended; split B9 (b): GH-26 (P3b-2) and GH-27 (P3b-3) created as sub-issues of GH-21; Q-019 recorded (image bytes, B7).
 
 ## Approach
