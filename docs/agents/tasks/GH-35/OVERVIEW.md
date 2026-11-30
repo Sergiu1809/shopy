@@ -8,7 +8,7 @@ title: "P4c: Cart, checkout profile and order proposals"
 status: in-progress
 lane: fast
 branch: feat/cart-proposals-GH-35
-pr:
+pr: https://github.com/Sergiu1809/shopy/pull/45
 design_refs: []
 summary: "P4c: Cart, checkout profile and order proposals"
 created: 2026-11-30 16:20
@@ -46,3 +46,4 @@ Fast lane: plan next (planner), then gate B.
 
 ## Links
 - Ticket: https://github.com/Sergiu1809/shopy/issues/35
+- PR: https://github.com/Sergiu1809/shopy/pull/45
