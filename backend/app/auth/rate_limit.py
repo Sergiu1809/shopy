@@ -111,8 +111,17 @@ LOGIN_ACCOUNT_FAILURES = FixedWindowLimiter(limit=5, window_s=900)
 REGISTER_IP = FixedWindowLimiter(limit=5, window_s=3600)
 REFRESH_IP = FixedWindowLimiter(limit=60, window_s=60)
 LOGOUT_IP = FixedWindowLimiter(limit=60, window_s=60)
+# GH-34: passkey registration options and verify, together.
+WEBAUTHN_REGISTER_IP = FixedWindowLimiter(limit=30, window_s=900)
 
-_BUCKETS = (LOGIN_IP, LOGIN_ACCOUNT_FAILURES, REGISTER_IP, REFRESH_IP, LOGOUT_IP)
+_BUCKETS = (
+    LOGIN_IP,
+    LOGIN_ACCOUNT_FAILURES,
+    REGISTER_IP,
+    REFRESH_IP,
+    LOGOUT_IP,
+    WEBAUTHN_REGISTER_IP,
+)
 
 
 def reset_all() -> None:

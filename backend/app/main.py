@@ -13,9 +13,11 @@ from app.api import (
     me,
     payment_methods,
     products,
+    webauthn,
     webhooks,
 )
 from app.auth.tokens import jwt_secret
+from app.auth.webauthn import relying_party
 from app.db import create_engine, create_sessionmaker
 from app.errors import install_error_handlers
 from app.payments import provider_from_env
@@ -32,6 +34,7 @@ def app_origin() -> str:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     jwt_secret()  # fail fast, before anything else (Q10)
+    relying_party()  # WEBAUTHN_RP_ID, _RP_NAME, _ORIGIN: no default (GH-34)
     # Stripe for an sk_test_ key, None otherwise; a live key fails here (GH-33 A4).
     app.state.payments = provider_from_env(os.environ)
     engine = create_engine()
@@ -61,6 +64,7 @@ app.include_router(admin.router)
 app.include_router(products.router)
 app.include_router(assistant.router)
 app.include_router(webhooks.router)
+app.include_router(webauthn.router)
 
 
 @app.get("/health")

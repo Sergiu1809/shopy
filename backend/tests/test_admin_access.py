@@ -160,7 +160,8 @@ def _unsigned(sub: str) -> str:
 
     now = int(time.time())
     payload = {"sub": sub, "iat": now, "exp": now + 900, "type": "access"}
-    return jwt.encode(payload, None, algorithm="none")
+    # pyjwt types the key with cryptography installed (GH-34); "none" takes None.
+    return jwt.encode(payload, None, algorithm="none")  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("kind", sorted(BAD_TOKENS))
