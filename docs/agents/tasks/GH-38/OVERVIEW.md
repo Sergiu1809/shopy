@@ -8,7 +8,7 @@ title: "P4f: Cancellation by voice"
 status: in-progress
 lane: fast
 branch: feat/cancellation-GH-38
-pr:
+pr: https://github.com/Sergiu1809/shopy/pull/48
 design_refs: []
 summary: "P4f: Cancellation by voice"
 created: 2026-12-01 09:00
