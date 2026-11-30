@@ -36,7 +36,7 @@ P4 Checkout ticket. Ticket: https://github.com/Sergiu1809/shopy/issues/34
 - **Constraints, where the code is, verify with:** filled by the planner.
 
 ## Resume here ⏯
-Fast lane: plan next (planner), then gate B.
+Gate B approved 2026-11-30. Waits for GH-33: then stacked on `feat/payments-GH-33` (PR #42 retargeted), migration 0006.
 
 ## Summary of work so far
 - 2026-11-30 — Ticket created with the P4 set (GH-33 to GH-40); started in the fast lane with GH-33, GH-34 and GH-39 in parallel.
