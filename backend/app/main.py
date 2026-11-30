@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import admin, auth, me
+from app.api import admin, assistant, auth, me, products
 from app.auth.tokens import jwt_secret
 from app.db import create_engine, create_sessionmaker
 from app.errors import install_error_handlers
@@ -24,6 +24,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     jwt_secret()  # fail fast, before anything else (Q10)
     engine = create_engine()
     app.state.sessionmaker = create_sessionmaker(engine)
+    # The LLM and embedding providers, or None while unset (GH-26 A24).
+    app.state.assistant = assistant.runtime_from_env(os.environ, app.state.sessionmaker)
     try:
         yield
     finally:
@@ -42,6 +44,8 @@ install_error_handlers(app)
 app.include_router(auth.router)
 app.include_router(me.router)
 app.include_router(admin.router)
+app.include_router(products.router)
+app.include_router(assistant.router)
 
 
 @app.get("/health")
