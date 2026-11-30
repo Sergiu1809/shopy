@@ -390,6 +390,19 @@ the ones above: `503 payments_unavailable` (no payments provider; checked before
 challenge is spent), `502 payments_error` (Stripe failed otherwise; the order stays
 `PLACING`).
 
+A `cancellation` proposal (GH-38) moves its order from `PLACED` to `CANCELLING`
+instead, then refunds its PaymentIntent (key `cancel-<proposal id>`); a successful
+refund cancels the order (stock back), sends one Romanian email and pushes
+`order.cancelled`:
+
+```json
+{"proposal_id": 9, "status": "CANCELLED", "order_id": 12, "refund": {"status": "succeeded"}}
+```
+
+The order is no longer `PLACED` (e.g. shipped): `409 proposal_invalidated` with
+`"changes": [{"field": "order_status", "was": "PLACED", "now": "SHIPPED"}]`, no refund.
+The refund fails: `502 payments_error`, the order stays `CANCELLING`.
+
 ## Orders
 
 ### `GET /me/orders`
@@ -839,6 +852,7 @@ Sent outside any turn (no `turn_id`) to every open session of the order's owner:
 ```json
 {"type": "order.placed", "v": 1, "order_id": 12, "status": "PLACED", "total_minor": 64998}
 {"type": "order.payment_failed", "v": 1, "order_id": 12}
+{"type": "order.cancelled", "v": 1, "order_id": 12, "status": "CANCELLED", "total_minor": 64998}
 ```
 
 ### Turns and storage
