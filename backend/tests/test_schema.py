@@ -29,6 +29,11 @@ TABLES = {
     # GH-34 (P4b): passkeys and their single-use challenges.
     "webauthn_credentials",
     "webauthn_challenges",
+    # GH-35 (P4c): carts and order proposals.
+    "carts",
+    "cart_items",
+    "order_proposals",
+    "proposal_items",
 }
 
 BIGINT = "bigint"
@@ -115,6 +120,8 @@ EXPECTED: dict[str, dict[str, Column]] = {
         "price_minor": (INT, False, NO_DEFAULT),
         "stock": (INT, False, NO_DEFAULT),
         "version": VERSION,
+        # GH-35 (Q-017): set when a variant a proposal references is deleted.
+        "archived_at": (TSTZ, True, NO_DEFAULT),
     },
     "product_images": {
         "id": ID,
@@ -221,6 +228,44 @@ EXPECTED: dict[str, dict[str, Column]] = {
         "expires_at": (TSTZ, False, NO_DEFAULT),
         "used_at": (TSTZ, True, NO_DEFAULT),
     },
+    # GH-35 (P4c, brief §7): one cart per conversation; proposals snapshot DB values.
+    "carts": {
+        "id": ID,
+        "user_id": FK,
+        "conversation_id": FK,
+    },
+    "cart_items": {
+        "id": ID,
+        "cart_id": FK,
+        "variant_id": FK,
+        "quantity": (INT, False, NO_DEFAULT),
+    },
+    "order_proposals": {
+        "id": ID,
+        "user_id": FK,
+        "conversation_id": FK,
+        "kind": REQUIRED_TEXT,
+        "status": REQUIRED_TEXT,
+        "address_snapshot": (JSONB, False, NO_DEFAULT),
+        "payment_method_id": (BIGINT, True, NO_DEFAULT),
+        "subtotal_minor": (INT, False, NO_DEFAULT),
+        "shipping_minor": (INT, False, NO_DEFAULT),
+        "total_minor": (INT, False, NO_DEFAULT),
+        "summary_text": REQUIRED_TEXT,
+        "proposal_hash": REQUIRED_TEXT,
+        "ambiguous_count": (INT, False, "0"),
+        "expires_at": (TSTZ, False, NO_DEFAULT),
+        "created_at": NOW,
+    },
+    "proposal_items": {
+        "id": ID,
+        "proposal_id": FK,
+        "variant_id": FK,
+        "quantity": (INT, False, NO_DEFAULT),
+        "unit_price_minor": (INT, False, NO_DEFAULT),
+        "variant_version": (INT, False, NO_DEFAULT),
+        "stock_at_proposal": (INT, False, NO_DEFAULT),
+    },
 }
 
 # The only nullable columns (Q6).
@@ -245,6 +290,9 @@ NULLABLE = {
     ("webauthn_credentials", "last_used_at"),
     ("webauthn_challenges", "proposal_id"),
     ("webauthn_challenges", "used_at"),
+    # GH-35: archived variants only (Q-017); a deleted card leaves the proposal.
+    ("product_variants", "archived_at"),
+    ("order_proposals", "payment_method_id"),
 }
 
 # (table, column, referenced table) -> pg_constraint.confdeltype (Q2).
@@ -271,6 +319,17 @@ FK_DELETE_RULES = {
     # GH-34: a user's passkeys and challenges go with the user.
     ("webauthn_credentials", "user_id", "users"): CASCADE,
     ("webauthn_challenges", "user_id", "users"): CASCADE,
+    # GH-35: carts and proposals go with the user and the conversation; a cart line
+    # goes with its variant; a proposed variant is archived, never deleted (Q-017).
+    ("carts", "user_id", "users"): CASCADE,
+    ("carts", "conversation_id", "conversations"): CASCADE,
+    ("cart_items", "cart_id", "carts"): CASCADE,
+    ("cart_items", "variant_id", "product_variants"): CASCADE,
+    ("order_proposals", "user_id", "users"): CASCADE,
+    ("order_proposals", "conversation_id", "conversations"): CASCADE,
+    ("order_proposals", "payment_method_id", "payment_methods"): SET_NULL,
+    ("proposal_items", "proposal_id", "order_proposals"): CASCADE,
+    ("proposal_items", "variant_id", "product_variants"): RESTRICT,
 }
 
 
