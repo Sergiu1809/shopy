@@ -1,11 +1,13 @@
 # Shopy API
 
 REST examples for the web client (C-001). The full schema is served by the api at
-`/docs` and `/openapi.json`. WebSocket messages (C-002) arrive with P3.
+`/docs` and `/openapi.json`. The assistant WebSocket (C-002) is described in
+[Assistant WebSocket (protocol v1)](#assistant-websocket-protocol-v1).
 
 Built so far: `GET /health`, the auth routes and `GET /me` (GH-4); the admin product
 and variant routes (GH-6); the admin index routes (GH-15); `GET`/`PUT /me/preferences`
-(GH-20).
+(GH-20); `GET /products/{id}`, `GET /products/{id}/images` and `WS /ws/assistant`
+(GH-26).
 
 ## Conventions
 
@@ -45,7 +47,7 @@ allowed gets Starlette's `400` with a plain-text body such as `Disallowed CORS o
 | 401 | `invalid_credentials` | login with a wrong email or password (one generic answer) |
 | 401 | `unauthorized` | missing, invalid or expired access token (`WWW-Authenticate: Bearer`); invalid refresh cookie |
 | 403 | `forbidden` | a customer on `/admin` |
-| 404 | `not_found` | unknown route; an unknown product or variant ID in the path (admin) |
+| 404 | `not_found` | unknown route; an unknown product or variant ID in the path (admin); an unknown product, or another store's (`/products`) |
 | 405 | `method_not_allowed` | wrong method |
 | 409 | `email_taken` | register with an email that exists (case-insensitive) |
 | 409 | `sku_taken` | a variant SKU that another variant already has (admin) |
@@ -180,6 +182,47 @@ Content-Type: application/json
 ```json
 {"error": {"code": "validation_error", "message": "Invalid input.",
            "fields": [{"field": "sizes", "message": "Sizes must map a category slug (clothing, laundry-and-cleaning, cosmetics-and-personal-care, small-electronics, home) to a size of 1 to 50 characters."}]}}
+```
+
+## Products
+
+For any signed-in user (customer or admin). One store in v1: a product of another
+store is 404 like an unknown one. Prices (`price_minor`, in bani) and `stock` are read
+from the database at every request. `rating_avg` is a string with two decimals, or
+`null` before the first review. IDs in the path are integers 1…2^63−1, anything else
+is 422; an unknown ID is 404 `not_found` (`"Product not found."`). Without a valid
+token: 401 `unauthorized`.
+
+### `GET /products/{id}`
+The product card (the same fields `ui.show_products` carries) plus `category`,
+`description` and `attributes`. Variants are ordered by id.
+
+```http
+GET /products/12
+Authorization: Bearer <access token>
+```
+
+```json
+{"id": 12, "name": "Hanorac Nike", "brand": "Nike", "rating_avg": "4.30", "rating_count": 12,
+ "variants": [{"id": 31, "attributes": {"size": "S", "color": "negru"}, "price_minor": 24999, "stock": 5},
+              {"id": 32, "attributes": {"size": "M", "color": "negru"}, "price_minor": 24999, "stock": 0}],
+ "category": {"slug": "clothing", "name": "Îmbrăcăminte"},
+ "description": "Hanorac cu glugă. Material moale și cald.",
+ "attributes": {"material": "bumbac"}}
+```
+
+### `GET /products/{id}/images`
+The product's images ordered by `position`, then id; an empty list when it has none.
+No URL and no storage key yet: how the app gets the bytes is open (Q-019).
+
+```http
+GET /products/12/images
+Authorization: Bearer <access token>
+```
+
+```json
+{"product_id": 12, "images": [{"id": 5, "alt_text": "Față", "position": 1},
+                              {"id": 6, "alt_text": null, "position": 2}]}
 ```
 
 ## Admin · products
@@ -448,6 +491,98 @@ Authorization: Bearer <access token>
 - **`summary`** covers every product and every outbox row, policies and deleted
   products included, not just the page. `outdated`: indexed at another version;
   `not_indexed`: no product chunk.
+
+## Assistant WebSocket (protocol v1)
+
+`WS /ws/assistant` (C-002): a text conversation with the assistant. Every message is
+one JSON text frame with `type` and `v: 1`; turn messages carry the client's
+`turn_id`. Voice (`audio.*`), cart, checkout and order events arrive with later
+phases.
+
+### Connect
+- The `Origin` header must equal `APP_ORIGIN`; otherwise the handshake is refused
+  (close code `4403`, before the socket opens; the browser sees a failed connection).
+- After it opens, the first successful message must be `session.start` within 10
+  seconds; otherwise the server closes the socket with code `4401`. An invalid,
+  expired or unknown user's token closes it with `4401` at once. Until then the
+  socket answers `error no_session` (or `invalid_message`) and stays open.
+- The token is checked once: the session may outlive it (15 minutes). A reconnect is
+  a new session with no memory of the old one; several sockets per user are allowed.
+  There is no acknowledgement event: the first turn shows that the session works.
+
+```json
+{"type": "session.start", "v": 1, "access_token": "eyJhbGciOiJIUzI1NiIs…"}
+```
+
+### Client → server
+
+| `type` | Fields | Rules |
+|---|---|---|
+| `session.start` | `access_token` (1–2048 characters) | once per socket; a second one gets `error session_already_started` |
+| `text.utterance` | `turn_id` (UUID string, sent back as written), `text` (1–500 characters after trimming) | one turn at a time: while a turn runs, `error turn_in_progress` |
+| `turn.cancel` | `turn_id` | stops the running turn; an unknown or finished `turn_id` is ignored |
+
+```json
+{"type": "text.utterance", "v": 1, "turn_id": "0b6a3c1e-2f4d-4a5b-8c7d-9e0f1a2b3c4d", "text": "Vreau un hanorac negru"}
+{"type": "turn.cancel", "v": 1, "turn_id": "0b6a3c1e-2f4d-4a5b-8c7d-9e0f1a2b3c4d"}
+```
+
+Every frame is checked in this order: a binary frame or more than 4096 bytes of UTF-8
+→ `invalid_message`; not a JSON object → `invalid_message`; `v` missing or not the
+integer 1 → `unsupported_version`; an unknown `type`, an unknown or missing field, a
+wrong type or length → `invalid_message`. Errors never repeat the input and the
+socket stays open.
+
+### Server → client
+Nothing of a reply is sent before the output guard approves it (PATTERN-004). A
+completed turn sends, in this order: `agent.text.delta`, then `ui.show_products` (at
+most one), then `ui.show_images` (one per product, in the order the assistant asked),
+then `agent.turn.done`. A refusal or the safe reply ("Nu pot confirma informația
+asta…") is a delta without `ui.*` events. Every turn ends with exactly one
+`agent.turn.done`.
+
+| `type` | Fields | When |
+|---|---|---|
+| `agent.text.delta` | `turn_id`, `text` | the approved reply, whole (one event per turn in P3) |
+| `ui.show_products` | `turn_id`, `products` | product cards, read from the database when sent, in the reply's order (1–3; a product deleted meanwhile is left out, and no event is sent when none is left) |
+| `ui.show_images` | `turn_id`, `product_id`, `images` | images the assistant asked to show; no URL yet (Q-019) |
+| `limit.reached` | `turn_id`, `text` | a daily limit is reached: show `text` (Romanian) as the reply; no paid call was made |
+| `agent.turn.done` | `turn_id`, `status` | `completed`, `cancelled`, `limit` or `error` |
+| `error` | `code`, `message`, `turn_id` (when the message had a valid one) | see the codes below |
+
+```json
+{"type": "agent.text.delta", "v": 1, "turn_id": "0b6a3c1e-…", "text": "Hanoracul Nike costă 249,99 lei."}
+{"type": "ui.show_products", "v": 1, "turn_id": "0b6a3c1e-…", "products": [
+  {"id": 12, "name": "Hanorac Nike", "brand": "Nike", "rating_avg": "4.30", "rating_count": 12,
+   "variants": [{"id": 31, "attributes": {"size": "S", "color": "negru"}, "price_minor": 24999, "stock": 5}]}]}
+{"type": "ui.show_images", "v": 1, "turn_id": "0b6a3c1e-…", "product_id": 12,
+ "images": [{"id": 5, "alt_text": "Față", "position": 1}]}
+{"type": "agent.turn.done", "v": 1, "turn_id": "0b6a3c1e-…", "status": "completed"}
+{"type": "limit.reached", "v": 1, "turn_id": "0b6a3c1e-…", "text": "Asistentul nu mai poate răspunde astăzi: limita zilnică a fost atinsă. Încearcă din nou mâine."}
+{"type": "error", "v": 1, "turn_id": "0b6a3c1e-…", "code": "assistant_unavailable", "message": "The assistant is unavailable right now."}
+```
+
+| `code` | `message` | When |
+|---|---|---|
+| `invalid_message` | `Invalid message.` | the frame or the message is invalid |
+| `unsupported_version` | `Unsupported protocol version; send v 1.` | `v` is missing or not 1 |
+| `no_session` | `Send session.start first.` | a turn message before `session.start` |
+| `session_already_started` | `The session has already started.` | a second `session.start` |
+| `turn_in_progress` | `A turn is already in progress.` | an utterance while a turn runs (with its `turn_id`) |
+| `assistant_unavailable` | `The assistant is unavailable right now.` | the LLM, search or embeddings failed or are not configured; followed by `agent.turn.done` with `status: "error"` |
+
+### Turns and storage
+- Each utterance is checked against the daily limits first (the customer's message
+  count and the store's daily cost). At a limit: `limit.reached`, then
+  `agent.turn.done {status: "limit"}`; no `agent.text.delta`.
+- `turn.cancel` stops the assistant mid-turn: `agent.turn.done {status: "cancelled"}`;
+  the reply is not sent or stored. The cost of the call in flight is still counted.
+- Every session is stored as a conversation (closed when the socket closes, for any
+  reason), with its messages in order: the utterance (also at a limit), each tool
+  call with its input and result, and the reply actually sent (the reply, the
+  refusal, the safe reply or the limit text). Drafts the guard rejected are never
+  stored. A turn that ends in `assistant_unavailable` or is cancelled has no reply
+  row. Only text is stored, never audio (D-020).
 
 ## Health
 
