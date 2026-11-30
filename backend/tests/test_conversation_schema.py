@@ -326,7 +326,7 @@ def test_upgrade_from_0003_keeps_rows(
     assert operation_check(fresh_db_url) == OPERATION_CHECK_0003
     fetch(fresh_db_url, insert_ledger_sql("embedding"))
 
-    upgrade(fresh_db_url, monkeypatch)
+    upgrade(fresh_db_url, monkeypatch, "0004")
 
     assert version(fresh_db_url) == ["0004"]
     assert {"conversations", "messages"} <= tables(fresh_db_url)
@@ -342,7 +342,7 @@ def test_upgrade_from_0003_keeps_rows(
 
 
 def test_downgrade_to_0003(fresh_db_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    upgrade(fresh_db_url, monkeypatch)
+    upgrade(fresh_db_url, monkeypatch, "0004")
     assert version(fresh_db_url) == ["0004"]
     fetch(fresh_db_url, insert_ledger_sql("embedding"))
 
@@ -360,7 +360,7 @@ def test_downgrade_refuses_with_llm_rows(
     fresh_db_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A8: cost history is never deleted silently; the downgrade fails instead."""
-    upgrade(fresh_db_url, monkeypatch)
+    upgrade(fresh_db_url, monkeypatch, "0004")
     fetch(fresh_db_url, insert_ledger_sql("llm_output"))
 
     with pytest.raises(DBAPIError, match="ck_usage_ledger_operation"):

@@ -184,6 +184,91 @@ Content-Type: application/json
            "fields": [{"field": "sizes", "message": "Sizes must map a category slug (clothing, laundry-and-cleaning, cosmetics-and-personal-care, small-electronics, home) to a size of 1 to 50 characters."}]}}
 ```
 
+## Addresses
+
+The caller's own delivery addresses; no route takes a user id, and another user's
+address id is `404 not_found`. The first address becomes the default; the default
+moves only through `POST /me/addresses/{id}/default`; deleting the default makes the
+remaining address with the lowest id the default. Addresses are never added by
+voice. Limits: `label` optional, 1–50 characters; `full_name` 1–100; `phone` 1–30;
+`street` 1–200; `city`, `county` 1–100; `postal_code` six digits. Values are
+trimmed; unknown fields (including `is_default`) are a 422.
+
+### `GET /me/addresses`
+
+```json
+[{"id": 3, "label": "Acasă", "full_name": "Elena Dobre", "phone": "0700 000 001",
+  "street": "Strada Teilor nr. 14, ap. 5", "city": "Cluj-Napoca", "county": "Cluj",
+  "postal_code": "400123", "is_default": true}]
+```
+
+### `POST /me/addresses`
+`201 Created` with the address (the shape above).
+
+```http
+POST /me/addresses
+Authorization: Bearer <access token>
+Content-Type: application/json
+
+{"label": "Birou", "full_name": "Elena Dobre", "phone": "0700 000 002",
+ "street": "Bulevardul Eroilor nr. 27", "city": "Cluj-Napoca", "county": "Cluj",
+ "postal_code": "400129"}
+```
+
+### `PATCH /me/addresses/{id}`
+Only the fields sent change (`label` may be `null`); `200 OK` with the address.
+
+### `POST /me/addresses/{id}/default`
+`200 OK` with the address, now `is_default: true`; the previous default is cleared.
+
+### `DELETE /me/addresses/{id}`
+`204 No Content`.
+
+## Payment methods
+
+Cards are added only in Settings with the Stripe Payment Element (D-016), never by
+voice. The server stores only Stripe's payment method id, brand, last4, expiry and
+the primary flag, and never returns a Stripe id. The first card is primary.
+Stripe failures are `502 payments_error`; without a Stripe test key on the server
+the routes that call Stripe answer `503 payments_unavailable`.
+
+### `POST /me/payment-methods/setup-intent`
+Creates the caller's Stripe Customer on first use, then a SetupIntent for a card.
+The client confirms it with Stripe.js (`stripe.confirmSetup`).
+
+```json
+{"client_secret": "seti_…_secret_…"}
+```
+
+### `POST /me/payment-methods`
+After the client confirmed the SetupIntent: the server reads it from Stripe and
+saves its card when it succeeded for the caller's own Customer. `201 Created`, or
+`200 OK` with the same card when it was already saved. A SetupIntent of another
+Customer is `404 not_found`; one that has not succeeded is `409 setup_not_succeeded`.
+
+```http
+POST /me/payment-methods
+Authorization: Bearer <access token>
+Content-Type: application/json
+
+{"setup_intent_id": "seti_1Abc"}
+```
+
+```json
+{"id": 4, "brand": "visa", "last4": "4242", "exp_month": 12, "exp_year": 2034, "is_primary": true}
+```
+
+### `GET /me/payment-methods`
+The caller's cards (the shape above), by id.
+
+### `POST /me/payment-methods/{id}/primary`
+`200 OK` with the card, now primary; the previous primary is cleared.
+
+### `DELETE /me/payment-methods/{id}`
+Detaches the card in Stripe, then deletes it: `204 No Content`. If Stripe fails the
+card stays (`502 payments_error`). Deleting the primary makes the remaining card with
+the lowest id primary.
+
 ## Products
 
 For any signed-in user (customer or admin). One store in v1: a product of another
@@ -583,6 +668,16 @@ asta…") is a delta without `ui.*` events. Every turn ends with exactly one
   refusal, the safe reply or the limit text). Drafts the guard rejected are never
   stored. A turn that ends in `assistant_unavailable` or is cancelled has no reply
   row. Only text is stored, never audio (D-020).
+
+## Webhooks
+
+### `POST /webhooks/stripe`
+Called by Stripe; no token. The `Stripe-Signature` header is checked over the raw
+body with `STRIPE_WEBHOOK_SECRET` (C-004). A verified event answers `200 OK`
+`{"received": true}`; no event type is acted on yet (PaymentIntent events arrive
+with P4d). Missing, invalid or too old signatures (over 300 s) and unparsable
+bodies: `400 invalid_signature`. Without the secret on the server:
+`503 webhooks_unavailable`.
 
 ## Health
 
