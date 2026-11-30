@@ -28,7 +28,7 @@ designs:
   - id: DS-shopy-auth-login
     kind: screen
     name: Log in
-    status: draft
+    status: approved
     mock: docs/design/mocks/DS-shopy-auth-login.html
     source: null
     brief: "§9.5 Auth screens"
@@ -36,7 +36,7 @@ designs:
   - id: DS-shopy-auth-signup
     kind: screen
     name: Sign up
-    status: draft
+    status: approved
     mock: docs/design/mocks/DS-shopy-auth-signup.html
     source: null
     brief: "§9.5 Auth screens"

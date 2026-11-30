@@ -10,16 +10,17 @@ Updated 2026-11-30.
 
 ## The product
 Shopy: a Romanian voice shopping assistant (iPhone PWA + admin) for one demo store.
-P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-6); P2 done (GH-13, GH-14, GH-15); P3a done (GH-20); P3b done (GH-21, GH-26, GH-27); P3 in flight: GH-22 (design) and GH-23 (P3c). Structure: `docs/agents/ARCHITECTURE.md`.
+P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-6); P2 done (GH-13, GH-14, GH-15); P3a done (GH-20); P3b done (GH-21, GH-26, GH-27); GH-22 done; P3 in flight: GH-23 (P3c). Structure: `docs/agents/ARCHITECTURE.md`.
 
 ## In flight
 | Ticket | Title | Status | Branch | PR | Folder |
 |---|---|---|---|---|---|
-| GH-22 | Design: Sign up and Log in screens | mocks built and reviewed; gate C: design confirmation | feat/auth-design-GH-22 | #31 | docs/agents/tasks/GH-22/ |
+| GH-23 | P3c: Assistant screen with text input, plus sign up and log in | fast lane: plan next | feat/assistant-screen-GH-23 | #PR | docs/agents/tasks/GH-23/ |
 
 ## Recently done (last 10)
 | Ticket | Title | Done | PR |
 |---|---|---|---|
+| GH-22 | Design: Sign up and Log in screens | 2026-11-30 | #31 |
 | GH-21 | P3b: Agent turn, with GH-26 (WebSocket) and GH-27 (evals) | 2026-11-30 | #25, #29, #30 |
 | GH-20 | P3a: Agent backend: conversations, LLM provider, read tools and caps | 2026-11-29 | #24 |
 | GH-15 | P2c: Admin index status and reindex | 2026-11-29 | #19 |
@@ -29,7 +30,6 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 | GH-5 | P1c: Catalog and seed | 2026-11-26 | #11 |
 | GH-4 | P1b: Authentication and roles | 2026-11-25 | #10 |
 | GH-8 | Design: phone mockups, Assistant home and Settings | 2026-11-19 | #9 |
-| GH-3 | P1a: Database models and migrations | 2026-11-18 | #7 |
 
 ## Knowledge
 - Ledger: 24 decisions (1 superseded) · 15 patterns (2 candidates) · 5 contracts · 16 open questions.

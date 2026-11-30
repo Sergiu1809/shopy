@@ -5,7 +5,7 @@ parent:
 covers: []
 delivered_in:
 title: "Design: Sign up and Log in screens"
-status: in-progress
+status: done
 lane: fast
 branch: feat/auth-design-GH-22
 pr: https://github.com/Sergiu1809/shopy/pull/31
@@ -35,7 +35,7 @@ Ticket: https://github.com/Sergiu1809/shopy/issues/22
 - **Verify with:** planner.
 
 ## Resume here ⏯
-**Gate C:** mocks built (e9e118b, 1a6fff3), reviewed once (pass). The developer opens both mocks and confirms; then registry status draft → approved, PR ready, and GH-23 (P3c) can start.
+Nothing to resume — completed on 2026-11-30 (design confirmed by the developer, PR #31 merged; registry status set to approved on the GH-23 branch).
 
 ## Summary of work so far
 - 2026-11-30 — Started in the fast lane; branch and draft PR opened.
