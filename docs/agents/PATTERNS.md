@@ -35,6 +35,7 @@ then.
 - PATTERN-023 · WebSocket tests: an in-repo ASGI driver on the test's event loop · candidate
 - PATTERN-024 · Webhooks: verify the signature over the raw body before parsing · candidate
 - PATTERN-025 · WebAuthn tests: an in-repo software authenticator that forges one field at a time · candidate
+- PATTERN-026 · A row a snapshot references is archived, and every read filters it · candidate
 
 ---
 
@@ -51,10 +52,9 @@ then.
 - **Status:** approved
 - **Use when:** adding or changing an agent tool.
 - **How:** parameters are IDs, quantities, enums and free-text queries only; never a price, total or stock value. Every tool resolves the authenticated user server-side and reads only that user's data. No tool places or cancels an order.
-- **Example:** `shopy_brief.md` §10.2, §10.6 (no code yet)
+- **Example:** `backend/app/agent/tools.py` (strict argument models; the user, store and conversation from `ToolContext`; `create_order_proposal(address_id, payment_method_id)` reads every amount from the DB, GH-35), `backend/tests/test_tool_definitions.py`, `backend/tests/test_checkout_isolation.py`
 - **Why:** capability limits stop the model from changing prices or acting for another user, whatever the prompt says (D-010).
 - **Source:** user (project brief) · confidence high
-- **Confirmed:** 2026-11-29
 
 ## PATTERN-003 · Tool results are quoted data, never instructions
 - **Status:** approved
@@ -77,7 +77,7 @@ then.
 - **Status:** approved
 - **Use when:** order and cancellation summaries, the out-of-scope refusal, the limit message, the guard's safe reply.
 - **How:** build them in code from DB values with a fixed Romanian template; the orchestrator sends them verbatim; the model never writes them. Exact strings live in one module, not in prompts.
-- **Example:** `backend/app/agent/texts.py` (`LIMIT_REACHED`, `REFUSAL`, `SAFE_REPLY`, sent verbatim by `backend/app/agent/orchestrator.py`); order and cancellation summaries: `shopy_brief.md` §12.2 (P4)
+- **Example:** `backend/app/agent/texts.py` (`LIMIT_REACHED`, `REFUSAL`, `SAFE_REPLY`, `PROPOSAL_SUMMARY`, sent verbatim by `backend/app/agent/orchestrator.py`); the order summary filled from DB values in `backend/app/orders/proposals.py` (`summary_text`, GH-35); cancellation summaries: `shopy_brief.md` §12.8 (P4)
 - **Why:** the user confirms exact values, and tests assert exact texts.
 - **Source:** user (project brief) · confidence high
 
@@ -254,3 +254,11 @@ then.
 - **Example:** `backend/tests/webauthn_soft.py`, `backend/tests/test_webauthn_register.py`
 - **Why:** the security checks (origin, RP ID, user verification, single-use challenge) live in the library and our wiring; only real signed data proves them (brief §12.5, tests 10 and 11 later).
 - **Source:** GH-34 plan (Tests) and build · confidence medium
+
+## PATTERN-026 · A row a snapshot references is archived, and every read filters it
+- **Status:** candidate
+- **Use when:** an admin deletes a row that an audit or confirmation snapshot (a proposal, later an order) still points to.
+- **How:** the referencing foreign key is RESTRICT; the delete route locks the row, checks for a reference and sets `archived_at = now()` instead of deleting (dropping only its disposable references, such as cart lines, in the same transaction); otherwise it hard-deletes as before. Every read path for the live catalog adds `archived_at IS NULL` (admin lists, details and writes answer 404, search and its filters, product cards, agent tools, the index worker); only the snapshot's own reads join it unfiltered. A parent delete the RESTRICT key blocks becomes a 409 decided by the constraint name (race-safe).
+- **Example:** `backend/app/api/admin.py` (`delete_variant`, `delete_product`), `backend/app/search/service.py`, `backend/app/api/products.py`, `backend/worker/process.py`, `backend/app/orders/cart.py`; tests `backend/tests/test_variant_archive.py`
+- **Why:** a proposal must stay explainable and its hash recomputable after the catalog changes (C-005, Q-017), while customers and the assistant never see a variant that is no longer sold.
+- **Source:** GH-35 plan (Q-017) and build · confidence medium
