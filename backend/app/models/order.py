@@ -1,0 +1,137 @@
+"""Carts and order proposals (GH-35; brief §7, §12.1, §12.2; Q-017, D-018).
+
+One cart per conversation (A1); a cart line per variant, its quantity positive (the
+1–10 limit is the tools', A2). A proposal snapshots DB values: per item the unit
+price, the variant version and the stock; the address as JSON; the card by id (SET
+NULL when the card is deleted: the hash still holds its id). A variant a proposal
+references is never deleted (RESTRICT): the admin archives it (Q-017).
+"""
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Integer,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base
+
+# Every state of the brief §12.1 machine; GH-35 writes PROPOSED and EXPIRED only.
+PROPOSAL_STATES = (
+    "PROPOSED",
+    "AWAITING_BIOMETRIC",
+    "SCREEN_FALLBACK",
+    "CANCELLED",
+    "INVALIDATED",
+    "EXPIRED",
+    "PLACING",
+    "PLACED",
+    "PAYMENT_FAILED",
+)
+_STATES_SQL = ", ".join(f"'{state}'" for state in PROPOSAL_STATES)
+
+
+class Cart(Base):
+    __tablename__ = "carts"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    # Unique: one cart per conversation; it also serves the foreign key.
+    conversation_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("conversations.id", ondelete="CASCADE"), unique=True
+    )
+
+
+class CartItem(Base):
+    __tablename__ = "cart_items"
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="quantity_positive"),
+        # Leads with cart_id, so it also serves the cart_id foreign key.
+        UniqueConstraint("cart_id", "variant_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    cart_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("carts.id", ondelete="CASCADE")
+    )
+    variant_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("product_variants.id", ondelete="CASCADE"), index=True
+    )
+    quantity: Mapped[int] = mapped_column(Integer)
+
+
+class OrderProposal(Base):
+    __tablename__ = "order_proposals"
+    __table_args__ = (
+        CheckConstraint("kind IN ('order', 'cancellation')", name="kind"),
+        CheckConstraint(f"status IN ({_STATES_SQL})", name="status"),
+        CheckConstraint("subtotal_minor >= 0", name="subtotal_minor_non_negative"),
+        CheckConstraint("shipping_minor >= 0", name="shipping_minor_non_negative"),
+        CheckConstraint("total_minor >= 0", name="total_minor_non_negative"),
+        CheckConstraint("ambiguous_count >= 0", name="ambiguous_count_non_negative"),
+        CheckConstraint("proposal_hash ~ '^[0-9a-f]{64}$'", name="proposal_hash"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    conversation_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    # No defaults: the caller always says which kind and state.
+    kind: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text)
+    address_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    payment_method_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("payment_methods.id", ondelete="SET NULL"), index=True
+    )
+    # Money in bani (PATTERN-001).
+    subtotal_minor: Mapped[int] = mapped_column(Integer)
+    shipping_minor: Mapped[int] = mapped_column(Integer)
+    total_minor: Mapped[int] = mapped_column(Integer)
+    summary_text: Mapped[str] = mapped_column(Text)
+    proposal_hash: Mapped[str] = mapped_column(Text)  # hex SHA-256 (C-005)
+    ambiguous_count: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class ProposalItem(Base):
+    __tablename__ = "proposal_items"
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="quantity_positive"),
+        CheckConstraint("unit_price_minor >= 0", name="unit_price_minor_non_negative"),
+        CheckConstraint(
+            "stock_at_proposal >= 0", name="stock_at_proposal_non_negative"
+        ),
+        # Leads with proposal_id, so it also serves the proposal_id foreign key.
+        UniqueConstraint("proposal_id", "variant_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    proposal_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("order_proposals.id", ondelete="CASCADE")
+    )
+    variant_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("product_variants.id", ondelete="RESTRICT"), index=True
+    )
+    quantity: Mapped[int] = mapped_column(Integer)
+    unit_price_minor: Mapped[int] = mapped_column(Integer)
+    variant_version: Mapped[int] = mapped_column(Integer)
+    stock_at_proposal: Mapped[int] = mapped_column(Integer)

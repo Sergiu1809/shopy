@@ -85,6 +85,9 @@ class ProductVariant(Base):
     price_minor: Mapped[int] = mapped_column(Integer)
     stock: Mapped[int] = mapped_column(Integer)
     version: Mapped[int] = mapped_column(Integer, server_default=text("1"))
+    # Set when an admin deletes a variant a proposal references (Q-017, GH-35): the
+    # row stays for the proposal's history and is hidden everywhere else.
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ProductImage(Base):

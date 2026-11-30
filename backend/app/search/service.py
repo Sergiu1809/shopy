@@ -185,7 +185,11 @@ async def _candidates(
         )
     if variant_match := _variant_match(query):
         filters.append(
-            exists().where(ProductVariant.product_id == Product.id, *variant_match)
+            exists().where(
+                ProductVariant.product_id == Product.id,
+                ProductVariant.archived_at.is_(None),  # Q-017
+                *variant_match,
+            )
         )
     statement = (
         select(
@@ -268,7 +272,11 @@ async def _details(
             ProductVariant.stock,
         )
         .join(Product, Product.id == ProductVariant.product_id)
-        .where(ProductVariant.product_id.in_(product_ids), *_variant_match(query))
+        .where(
+            ProductVariant.product_id.in_(product_ids),
+            ProductVariant.archived_at.is_(None),  # Q-017
+            *_variant_match(query),
+        )
         .order_by(ProductVariant.id)
     ):
         variants.setdefault(row.product_id, []).append(

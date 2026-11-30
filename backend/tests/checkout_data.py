@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agent.tools import ToolContext, ToolResult, run_tool, tool_context_for
 from app.search import QueryEmbeddingCache
+from tests.indexing_data import ENV
 from tests.llm_data import make_conversation, scalar_insert
 from tests.stubs import StubEmbeddingProvider
 from tests.tool_data import NOTE
@@ -97,7 +98,7 @@ async def context_for(
         user_id=user_id,
         embedding_provider=StubEmbeddingProvider(),
         cache=QueryEmbeddingCache(),
-        env={},
+        env=ENV,
         conversation_id=conversation_id,
     )
 

@@ -11,6 +11,7 @@ from app.models.catalog import (
 )
 from app.models.conversation import Conversation, Message
 from app.models.indexing import KbChunk, ReindexOutbox
+from app.models.order import Cart, CartItem, OrderProposal, ProposalItem
 from app.models.payment import PaymentMethod
 from app.models.store import Store
 from app.models.usage import UsageLedger
@@ -20,14 +21,18 @@ from app.models.webauthn import WebAuthnChallenge, WebAuthnCredential
 __all__ = [
     "Address",
     "Base",
+    "Cart",
+    "CartItem",
     "Category",
     "Conversation",
     "KbChunk",
     "Message",
+    "OrderProposal",
     "PaymentMethod",
     "Product",
     "ProductImage",
     "ProductVariant",
+    "ProposalItem",
     "RefreshToken",
     "ReindexOutbox",
     "Review",

@@ -1,11 +1,11 @@
-"""The assistant's read tools (GH-20; C-003 source of truth; PATTERN-002, PATTERN-003,
-PATTERN-006, D-006, D-010).
+"""The assistant's tools (GH-20 read tools; GH-35 cart, checkout profile and order
+proposal; C-003 source of truth; PATTERN-002, PATTERN-003, PATTERN-006, D-006, D-010).
 
 `TOOLS` is what the LLM sees; `run_tool(name, arguments, ctx)` validates the
 arguments, then runs the tool. Arguments are IDs, enums, limits and the customer's
 words; `max_price_minor` is the one named price argument, a ceiling taken from the
-customer's words (B4). The user and the store come from the `ToolContext`, built on
-the server, never from model arguments (N12).
+customer's words (B4). The user, the store and the conversation (its cart) come
+from the `ToolContext`, built on the server, never from model arguments (N12).
 
 Every success is quoted store data with a note (N13); every failure the tool can
 explain is a `tool_error` of our own (A15). `CostCapReached`, `SearchConfigError`
@@ -34,7 +34,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.agent.guard import fold
 from app.indexing.embeddings import EmbeddingProvider
 from app.models import (
+    Address,
     Category,
+    PaymentMethod,
     Product,
     ProductImage,
     ProductVariant,
@@ -43,6 +45,15 @@ from app.models import (
     StorePolicy,
     UserPreferences,
 )
+from app.orders.cart import (
+    MAX_QUANTITY,
+    CheckoutError,
+    add_item,
+    read_cart,
+    remove_item,
+    update_item,
+)
+from app.orders.proposals import create_proposal, proposal_view
 from app.schemas.catalog import CategorySlug, Count, Id, Text
 from app.search import (
     ProductHit,
@@ -117,6 +128,28 @@ class ShowImagesArguments(_Arguments):
     product_id: Id
 
 
+# GH-35 (A2): a cart line holds 1 to 10 of one variant.
+Quantity = Annotated[StrictInt, Field(ge=1, le=MAX_QUANTITY)]
+
+
+class CartItemArguments(_Arguments):
+    variant_id: Id = Field(description="The id of the chosen variant.")
+    quantity: Quantity
+
+
+class RemoveFromCartArguments(_Arguments):
+    variant_id: Id
+
+
+class NoArguments(_Arguments):
+    pass
+
+
+class CreateOrderProposalArguments(_Arguments):
+    address_id: Id = Field(description="An address id from get_checkout_profile.")
+    payment_method_id: Id = Field(description="A card id from get_checkout_profile.")
+
+
 _DESCRIPTIONS: dict[str, tuple[type[_Arguments], str]] = {
     "search_products": (
         SearchProductsArguments,
@@ -150,6 +183,36 @@ _DESCRIPTIONS: dict[str, tuple[type[_Arguments], str]] = {
         ShowImagesArguments,
         "List a product's images so the app can show them to the customer.",
     ),
+    "add_to_cart": (
+        CartItemArguments,
+        "Add a quantity of one product variant to the customer's cart (added to"
+        " what the cart already holds of it). Returns the cart with its totals.",
+    ),
+    "update_cart_item": (
+        CartItemArguments,
+        "Set the quantity of a variant already in the cart. Returns the cart with"
+        " its totals.",
+    ),
+    "remove_from_cart": (
+        RemoveFromCartArguments,
+        "Remove a variant from the cart. Returns the cart with its totals.",
+    ),
+    "view_cart": (
+        NoArguments,
+        "Read the cart: each line with its live price, the subtotal, the shipping"
+        " and the total.",
+    ),
+    "get_checkout_profile": (
+        NoArguments,
+        "Read the customer's saved addresses (with the default), saved cards (brand,"
+        " last 4 digits, primary flag) and saved preferences.",
+    ),
+    "create_order_proposal": (
+        CreateOrderProposalArguments,
+        "Create an order proposal from the whole cart, with the address and card the"
+        " customer chose. The app then reads the order summary to the customer and"
+        " the turn ends.",
+    ),
 }
 
 TOOLS: list[dict[str, Any]] = [
@@ -175,6 +238,8 @@ class ToolContext:
     embedding_provider: EmbeddingProvider
     cache: QueryEmbeddingCache  # one per assistant session (D-018)
     env: Mapping[str, str]
+    # The session's conversation: its cart (GH-35 A1); None in the eval runner (A5).
+    conversation_id: int | None = None
 
 
 async def tool_context_for(
@@ -184,6 +249,7 @@ async def tool_context_for(
     embedding_provider: EmbeddingProvider,
     cache: QueryEmbeddingCache,
     env: Mapping[str, str],
+    conversation_id: int | None = None,
 ) -> ToolContext:
     """The context for one user: the store is the single store, the lowest id (A16)."""
     async with sessionmaker() as session:
@@ -197,6 +263,7 @@ async def tool_context_for(
         embedding_provider=embedding_provider,
         cache=cache,
         env=env,
+        conversation_id=conversation_id,
     )
 
 
@@ -431,7 +498,10 @@ async def _get_product(arguments: GetProductArguments, ctx: ToolContext) -> Tool
         variants = (
             await session.scalars(
                 select(ProductVariant)
-                .where(ProductVariant.product_id == product.id)
+                .where(
+                    ProductVariant.product_id == product.id,
+                    ProductVariant.archived_at.is_(None),  # Q-017
+                )
                 .order_by(ProductVariant.id)
             )
         ).all()
@@ -565,6 +635,134 @@ async def _show_images(arguments: ShowImagesArguments, ctx: ToolContext) -> Tool
     )
 
 
+# --- the cart, the checkout profile and the proposal (GH-35) -------------------------
+
+
+async def _cart_result(session: AsyncSession, ctx: ToolContext) -> ToolResult:
+    cart = await read_cart(
+        session, user_id=ctx.user_id, conversation_id=ctx.conversation_id
+    )
+    return _quoted("cart", cart)
+
+
+async def _add_to_cart(arguments: CartItemArguments, ctx: ToolContext) -> ToolResult:
+    try:
+        async with ctx.sessionmaker() as session, session.begin():
+            await add_item(
+                session,
+                user_id=ctx.user_id,
+                store_id=ctx.store_id,
+                conversation_id=ctx.conversation_id,
+                variant_id=arguments.variant_id,
+                quantity=arguments.quantity,
+            )
+            return await _cart_result(session, ctx)
+    except CheckoutError as exc:
+        return _error(exc.code, exc.message)
+
+
+async def _update_cart_item(
+    arguments: CartItemArguments, ctx: ToolContext
+) -> ToolResult:
+    try:
+        async with ctx.sessionmaker() as session, session.begin():
+            await update_item(
+                session,
+                user_id=ctx.user_id,
+                store_id=ctx.store_id,
+                conversation_id=ctx.conversation_id,
+                variant_id=arguments.variant_id,
+                quantity=arguments.quantity,
+            )
+            return await _cart_result(session, ctx)
+    except CheckoutError as exc:
+        return _error(exc.code, exc.message)
+
+
+async def _remove_from_cart(
+    arguments: RemoveFromCartArguments, ctx: ToolContext
+) -> ToolResult:
+    try:
+        async with ctx.sessionmaker() as session, session.begin():
+            await remove_item(
+                session,
+                user_id=ctx.user_id,
+                conversation_id=ctx.conversation_id,
+                variant_id=arguments.variant_id,
+            )
+            return await _cart_result(session, ctx)
+    except CheckoutError as exc:
+        return _error(exc.code, exc.message)
+
+
+async def _view_cart(arguments: NoArguments, ctx: ToolContext) -> ToolResult:
+    try:
+        async with ctx.sessionmaker() as session:
+            return await _cart_result(session, ctx)
+    except CheckoutError as exc:
+        return _error(exc.code, exc.message)
+
+
+async def _get_checkout_profile(arguments: NoArguments, ctx: ToolContext) -> ToolResult:
+    """The caller's own addresses (no phone, A8), cards and preferences."""
+    async with ctx.sessionmaker() as session:
+        addresses = await session.scalars(
+            select(Address).where(Address.user_id == ctx.user_id).order_by(Address.id)
+        )
+        cards = await session.scalars(
+            select(PaymentMethod)
+            .where(PaymentMethod.user_id == ctx.user_id)
+            .order_by(PaymentMethod.id)
+        )
+        data = {
+            "addresses": [
+                {
+                    "id": a.id,
+                    "label": a.label,
+                    "full_name": a.full_name,
+                    "street": a.street,
+                    "city": a.city,
+                    "county": a.county,
+                    "postal_code": a.postal_code,
+                    "is_default": a.is_default,
+                }
+                for a in addresses
+            ],
+            "payment_methods": [
+                {
+                    "id": c.id,
+                    "brand": c.brand,
+                    "last4": c.last4,
+                    "exp_month": c.exp_month,
+                    "exp_year": c.exp_year,
+                    "is_primary": c.is_primary,
+                }
+                for c in cards
+            ],
+        }
+    sizes, brands = await _preferences(ctx)
+    data["preferences"] = {"sizes": sizes, "preferred_brands": brands}
+    return _quoted("checkout_profile", data)
+
+
+async def _create_order_proposal(
+    arguments: CreateOrderProposalArguments, ctx: ToolContext
+) -> ToolResult:
+    try:
+        async with ctx.sessionmaker() as session, session.begin():
+            proposal_id = await create_proposal(
+                session,
+                user_id=ctx.user_id,
+                conversation_id=ctx.conversation_id,
+                address_id=arguments.address_id,
+                payment_method_id=arguments.payment_method_id,
+            )
+            view = await proposal_view(session, proposal_id, ctx.user_id)
+    except CheckoutError as exc:
+        return _error(exc.code, exc.message)
+    return _quoted("order_proposal", view)
+
+
 Handler = Callable[[Any, ToolContext], Awaitable[ToolResult]]
 
 _HANDLERS: dict[str, Handler] = {
@@ -574,6 +772,12 @@ _HANDLERS: dict[str, Handler] = {
     "search_product_info": _search_product_info,
     "get_policy": _get_policy,
     "show_images": _show_images,
+    "add_to_cart": _add_to_cart,
+    "update_cart_item": _update_cart_item,
+    "remove_from_cart": _remove_from_cart,
+    "view_cart": _view_cart,
+    "get_checkout_profile": _get_checkout_profile,
+    "create_order_proposal": _create_order_proposal,
 }
 _TOOLS: dict[str, tuple[type[_Arguments], Handler]] = {
     name: (model, _HANDLERS[name]) for name, (model, _) in _DESCRIPTIONS.items()

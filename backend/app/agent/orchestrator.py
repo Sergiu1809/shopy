@@ -7,6 +7,12 @@ either the approved `Speech` (and, for a guarded reply, `ShowProducts` and the
 queued `ShowImages`) followed by `TurnEnd("completed")`, or `TurnEnd("limit")`, or
 `TurnEnd("error")`. Nothing of the model's text is yielded before the guard passes.
 
+GH-35: a successful `create_order_proposal` ends the turn at once with its summary
+as `Speech(…, "proposal")` (verbatim, no guard), the queued `ShowImages`, then
+`ProposalCreated`; a successful cart change adds `CartUpdated` right before
+`TurnEnd`, whatever the ending. Cart and proposal results let the reply state their
+`*_minor` amounts.
+
 Every call of a turn sends the same system prompt, tools and reply format; the turn
 grows append-only, thinking blocks sent back unchanged (Haiku 5.5 rejects replayed
 thinking after a change to `system`, `tools` or earlier messages). At most 6 tool
@@ -101,7 +107,7 @@ class ToolRan:
 @dataclass(frozen=True)
 class Speech:
     text: str
-    kind: Literal["reply", "safe", "refusal"]
+    kind: Literal["reply", "safe", "refusal", "proposal"]
 
 
 @dataclass(frozen=True)
@@ -120,7 +126,29 @@ class TurnEnd:
     text: str | None = None  # LIMIT_REACHED for "limit"
 
 
-TurnEvent = ToolRan | Speech | ShowProducts | ShowImages | TurnEnd
+@dataclass(frozen=True)
+class CartUpdated:
+    """The cart changed this turn (GH-35); the socket reads it when it sends."""
+
+
+@dataclass(frozen=True)
+class ProposalCreated:
+    proposal_id: int
+
+
+TurnEvent = (
+    ToolRan
+    | Speech
+    | ShowProducts
+    | ShowImages
+    | CartUpdated
+    | ProposalCreated
+    | TurnEnd
+)
+# Tools that change the cart when they succeed (GH-35).
+CART_WRITES = frozenset({"add_to_cart", "update_cart_item", "remove_from_cart"})
+# Results whose every `*_minor` amount the reply may state (GH-35).
+PRICED_SOURCES = frozenset({"cart", "order_proposal"})
 
 
 # --- what a tool result tells the guard (N3, N4, N6, A6) ------------------------------
@@ -139,11 +167,32 @@ def _values(node: Any, key: str) -> Iterable[int]:
             yield from _values(value, key)
 
 
+def _minor_values(node: Any) -> Iterable[int]:
+    """Every integer under a key ending in `_minor`, anywhere in a JSON value."""
+    if isinstance(node, dict):
+        for name, value in node.items():
+            if (
+                name.endswith("_minor")
+                and isinstance(value, int)
+                and not isinstance(value, bool)
+            ):
+                yield value
+            else:
+                yield from _minor_values(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _minor_values(value)
+
+
 def _product_ids(source: str, data: Any) -> list[int]:
     """The product ids a quoted-data result shows (not variant, review or image ids)."""
     if not isinstance(data, dict):
         return []
-    if source == "product":
+    if source in PRICED_SOURCES:  # a cart or a proposal: its lines' products
+        lines = data.get("lines")
+        rows = lines if isinstance(lines, list) else []
+        ids = [ln.get("product_id") for ln in rows if isinstance(ln, dict)]
+    elif source == "product":
         listed = data.get("products")
         products = listed if isinstance(listed, list) else [data]
         ids = [p.get("id") for p in products if isinstance(p, dict)]
@@ -166,11 +215,14 @@ def _learn(content: str, known: SessionKnowledge, facts: _TurnFacts) -> None:
     if not isinstance(envelope, dict) or envelope.get("type") != "quoted_data":
         return
     data = envelope.get("data")
-    known.ids.update(_product_ids(str(envelope.get("source")), data))
+    source = str(envelope.get("source"))
+    known.ids.update(_product_ids(source, data))
     text = normalize(content)
     known.texts.append(text)
     facts.texts.append(text)
     facts.prices.update(_values(data, "price_minor"))
+    if source in PRICED_SOURCES:  # line totals, subtotal, shipping, total (GH-35)
+        facts.prices.update(_minor_values(data))
     facts.stocks.update(_values(data, "stock"))
 
 
@@ -273,6 +325,7 @@ async def run_turn(
     calls_used = 0
     rejected: list[Violation] = []
     failed_attempts = 0
+    cart_changed = False  # a cart tool succeeded this turn (GH-35)
 
     def finish(text: str) -> None:
         session.history.extend(
@@ -289,12 +342,16 @@ async def run_turn(
                 session, llm, messages, None if budget_left else NO_TOOLS
             )
             if isinstance(result, LimitReached):
+                if cart_changed:
+                    yield CartUpdated()
                 yield TurnEnd("limit", result.text)
                 return
             # A refusal can cut a tool_use off: none of its tools run (B2, A10).
             if result.stop_reason == "refusal":
                 finish(REFUSAL)
                 yield Speech(REFUSAL, "refusal")
+                if cart_changed:
+                    yield CartUpdated()
                 yield TurnEnd("completed")
                 return
 
@@ -320,8 +377,22 @@ async def run_turn(
                         _learn(ran.content, session.known, facts)
                         if call.name == "show_images":
                             images.append(call.input["product_id"])
+                        cart_changed = cart_changed or call.name in CART_WRITES
                     results.append(block)
                     yield ToolRan(call.name, call.input, ran.content, ran.is_error)
+                    if call.name == "create_order_proposal" and not ran.is_error:
+                        # The summary ends the turn verbatim, never through the
+                        # guard (brief §10.4 point 4, PATTERN-005); no more calls.
+                        proposal = json.loads(ran.content)["data"]
+                        finish(proposal["summary_text"])
+                        yield Speech(proposal["summary_text"], "proposal")
+                        for product_id in dict.fromkeys(images):
+                            yield ShowImages(product_id)
+                        if cart_changed:
+                            yield CartUpdated()
+                        yield ProposalCreated(proposal["id"])
+                        yield TurnEnd("completed")
+                        return
                 messages.append({"role": "user", "content": results})
                 continue
 
@@ -338,6 +409,8 @@ async def run_turn(
                 elif parsed.refused:
                     finish(REFUSAL)
                     yield Speech(REFUSAL, "refusal")
+                    if cart_changed:
+                        yield CartUpdated()
                     yield TurnEnd("completed")
                     return
                 else:
@@ -352,6 +425,8 @@ async def run_turn(
                     yield ShowProducts(list(ui.product_ids))
                 for product_id in dict.fromkeys(images):
                     yield ShowImages(product_id)
+                if cart_changed:
+                    yield CartUpdated()
                 yield TurnEnd("completed")
                 return
 
@@ -373,6 +448,8 @@ async def run_turn(
                 )
                 finish(SAFE_REPLY)
                 yield Speech(SAFE_REPLY, "safe")
+                if cart_changed:
+                    yield CartUpdated()
                 yield TurnEnd("completed")
                 return
             # Regenerate (N2): the rejected content unchanged, then one user message
@@ -393,9 +470,13 @@ async def run_turn(
                 {"role": "user", "content": [*not_run, {"type": "text", "text": text}]}
             )
     except CostCapReached:
+        if cart_changed:
+            yield CartUpdated()
         yield TurnEnd("limit", LIMIT_REACHED)
     except _UNAVAILABLE as exc:
         logger.error(
             "assistant unavailable %s error=%s: %s", where, type(exc).__name__, exc
         )
+        if cart_changed:
+            yield CartUpdated()
         yield TurnEnd("error")
