@@ -24,12 +24,12 @@ the producer's `path:line` once it is written.
 
 ### C-001 · REST API
 - **Status:** approved
-- **Confirmed:** 2026-11-29
+- **Confirmed:** 2026-11-30
 - **Interface:** HTTP REST, OpenAPI at `/docs` and `/openapi.json`; examples in `docs/API.md`.
 - **Consumers:** the web client (`/app` and `/admin`).
-- **Shape:** routes listed in brief §14 (auth, me, payment methods, webauthn, proposals, orders, products, webhooks, health, admin). Errors: every error response (422, other 4xx, 429) uses one envelope, `{"error": {"code": "<machine code>", "message": "<English text>", "fields": [{"field": "<name>", "message": "<text>"}]}}`, with `fields` only when relevant; the submitted input is never sent back. 422 for invalid input, 403 for a customer on `/admin`.
+- **Shape:** routes listed in brief §14 (auth, me, payment methods, webauthn, proposals, orders, products, webhooks, health, admin), plus `POST /me/payment-methods {setup_intent_id}` (GH-33: saves the card of a succeeded SetupIntent of the caller's own Stripe Customer, read from Stripe; 201, or 200 when already saved). Errors: every error response (422, other 4xx, 429) uses one envelope, `{"error": {"code": "<machine code>", "message": "<English text>", "fields": [{"field": "<name>", "message": "<text>"}]}}`, with `fields` only when relevant; the submitted input is never sent back. 422 for invalid input, 403 for a customer on `/admin`.
 - **Rules:** JWT access token (15 min) in the Authorization header; rotating refresh token in an httpOnly Secure cookie. CORS restricted to `APP_ORIGIN`. Auth routes are rate limited.
-- **Evidence:** `backend/app/main.py` (`GET /health`, CORS, lifespan `JWT_SECRET` check), `backend/app/api/auth.py` and `backend/app/api/me.py` (auth routes, `GET /me`, `GET/PUT /me/preferences` with `backend/app/schemas/preferences.py`, GH-20), `backend/app/api/admin.py` (`/admin` router; products and variants, GH-6; reindex and index status, GH-15), `backend/app/api/products.py` and `backend/app/schemas/products.py` (`GET /products/{id}`, `GET /products/{id}/images`, GH-26), `backend/app/auth/` (tokens, cookie, rate limits, role dependencies), `backend/app/errors.py` (envelope), `docs/API.md` (examples); other routes: `shopy_brief.md` §14, §16 (not built yet)
+- **Evidence:** `backend/app/main.py` (`GET /health`, CORS, lifespan `JWT_SECRET` check), `backend/app/api/auth.py` and `backend/app/api/me.py` (auth routes, `GET /me`, `GET/PUT /me/preferences` with `backend/app/schemas/preferences.py`, GH-20), `backend/app/api/admin.py` (`/admin` router; products and variants, GH-6; reindex and index status, GH-15), `backend/app/api/products.py` and `backend/app/schemas/products.py` (`GET /products/{id}`, `GET /products/{id}/images`, GH-26), `backend/app/auth/` (tokens, cookie, rate limits, role dependencies), `backend/app/api/addresses.py` with `backend/app/schemas/addresses.py` (`/me/addresses`, GH-33), `backend/app/api/payment_methods.py` with `backend/app/schemas/payments.py` (`/me/payment-methods`, GH-33), `backend/app/api/webhooks.py` (`POST /webhooks/stripe`, GH-33), `backend/app/errors.py` (envelope), `docs/API.md` (examples); other routes: `shopy_brief.md` §14, §16 (not built yet)
 - **Source:** user (project brief) · confidence high
 
 ### C-002 · WebSocket assistant protocol
@@ -57,7 +57,7 @@ the producer's `path:line` once it is written.
 - **Consumers:** Stripe (test mode) as the caller.
 - **Shape:** accepted events: `payment_intent.succeeded` → order PLACED and confirmation email; `payment_intent.payment_failed` → PAYMENT_FAILED and stock restored. Other events are acknowledged and ignored.
 - **Rules:** signature verified with `STRIPE_WEBHOOK_SECRET`; unsigned or invalid events are rejected (test 23). PaymentIntents use `idempotency_key = proposal_id`; a repeated event or confirmation never creates a second order (test 14).
-- **Evidence:** `shopy_brief.md` §12.7, §13 (no code yet)
+- **Evidence:** `backend/app/api/webhooks.py` and `backend/app/payments/webhooks.py` (GH-33: signature check on the raw body, 400 `invalid_signature`, 503 without the secret; every verified event acknowledged and ignored until P4d); the PaymentIntent events: `shopy_brief.md` §12.7, §13 (not built yet)
 - **Source:** user (project brief) · confidence high
 
 ### C-005 · Proposal hash canonicalization
@@ -95,7 +95,8 @@ _None: no other repo._
 ### Stripe · test mode
 - **Interface:** Customer, SetupIntent with Payment Element, PaymentIntent on-session, refunds, webhooks; `stripe` (Python), `@stripe/react-stripe-js`.
 - **We rely on:** tokenized payment methods (brand, last4, expiry); 3DS through `handleNextAction`; signed webhooks (C-004).
-- **Evidence:** `shopy_brief.md` §12.7, §13 (no code yet)
+- **Known quirks:** `stripe` 17.x (pinned `<18`): `StripeClient` services live under `client.v1.*` (the top-level names are deprecated); SetupIntent create takes `allowed_payment_method_types` (no `payment_method_types` in the typed params); the SDK is synchronous here, run in a thread. SDK error messages can name ids or a masked key: we keep only the class. `stripe.Webhook.construct_event` checks `t=…,v1=…` HMAC-SHA256 over `"<t>.<raw body>"` with a 300 s tolerance and needs no API key. The test payment method `pm_card_visa` attaches as a new `pm_…` (Visa 4242).
+- **Evidence:** `backend/app/payments/provider.py` (`StripePaymentsProvider`: Customer, SetupIntent with the payment method expanded, detach, `pm_card_visa` attach; `provider_from_env`: `sk_test_` only, `sk_live_` refused), `backend/app/payments/webhooks.py` (signature check), `backend/seed/seed.py` (`load_cards`, Q-015); PaymentIntent and refunds: `shopy_brief.md` §12.7, §13 (not built yet)
 
 ### WebAuthn platform authenticator · iOS Safari
 - **Interface:** `navigator.credentials.create/get` with `userVerification: "required"`; `webauthn` (py_webauthn) on the server, `@simplewebauthn/browser` on the client.

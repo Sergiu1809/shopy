@@ -33,6 +33,7 @@ then.
 - PATTERN-021 · Transaction-local settings through `set_config(…, true)` with bound values · candidate
 - PATTERN-022 · An LLM turn with replayed thinking is append-only · candidate
 - PATTERN-023 · WebSocket tests: an in-repo ASGI driver on the test's event loop · candidate
+- PATTERN-024 · Webhooks: verify the signature over the raw body before parsing · candidate
 
 ---
 
@@ -236,3 +237,11 @@ then.
 - **Example:** `backend/tests/ws.py`, `backend/tests/test_ws_turns.py` (`serve`, `test_cancel_a_running_turn`)
 - **Why:** the same reason as PATTERN-015: one event loop for the app and asyncpg; no new dependency (`httpx-ws` rejected); cancellation and disconnects are exact.
 - **Source:** GH-26 plan, A23 (approved at gate B, 2026-11-29) and build · confidence medium
+
+## PATTERN-024 · Webhooks: verify the signature over the raw body before parsing
+- **Status:** candidate
+- **Use when:** a route receives a signed callback from an external service (Stripe now).
+- **How:** the route takes the `Request`, not a Pydantic body: `await request.body()` gives the exact bytes, verified by the provider SDK (`stripe.Webhook.construct_event`) with the secret from env read per request; any verification or parse error becomes one fixed 400 (`invalid_signature`) with `from None`, a missing secret 503; no token dependency. Tests sign synthetic payloads themselves (HMAC-SHA256 of `"<t>.<body>"` with a `whsec_test_…` secret) and run the real check: valid, missing, garbage, wrong secret, tampered body, old timestamp, not JSON.
+- **Example:** `backend/app/api/webhooks.py`, `backend/app/payments/webhooks.py`, `backend/tests/test_stripe_webhook.py`
+- **Why:** a parsed and re-serialized body no longer matches the signature; the signature is the only authentication of the caller (C-004, brief test 23).
+- **Source:** GH-33 plan, A5 (approved at gate B, 2026-11-30) and build · confidence medium
