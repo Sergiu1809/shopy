@@ -39,7 +39,7 @@ P4 Checkout ticket. Ticket: https://github.com/Sergiu1809/shopy/issues/35
 - **Constraints, where the code is, verify with:** filled by the planner.
 
 ## Resume here ⏯
-Gate B approved 2026-11-30. Builder building (tests first); then one review round, gate C.
+**Gate C.** Built (2e8b8bc red, ed83827, 0716200, d3dbfc0 summary wording), reviewed once (pass). Developer merges #45; then GH-36 (confirmation).
 
 ## Summary of work so far
 - 2026-11-30 — Started in the fast lane after GH-33, GH-34 and GH-39 merged.
