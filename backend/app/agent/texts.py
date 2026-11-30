@@ -57,3 +57,23 @@ ORDER_EMAIL_BODY = (
     "Livrare estimată: {delivery_estimate}.\n\n"
     "Mulțumim!\nShopy"
 )
+
+# Cancellation by voice (GH-38 A9; brief §12.8): the proposal's summary, sent
+# verbatim; `lines` = "<quantity> bucată|bucăți <product name>" joined by "; ".
+CANCELLATION_SUMMARY = (
+    "Anulez comanda #{order_id}: {lines}. Suma de {total} lei se returnează pe"
+    " cardul {brand} care se termină în {last4}. Confirmi anularea?"
+)
+# The order left PLACED before the cancellation was confirmed.
+CANCELLATION_REFUSED = (
+    "Comanda #{order_id} nu mai poate fi anulată, pentru că nu mai este în starea"
+    " plasată."
+)
+# The cancellation email; `lines` as in ORDER_EMAIL_BODY.
+CANCELLATION_EMAIL_SUBJECT = "Comanda #{order_id} a fost anulată"
+CANCELLATION_EMAIL_BODY = (
+    "Bună, {full_name}!\n\n"
+    "Comanda ta #{order_id} a fost anulată. Suma de {total} lei a fost returnată"
+    " pe cardul {brand} care se termină în {last4}.\n\n"
+    "Produse:\n{lines}\n"
+)

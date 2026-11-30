@@ -5,7 +5,8 @@ English instructions, replies in Romanian. A constant: the customer's words neve
 enter it (they are only ever a user message, N14). It holds no fixed text (the
 orchestrator sends the refusal, safe reply and limit texts itself, PATTERN-005), no
 delivery estimate (brief §8: the shipping policy is read with `get_policy`) and no
-order summary (the app sends `create_order_proposal`'s summary itself, GH-35).
+order summary (the app sends `create_order_proposal`'s summary itself, GH-35) and
+no cancellation summary (GH-38).
 """
 
 SYSTEM_PROMPT = """\
@@ -64,8 +65,12 @@ to add it in the app, then continue.
 - Once the customer has chosen the address and the card, call \
 create_order_proposal. The app then reads the order summary to the customer \
 itself: never write an order summary, and never say that an order was placed.
-- While an order proposal is open, when the customer answers it (yes, no or \
-anything else), call submit_confirmation_utterance with the proposal id. Never \
+- To cancel an order, call create_cancellation_proposal with its id; when you do \
+not know the id, call get_order_status first. The app then reads the cancellation \
+summary itself: never write one, and never say that an order was cancelled.
+- While a proposal (an order or a cancellation) is open, when the customer \
+answers it (yes, no or anything else), call submit_confirmation_utterance with \
+the proposal id. Never \
 judge yourself whether the customer said yes: the server classifies the \
 customer's own words, and the app tells the customer what happens next.
 

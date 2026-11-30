@@ -17,7 +17,11 @@ from typing import Any, Protocol, TypeVar
 
 import stripe
 from stripe import StripeClient as StripeClient
-from stripe.params import PaymentIntentCreateParams, SetupIntentCreateParams
+from stripe.params import (
+    PaymentIntentCreateParams,
+    RefundCreateParams,
+    SetupIntentCreateParams,
+)
 
 SECRET_KEY_VARIABLE = "STRIPE_SECRET_KEY"
 # Stripe's documented test payment method: a Visa ending in 4242 (brief §8).
@@ -44,6 +48,14 @@ class PaymentIntentInfo:
     id: str
     status: str
     client_secret: str | None
+
+
+@dataclass(frozen=True)
+class RefundInfo:
+    """A refund of a whole PaymentIntent (GH-38): its id and Stripe status."""
+
+    id: str
+    status: str
 
 
 @dataclass(frozen=True)
@@ -93,6 +105,10 @@ class PaymentsProvider(Protocol):
         order_id: int,
         proposal_id: int,
     ) -> PaymentIntentInfo: ...
+
+    async def create_refund(
+        self, *, payment_intent_id: str, idempotency_key: str, order_id: int
+    ) -> RefundInfo: ...
 
 
 def _card(payment_method: Any) -> CardInfo | None:
@@ -220,6 +236,23 @@ class StripePaymentsProvider:
         status = str(intent.status)
         secret = intent.client_secret if status == "requires_action" else None
         return PaymentIntentInfo(id=str(intent.id), status=status, client_secret=secret)
+
+    async def create_refund(
+        self, *, payment_intent_id: str, idempotency_key: str, order_id: int
+    ) -> RefundInfo:
+        """Refund the whole PaymentIntent (GH-38); the same key returns the same
+        refund for 24 hours."""
+        params: RefundCreateParams = {
+            "payment_intent": payment_intent_id,
+            "metadata": {"order_id": str(order_id)},
+        }
+        refund = await self._call(
+            "refund creation",
+            lambda: self._client.v1.refunds.create(
+                params=params, options={"idempotency_key": idempotency_key}
+            ),
+        )
+        return RefundInfo(id=str(refund.id), status=str(refund.status))
 
 
 def provider_from_env(env: Mapping[str, str]) -> PaymentsProvider | None:

@@ -20,6 +20,9 @@ EXPIRED first.
 Revalidation (`revalidate`) locks the variants `FOR UPDATE` in id order: a price
 that differs (up or down), a stock that differs from `stock_at_proposal` or is
 below the quantity, an archived variant, or a card that is gone invalidates (A8).
+A cancellation proposal (GH-38) holds while its order is PLACED; at verify its order
+moves to CANCELLING instead of an order being written (the refund follows the
+commit, `cancellation.refund`).
 """
 
 import hashlib
@@ -40,6 +43,7 @@ from app.models import (
     ProductVariant,
     ProposalItem,
 )
+from app.orders.cancellation import order_changes, start_cancellation
 from app.orders.placing import place_order
 from app.orders.proposals import TRANSITIONS as TRANSITIONS
 from app.orders.proposals import InvalidTransition as InvalidTransition
@@ -87,6 +91,7 @@ class Outcome:
     expires_at: str = ""
     changes: list[dict[str, Any]] = field(default_factory=list)
     order_id: int | None = None  # set when the proposal reached PLACING (GH-37)
+    kind: str = "order"  # GH-38: or "cancellation"
 
 
 async def lock_proposal(
@@ -115,7 +120,10 @@ def _expire_if_due(proposal: OrderProposal, now: datetime) -> bool:
 async def revalidate(
     session: AsyncSession, proposal: OrderProposal
 ) -> list[dict[str, Any]]:
-    """What changed since the proposal (A8); empty when it still holds."""
+    """What changed since the proposal (A8); empty when it still holds. A
+    cancellation holds while its order is PLACED (GH-38 A7)."""
+    if proposal.kind == "cancellation":
+        return await order_changes(session, proposal)
     rows = await session.execute(
         select(ProposalItem, ProductVariant, Product.name)
         .join(ProductVariant, ProductVariant.id == ProposalItem.variant_id)
@@ -184,7 +192,9 @@ async def _record(
     return row
 
 
-def _invalidated_speech(changes: list[dict[str, Any]]) -> str:
+def _invalidated_speech(proposal: OrderProposal, changes: list[dict[str, Any]]) -> str:
+    if any(c.get("field") == "order_status" for c in changes):
+        return texts.CANCELLATION_REFUSED.format(order_id=proposal.order_id)
     names = [c.get("name", texts.CARD_NAME) for c in changes]
     return texts.PROPOSAL_INVALIDATED.format(names=", ".join(dict.fromkeys(names)))
 
@@ -193,6 +203,7 @@ def _outcome(proposal: OrderProposal, **fields: Any) -> Outcome:
     return Outcome(
         proposal_id=proposal.id,
         status=proposal.status,
+        kind=proposal.kind,
         ambiguous_count=proposal.ambiguous_count,
         expires_at=rfc3339(proposal.expires_at),
         **fields,
@@ -212,7 +223,7 @@ async def _to_biometric(
         return _outcome(
             proposal,
             event="invalidated",
-            speech=_invalidated_speech(changes),
+            speech=_invalidated_speech(proposal, changes),
             changes=changes,
             **fields,
         )
@@ -359,7 +370,7 @@ async def confirm_proposal(
         return _outcome(
             proposal,
             event="invalidated",
-            speech=_invalidated_speech(changes),
+            speech=_invalidated_speech(proposal, changes),
             changes=changes,
         )
     row = await _record(session, proposal, "voice")
@@ -372,7 +383,11 @@ async def confirm_proposal(
     row.ip = assertion.ip
     row.user_agent = assertion.user_agent
     row.confirmed_at = moment
-    order_id = await place_order(session, proposal)
+    if proposal.kind == "cancellation" and proposal.order_id is not None:
+        order_id = proposal.order_id
+        await start_cancellation(session, order_id)  # GH-38: refund after commit
+    else:
+        order_id = await place_order(session, proposal)
     transition(proposal, "PLACING")
     await session.flush()
     return _outcome(proposal, event=None, speech="", order_id=order_id)

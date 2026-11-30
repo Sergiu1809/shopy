@@ -46,6 +46,7 @@ from app.models import (
     StorePolicy,
     UserPreferences,
 )
+from app.orders.cancellation import create_cancellation_proposal
 from app.orders.cart import (
     MAX_QUANTITY,
     CheckoutError,
@@ -157,6 +158,10 @@ class SubmitConfirmationUtteranceArguments(_Arguments):
     proposal_id: Id = Field(description="The id of the open order proposal.")
 
 
+class CreateCancellationProposalArguments(_Arguments):
+    order_id: Id = Field(description="The id of the order to cancel.")
+
+
 class GetOrderStatusArguments(_Arguments):
     order_id: Id | None = Field(
         default=None, description="An order id; leave it out for the latest order."
@@ -228,15 +233,21 @@ _DESCRIPTIONS: dict[str, tuple[type[_Arguments], str]] = {
     ),
     "submit_confirmation_utterance": (
         SubmitConfirmationUtteranceArguments,
-        "Call it when the customer answers an open order proposal (yes, no, or"
-        " anything else). The server classifies the customer's own words and moves"
-        " the proposal; the app then tells the customer what happens and the turn"
-        " ends.",
+        "Call it when the customer answers an open proposal, an order or a"
+        " cancellation (yes, no, or anything else). The server classifies the"
+        " customer's own words and moves the proposal; the app then tells the"
+        " customer what happens and the turn ends.",
     ),
     "get_order_status": (
         GetOrderStatusArguments,
         "Read the status of one of the customer's orders (the latest one when no id"
         " is given): its lines, amounts and the delivery estimate.",
+    ),
+    "create_cancellation_proposal": (
+        CreateCancellationProposalArguments,
+        "Create a proposal to cancel one of the customer's placed orders, refunded"
+        " to the card it was paid with. The app then reads the cancellation summary"
+        " to the customer and the turn ends.",
     ),
 }
 
@@ -849,6 +860,24 @@ async def _get_order_status(
     return _quoted("order", data)
 
 
+async def _create_cancellation_proposal(
+    arguments: CreateCancellationProposalArguments, ctx: ToolContext
+) -> ToolResult:
+    """GH-38: the caller's own PLACED order; another user's is not_found."""
+    try:
+        async with ctx.sessionmaker() as session, session.begin():
+            proposal_id = await create_cancellation_proposal(
+                session,
+                user_id=ctx.user_id,
+                conversation_id=ctx.conversation_id,
+                order_id=arguments.order_id,
+            )
+            view = await proposal_view(session, proposal_id, ctx.user_id)
+    except CheckoutError as exc:
+        return _error(exc.code, exc.message)
+    return _quoted("order_proposal", view)
+
+
 Handler = Callable[[Any, ToolContext], Awaitable[ToolResult]]
 
 _HANDLERS: dict[str, Handler] = {
@@ -866,6 +895,7 @@ _HANDLERS: dict[str, Handler] = {
     "create_order_proposal": _create_order_proposal,
     "submit_confirmation_utterance": _submit_confirmation_utterance,
     "get_order_status": _get_order_status,
+    "create_cancellation_proposal": _create_cancellation_proposal,
 }
 _TOOLS: dict[str, tuple[type[_Arguments], Handler]] = {
     name: (model, _HANDLERS[name]) for name, (model, _) in _DESCRIPTIONS.items()

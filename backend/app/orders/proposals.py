@@ -98,10 +98,13 @@ def snapshot(
     payment_method_id: int | None,
     address: dict[str, Any],
     expires_at: datetime,
+    order_id: int | None = None,
 ) -> dict[str, Any]:
     """What the hash covers (C-005): `items` as (variant id, quantity, unit price),
-    ordered by variant id; ids as strings, money in bani, expiry RFC 3339 (Q-010)."""
-    return {
+    ordered by variant id; ids as strings, money in bani, expiry RFC 3339 (Q-010).
+    A cancellation adds `order_id` (GH-38 A3); an order proposal has no such key,
+    so its hash is unchanged."""
+    value: dict[str, Any] = {
         "items": [
             {"variant_id": str(v), "quantity": q, "unit_price_minor": p}
             for v, q, p in sorted(items)
@@ -115,6 +118,9 @@ def snapshot(
         "address": address,
         "expires_at": rfc3339(expires_at),
     }
+    if order_id is not None:
+        value["order_id"] = str(order_id)
+    return value
 
 
 def _values(attributes: dict[str, Any]) -> str:
@@ -147,6 +153,26 @@ def summary_text(
         county=address.county,
         postal_code=address.postal_code,
     )
+
+
+async def invalidate_open(
+    session: AsyncSession, user_id: int, conversation_id: int | None
+) -> None:
+    """A5: one open proposal per conversation; the earlier ones are invalidated."""
+    earlier = await session.scalars(
+        select(OrderProposal)
+        .where(
+            OrderProposal.user_id == user_id,
+            OrderProposal.conversation_id.is_(None)
+            if conversation_id is None
+            else OrderProposal.conversation_id == conversation_id,
+            OrderProposal.status.in_(OPEN_STATES),
+        )
+        .order_by(OrderProposal.id)
+        .with_for_update()
+    )
+    for open_proposal in earlier:
+        transition(open_proposal, "INVALIDATED")
 
 
 async def create_proposal(
@@ -183,21 +209,7 @@ async def create_proposal(
             "insufficient_stock", "Not enough stock for an item in the cart."
         )
 
-    # A5: one open proposal per conversation; the earlier ones are invalidated.
-    earlier = await session.scalars(
-        select(OrderProposal)
-        .where(
-            OrderProposal.user_id == user_id,
-            OrderProposal.conversation_id.is_(None)
-            if conversation_id is None
-            else OrderProposal.conversation_id == conversation_id,
-            OrderProposal.status.in_(OPEN_STATES),
-        )
-        .order_by(OrderProposal.id)
-        .with_for_update()
-    )
-    for open_proposal in earlier:
-        transition(open_proposal, "INVALIDATED")
+    await invalidate_open(session, user_id, conversation_id)
 
     created = (now or datetime.now(UTC)).replace(microsecond=0)
     expires = created + PROPOSAL_TTL
@@ -269,6 +281,7 @@ async def recompute_hash(session: AsyncSession, proposal_id: int) -> str | None:
             payment_method_id=proposal.payment_method_id,
             address=proposal.address_snapshot,
             expires_at=proposal.expires_at,
+            order_id=proposal.order_id,
         )
     )
 
@@ -328,7 +341,7 @@ async def proposal_view(
     card = None
     if proposal.payment_method_id is not None:
         card = await session.get(PaymentMethod, proposal.payment_method_id)
-    return {
+    view: dict[str, Any] = {
         "id": proposal.id,
         "status": proposal.status,
         "lines": lines,
@@ -342,3 +355,7 @@ async def proposal_view(
         "summary_text": proposal.summary_text,
         "expires_at": rfc3339(proposal.expires_at),
     }
+    if proposal.kind == "cancellation":  # GH-38: an order proposal's view is as it was
+        view["kind"] = proposal.kind
+        view["order_id"] = proposal.order_id
+    return view
