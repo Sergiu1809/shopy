@@ -33,4 +33,4 @@ Two tabs refreshing at once trigger reuse detection (signs out everywhere); desk
 C-001, C-002, PATTERN-001, PATTERN-009, D-010, D-018, D-021, DESIGN.md guardrails, the three approved mocks: confirm. Q-008: answer needed (B1). Q-009, Q-019: worked around. Q-014: awareness.
 
 ## Gate B
-Pending.
+Approved — 2026-11-30 — the user: "approve all as recommended, go ahead". B1 yes (PROPOSAL applied: Q-008 answered; DESIGN.md tables filled by the builder), B2 (b), B3 placeholders, B4 replace the App.test assertion as recommended; A1–A9 approved; knowledge used confirmed.

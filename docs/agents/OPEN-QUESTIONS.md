@@ -18,7 +18,7 @@ Q-001 to Q-006 are the brief's OQ-01 to OQ-06 (`shopy_brief.md` §22), in order.
 - Q-005 · Does barge-in ship? · _deferred_
 - Q-006 · Should any stock change keep invalidating a proposal? · _deferred_
 - Q-007 · Where is the GitHub repo? · _answered_
-- Q-008 · What are the design tokens?
+- Q-008 · What are the design tokens? · _answered_
 - Q-009 · How do we screenshot the web UI?
 - Q-010 · What is the exact canonical JSON for the proposal hash?
 - Q-011 · Railway or Fly.io?
@@ -75,10 +75,10 @@ Q-001 to Q-006 are the brief's OQ-01 to OQ-06 (`shopy_brief.md` §22), in order.
 - **Answer:** public repo https://github.com/Sergiu1809/shopy, remote `origin`; issue `#n` is ticket `GH-n`.
 
 ## Q-008 · What are the design tokens?
-- **Status:** open
-- **Blocks:** any UI work (P1 admin, P3 assistant screen). `docs/design/DESIGN.md` has no tokens yet.
+- **Status:** answered
+- **Blocks:** any UI work (P1 admin, P3 assistant screen).
 - **Who answers:** the developer
-- **Proposed answer:** draft a token set (light and dark, WCAG AA) and mocks of the first screens in `docs/design/mocks/`, then confirm them before building.
+- **Answer:** 2026-11-30, the developer at GH-23 gate B ("approve all as recommended"): the provisional token block shared by the approved mocks (DS-shopy-assistant, DS-shopy-auth-login, DS-shopy-auth-signup) is adopted unchanged, light and dark; breakpoint phone < 768 px, desktop ≥ 768 px. Tables in `docs/design/DESIGN.md`; token source in code `web/src/styles/tokens.css` (GH-23). Known gap: `--color-border` is below 3:1 and is used for decoration only, never as the only edge of a control.
 
 ## Q-009 · How do we screenshot the web UI?
 - **Status:** open

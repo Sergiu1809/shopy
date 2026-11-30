@@ -32,7 +32,7 @@ Ticket: https://github.com/Sergiu1809/shopy/issues/23
 - **Constraints, where the code is, verify with:** filled by the planner.
 
 ## Resume here ⏯
-Fast lane: plan next (planner), then gate B.
+Gate B approved 2026-11-30 (B1 yes, B2 (b), B3, B4, A1–A9). Builder building on the branch (tests first); then one review round, then gate C.
 
 ## Summary of work so far
 - 2026-11-30 — Started in the fast lane; branch and draft PR opened. GH-22 registry entries set to approved (design confirmed).
