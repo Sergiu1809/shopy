@@ -8,7 +8,7 @@ title: "P4b: Passkeys: WebAuthn registration"
 status: in-progress
 lane: fast
 branch: feat/passkeys-GH-34
-pr:
+pr: https://github.com/Sergiu1809/shopy/pull/42
 design_refs: []
 summary: "P4b: Passkeys: WebAuthn registration"
 created: 2026-11-30 11:30
@@ -43,3 +43,4 @@ Fast lane: plan next (planner), then gate B.
 
 ## Links
 - Ticket: https://github.com/Sergiu1809/shopy/issues/34
+- PR: https://github.com/Sergiu1809/shopy/pull/42
