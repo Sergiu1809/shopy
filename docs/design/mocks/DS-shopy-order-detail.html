@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shopy order detail</title>
+<!-- DS-shopy-order-detail · draft mock (GH-39). Tokens copied verbatim from web/src/styles/tokens.css. Fake data only. Delivery estimate is a placeholder (Q-002). -->
+<style>
+  /* ---- Tokens: copied verbatim from web/src/styles/tokens.css (adopted, Q-008) ---- */
+  :root {
+    --color-bg: #ffffff; --color-surface: #ffffff; --color-surface-2: #f5f5f7; --color-glass: rgb(255 255 255 / .72);
+    --color-text: #1d1d1f; --color-text-muted: #6e6e73; --color-border: #d2d2d7;
+    --color-accent: #0071e3; --color-on-accent: #ffffff; --color-accent-soft: #e8f1fc;
+    --color-success: #1a7f37; --color-warning: #b64400; --color-danger: #d70015; --color-focus: #0071e3;
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --text-xs: 12px; --text-sm: 14px; --text-md: 17px; --text-lg: 21px; --text-xl: 28px; --text-2xl: 40px;
+    --tracking-tight: -0.02em;
+    --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+    --radius-sm: 10px; --radius-md: 18px; --radius-lg: 28px; --radius-full: 980px;
+    --shadow-1: 0 2px 12px rgb(0 0 0 / .06); --shadow-2: 0 -8px 32px rgb(0 0 0 / .10);
+    --duration-fast: 150ms; --duration-base: 300ms; --ease: cubic-bezier(.25,.1,.25,1);
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --color-bg: #000000; --color-surface: #1c1c1e; --color-surface-2: #161617; --color-glass: rgb(22 22 23 / .72);
+    --color-text: #f5f5f7; --color-text-muted: #a1a1a6; --color-border: #424245;
+    --color-accent: #2997ff; --color-on-accent: #000000; --color-accent-soft: #0b2a4a;
+    --color-success: #30d158; --color-warning: #ff9f0a; --color-danger: #ff453a; --color-focus: #2997ff;
+    --shadow-1: 0 2px 12px rgb(0 0 0 / .6); --shadow-2: 0 -8px 32px rgb(0 0 0 / .6);
+  } }
+  :root[data-theme="dark"] {
+    --color-bg: #000000; --color-surface: #1c1c1e; --color-surface-2: #161617; --color-glass: rgb(22 22 23 / .72);
+    --color-text: #f5f5f7; --color-text-muted: #a1a1a6; --color-border: #424245;
+    --color-accent: #2997ff; --color-on-accent: #000000; --color-accent-soft: #0b2a4a;
+    --color-success: #30d158; --color-warning: #ff9f0a; --color-danger: #ff453a; --color-focus: #2997ff;
+    --shadow-1: 0 2px 12px rgb(0 0 0 / .6); --shadow-2: 0 -8px 32px rgb(0 0 0 / .6);
+  }
+  @media (prefers-reduced-motion: reduce) { :root { --duration-fast: 0ms; --duration-base: 0ms; } }
+
+  /* ---- Base ---- */
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--color-surface-2); font-family: var(--font-sans); color: var(--color-text);
+         -webkit-font-smoothing: antialiased; }
+  .page { max-width: 390px; min-height: 100vh; margin: 0 auto; background: var(--color-bg); }
+  :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+  .is-focus { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  a { color: var(--color-accent); }
+  .muted { color: var(--color-text-muted); }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+                     clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+  .mockbar { display: flex; justify-content: space-between; align-items: center; padding: var(--space-1) var(--space-4);
+             font-size: var(--text-xs); color: var(--color-text-muted); background: var(--color-surface-2); }
+  .mockbar button { min-height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-full); border: 1px solid var(--color-text-muted);
+                    background: var(--color-surface); font-size: var(--text-xs); }
+
+  /* ---- Glass nav (as built in AssistantScreen) ---- */
+  .nav { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+         min-height: 60px; padding: var(--space-2) var(--space-4); background: var(--color-glass);
+         -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+         border-bottom: 1px solid var(--color-border); }
+  .nav-actions { display: flex; gap: var(--space-1); align-items: center; }
+  .wordmark { font-size: var(--text-md); font-weight: 600; letter-spacing: var(--tracking-tight); margin: 0; }
+  .icon-btn { position: relative; width: 44px; height: 44px; display: grid; place-items: center; color: var(--color-text);
+              border-radius: var(--radius-full); border: 0; background: none; text-decoration: none; }
+  .count { position: absolute; top: 2px; right: 0; min-width: 20px; height: 20px; padding: 0 var(--space-1); border-radius: var(--radius-full);
+           background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-xs); font-weight: 600;
+           display: grid; place-items: center; }
+  .back { display: flex; align-items: center; gap: var(--space-1); color: var(--color-accent); text-decoration: none;
+          min-height: 44px; font-size: var(--text-md); }
+
+  main { padding: var(--space-6) var(--space-4) var(--space-7); display: flex; flex-direction: column; gap: var(--space-7); }
+  h1 { font-size: var(--text-2xl); line-height: 1.1; letter-spacing: var(--tracking-tight); font-weight: 700; margin: 0; }
+  .state-label { font-size: var(--text-xs); font-weight: 600; color: var(--color-text-muted); text-transform: uppercase;
+                 letter-spacing: .06em; margin: 0 0 var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-border); }
+  .state-note { font-size: var(--text-xs); color: var(--color-text-muted); margin: var(--space-4) 0 0; line-height: 1.4; }
+  .section-title { font-size: var(--text-lg); font-weight: 600; letter-spacing: var(--tracking-tight); margin: 0 0 var(--space-3); }
+  .stack { display: flex; flex-direction: column; gap: var(--space-5); }
+  p { line-height: 1.4; }
+
+  /* ---- Buttons ---- */
+  .primary-btn, .secondary-btn, .danger-btn { width: 100%; min-height: 50px; border-radius: var(--radius-full); font-size: var(--text-md); font-weight: 600;
+               display: flex; align-items: center; justify-content: center; gap: var(--space-2); text-decoration: none;
+               transition: opacity var(--duration-fast) var(--ease); padding: 0 var(--space-4); text-align: center; }
+  .primary-btn { border: 0; background: var(--color-accent); color: var(--color-on-accent); }
+  .danger-btn { border: 0; background: var(--color-danger); color: var(--color-on-accent); }
+  .secondary-btn { border: 1px solid var(--color-accent); background: transparent; color: var(--color-accent); }
+  .primary-btn:hover, .danger-btn:hover { opacity: .9; }
+  .primary-btn[aria-disabled="true"], .danger-btn[aria-disabled="true"] { cursor: progress; }
+  .secondary-btn:disabled { border-color: var(--color-text-muted); color: var(--color-text-muted); cursor: not-allowed; }
+  .link-btn { min-height: 44px; padding: 0 var(--space-2); border: 0; background: none; color: var(--color-accent);
+              font-size: var(--text-md); font-weight: 600; border-radius: var(--radius-sm); display: inline-flex; align-items: center; gap: var(--space-1); }
+  .row-btn { min-height: 44px; min-width: 44px; padding: 0 var(--space-2); border: 0; background: none;
+             color: var(--color-accent); font-size: var(--text-sm); border-radius: var(--radius-sm); }
+  .row-btn.danger { color: var(--color-danger); }
+  .actions { display: flex; flex-direction: column; gap: var(--space-3); }
+  .actions.row { flex-direction: row; }
+  .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent;
+             animation: spin 800ms linear infinite; flex: 0 0 auto; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+  /* ---- Notices: colour always with an icon and text ---- */
+  .alert { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-4);
+           border: 1px solid var(--color-danger); border-radius: var(--radius-sm); background: var(--color-surface);
+           font-size: var(--text-sm); line-height: 1.4; color: var(--color-text); }
+  .alert > svg { color: var(--color-danger); flex: 0 0 auto; margin-top: 2px; }
+  .alert.warning { border-color: var(--color-warning); }
+  .alert.warning > svg { color: var(--color-warning); }
+  .alert.success { border-color: var(--color-success); }
+  .alert.success > svg { color: var(--color-success); }
+  .alert.info { border-color: var(--color-text-muted); }
+  .alert.info > svg { color: var(--color-text-muted); }
+  .alert p { margin: 0; }
+  .alert strong { display: block; font-size: var(--text-md); margin-bottom: 2px; }
+  .alert ul { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
+  .alert a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+
+  /* ---- Status badges: text + icon + colour ---- */
+  .badge { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-xs); font-weight: 600;
+           padding: 2px var(--space-2); border-radius: var(--radius-full); border: 1px solid currentColor;
+           background: var(--color-surface); white-space: nowrap; }
+  .badge svg { flex: 0 0 auto; }
+  .badge.placing { color: var(--color-text-muted); }
+  .badge.placed { color: var(--color-success); }
+  .badge.failed { color: var(--color-danger); }
+  .badge.shipped { color: var(--color-accent); }
+  .badge.cancelled { color: var(--color-text-muted); }
+  /* Accent on --color-accent-soft is 4.12:1 in light (below AA), so tags use the outlined badge on --color-surface. */
+  .badge.soft { color: var(--color-accent); }
+
+  /* ---- Fields (outline --color-text-muted: --color-border is below 3:1) ---- */
+  form { display: grid; gap: var(--space-4); }
+  .field { display: grid; gap: var(--space-1); }
+  .field label, .legend { font-size: var(--text-sm); color: var(--color-text-muted); padding-left: var(--space-1); }
+  .field input, .field select { width: 100%; min-width: 0; font: inherit; font-size: var(--text-md); color: var(--color-text); min-height: 50px; padding: 0 var(--space-4);
+                 border: 1px solid var(--color-text-muted); border-radius: var(--radius-sm); background: var(--color-surface); }
+  .field input::placeholder { color: var(--color-text-muted); }
+  .field input:focus-visible, .field input.is-focus { outline: 3px solid var(--color-focus); outline-offset: 0; }
+  .field input[aria-invalid="true"] { border-color: var(--color-danger); border-width: 2px; padding: 0 calc(var(--space-4) - 1px); }
+  .field input:disabled { background: var(--color-surface-2); color: var(--color-text-muted); }
+  .hint, .field-error { font-size: var(--text-sm); line-height: 1.4; margin: 0; padding-left: var(--space-1); }
+  .hint { color: var(--color-text-muted); }
+  .field-error { color: var(--color-danger); display: flex; gap: var(--space-2); align-items: flex-start; }
+  .field-error svg { flex: 0 0 auto; margin-top: 2px; }
+  .two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: var(--space-3); }
+  .check { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; font-size: var(--text-md); }
+  .check input { width: 22px; height: 22px; accent-color: var(--color-accent); }
+
+  /* ---- Grouped list ---- */
+  /* Lists sit on --color-surface with a --color-border outline: accent text on --color-surface-2 is 4.31:1 in light (below AA). */
+  .group { list-style: none; margin: 0; padding: 0; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
+  .group > li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); min-height: 60px; }
+  .group > li + li { border-top: 1px solid var(--color-border); }
+  .group .main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .group .title { font-size: var(--text-md); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .group .sub { font-size: var(--text-sm); color: var(--color-text-muted); margin-top: 2px; line-height: 1.35; }
+
+  /* ---- Money rows ---- */
+  .lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+  .lines li { display: flex; justify-content: space-between; gap: var(--space-3); font-size: var(--text-md); line-height: 1.35; }
+  .lines .name { min-width: 0; overflow-wrap: anywhere; }
+  .lines .each { display: block; font-size: var(--text-sm); color: var(--color-text-muted); }
+  .amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .totals { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: var(--space-2) var(--space-3); font-size: var(--text-md);
+            padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+  .totals dt { color: var(--color-text-muted); }
+  .totals dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .totals .total { color: var(--color-text); font-weight: 700; font-size: var(--text-lg); }
+  .totals .free { color: var(--color-success); font-weight: 600; }
+  .kv { margin: 0; display: grid; gap: var(--space-3); font-size: var(--text-md); }
+  .kv div { display: grid; gap: 2px; }
+  .kv dt { font-size: var(--text-sm); color: var(--color-text-muted); }
+  .kv dd { margin: 0; overflow-wrap: anywhere; line-height: 1.35; }
+
+  /* ---- Romanian server content ---- */
+  .server { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-surface-2); }
+  .server .tag { display: block; font-size: var(--text-xs); color: var(--color-text-muted); margin-bottom: var(--space-1); font-weight: 600; }
+  .server p { margin: 0; font-size: var(--text-md); overflow-wrap: anywhere; }
+
+  /* ---- Placeholder areas (third-party frames) ---- */
+  .placeholder { border: 2px dashed var(--color-text-muted); border-radius: var(--radius-md); padding: var(--space-5) var(--space-4);
+                 text-align: center; color: var(--color-text-muted); font-size: var(--text-sm); line-height: 1.5; }
+  .placeholder strong { color: var(--color-text); display: block; font-size: var(--text-md); margin-bottom: var(--space-1); }
+
+  /* ---- Skeleton ---- */
+  .skel { display: block; height: 14px; border-radius: var(--radius-sm); background: var(--color-surface-2); }
+  .group .skel { background: var(--color-surface-2); }
+
+  /* ---- Sheets and dialogs (drawn statically over a scrim; mock-only scrim value) ---- */
+  .stage { margin: 0 calc(-1 * var(--space-4)); padding-top: 120px; position: relative;
+           background: linear-gradient(rgb(0 0 0 / .4), rgb(0 0 0 / .4)), var(--color-bg); }
+  .behind { position: absolute; top: var(--space-4); left: var(--space-4); right: var(--space-4); margin: 0; font-size: var(--text-md);
+            color: var(--color-text-muted); }
+  .sheet { position: relative; background: var(--color-surface); border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--shadow-2);
+           padding: var(--space-2) var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom));
+           display: flex; flex-direction: column; gap: var(--space-4); }
+  .grabber { width: 36px; height: 5px; border-radius: var(--radius-full); background: var(--color-text-muted); margin: 0 auto var(--space-1); }
+  .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+  .sheet-title { font-size: var(--text-xl); line-height: 1.15; letter-spacing: var(--tracking-tight); font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+  .close-btn { flex: 0 0 auto; width: 44px; height: 44px; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-3)) 0 0; border: 0;
+               background: none; border-radius: var(--radius-full); display: grid; place-items: center; color: var(--color-text-muted); }
+  .sheet-scroll { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-4); }
+  .timer { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--color-text-muted); margin: 0; }
+  .timer.low { color: var(--color-warning); font-weight: 600; }
+  .center { text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+  .big-icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; }
+  .big-icon.success { color: var(--color-success); border: 2px solid var(--color-success); }
+  .big-icon.accent { color: var(--color-accent); border: 2px solid var(--color-accent); }
+  .big-icon.danger { color: var(--color-danger); border: 2px solid var(--color-danger); }
+  .big-icon.muted { color: var(--color-text-muted); border: 2px solid var(--color-text-muted); }
+
+  /* ---- Desktop (>= 768 px): the built shell widens to 720 px; sheets become centred dialogs ---- */
+  @media (min-width: 768px) {
+    .page { max-width: 720px; }
+    .stage { margin: 0; padding: var(--space-7) var(--space-5); border-radius: var(--radius-md); }
+    .behind { left: var(--space-5); right: var(--space-5); }
+    .sheet { max-width: 480px; margin: 0 auto; border-radius: var(--radius-lg); box-shadow: var(--shadow-1); padding: var(--space-5) var(--space-6) var(--space-6); }
+    .grabber { display: none; }
+    .sheet-scroll { max-height: 420px; }
+    .actions.desk-row { flex-direction: row-reverse; }
+    .actions.desk-row > * { flex: 1; white-space: nowrap; }
+    .actions.desk-row > :first-child { flex: 1.5; }
+  }
+
+  .orders { list-style: none; margin: 0; padding: 0; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
+  .orders li + li { border-top: 1px solid var(--color-border); }
+  .orders a { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); min-height: 72px;
+              color: var(--color-text); text-decoration: none; }
+  .orders a:hover { background: var(--color-surface-2); }
+  .orders .main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .orders .top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-md); font-weight: 600; }
+  .orders .sub { font-size: var(--text-sm); color: var(--color-text-muted); }
+  .orders .amount { font-size: var(--text-md); }
+  .orders .chev { color: var(--color-text-muted); flex: 0 0 auto; }
+  .orders .skel-row { display: grid; gap: var(--space-2); padding: var(--space-4); min-height: 72px; }
+  .timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+  .timeline li { display: grid; grid-template-columns: 24px 1fr; gap: var(--space-3); min-height: 48px; position: relative; }
+  .timeline li:not(:last-child)::before { content: ""; position: absolute; left: 11px; top: 24px; bottom: 0; width: 2px; background: var(--color-border); }
+  .timeline .mark { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--color-text-muted); color: var(--color-text-muted); background: var(--color-bg); }
+  .timeline .done .mark { border-color: var(--color-success); color: var(--color-success); }
+  .timeline .bad .mark { border-color: var(--color-danger); color: var(--color-danger); }
+  .timeline .now .mark { border-color: var(--color-accent); color: var(--color-accent); }
+  .timeline .what { font-size: var(--text-md); padding-top: 1px; }
+  .timeline .when { display: block; font-size: var(--text-sm); color: var(--color-text-muted); }
+  .card-block { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-4); }
+  .detail-head { display: flex; flex-direction: column; gap: var(--space-2); }
+  .detail-head h1, .detail-head .h1-copy { font-size: var(--text-xl); line-height: 1.15; letter-spacing: var(--tracking-tight); font-weight: 700; margin: 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="mockbar"><span>Draft mock · adopted tokens</span><button type="button" onclick="const r=document.documentElement;r.dataset.theme=(r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches))?'light':'dark'">Light / dark</button></div>
+<nav class="nav" aria-label="Main"><a class="back" href="DS-shopy-orders.html"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>Orders</a><span class="wordmark">SHP-1042</span><span style="width:44px" aria-hidden="true"></span></nav><main><section aria-labelledby="d1-l"><h2 class="state-label" id="d1-l">Placed</h2><div class="stack"><div class="detail-head"><h1>Order SHP-1042</h1><p class="hint" style="padding:0">Placed on 30 Nov 2026 · <span class="badge placed"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3L13 4.5"/></svg>Placed</span></p></div><div class="alert info"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4"/></svg><div><p><strong>To cancel, ask the assistant</strong>Say <span lang="ro">“anulează comanda SHP-1042”</span>. You can cancel until the order ships.</p></div></div><div class="card-block"><h3 class="section-title" style="margin:0">Status</h3><ol class="timeline" aria-label="Status history"><li class="done"><span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3L13 4.5"/></svg></span><span class="what">Order placed<span class="when">30 Nov 2026, 14:02</span></span></li><li class="done"><span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3L13 4.5"/></svg></span><span class="what">Payment received<span class="when">30 Nov 2026, 14:02</span></span></li><li class="todo"><span class="mark" aria-hidden="true"></span><span class="what">Shipped</span></li></ol></div><div class="card-block"><h3 class="section-title" style="margin:0">Items</h3><ul class="lines" aria-label="Items"><li><span class="name" lang="ro">Ariel · Detergent lichid Color, 2,2&nbsp;l<span class="each" lang="en">1 × 54.99 RON</span></span><span class="amount">54.99 RON</span></li><li><span class="name" lang="ro">Lenor · Balsam de rufe Spring, 1,5&nbsp;l<span class="each" lang="en">2 × 26.99 RON</span></span><span class="amount">53.98 RON</span></li></ul><dl class="totals"><dt>Subtotal</dt><dd>108.97 RON</dd><dt>Shipping</dt><dd>19.99 RON</dd><dt class="total">Total</dt><dd class="total">128.96 RON</dd></dl></div><div class="card-block"><dl class="kv"><div><dt>Deliver to</dt><dd>Ana Pop · 0700 000 000<br>Str. Lalelelor 12, ap. 4, Cluj-Napoca, Cluj 400123</dd></div><div><dt>Paid with</dt><dd>Visa •••• 4242</dd></div></dl><div class="placeholder" role="note" style="padding:var(--space-3) var(--space-4);text-align:left"><strong>Delivery estimate</strong>Placeholder: the store’s delivery estimate goes here once it is set (Q-002 open).</div></div></div><p class="state-note"><code>GET /me/orders/{id}</code>. The voice example is the customer’s own phrase, not a server text. No cancel button (A3).</p></section><section aria-labelledby="d2-l"><h2 class="state-label" id="d2-l">Placing</h2><div class="stack"><div class="detail-head"><p class="h1-copy" aria-hidden="true">Order SHP-1042</p><p class="hint" style="padding:0">Placed on 30 Nov 2026 · <span class="badge placing"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/></svg>Placing</span></p></div><div class="alert info" role="status"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/></svg><div><p>Your payment is being processed. This page updates when it finishes.</p></div></div><div class="card-block"><h3 class="section-title" style="margin:0">Status</h3><ol class="timeline" aria-label="Status history"><li class="now"><span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/></svg></span><span class="what">Placing your order<span class="when">Waiting for the payment to finish</span></span></li><li class="todo"><span class="mark" aria-hidden="true"></span><span class="what">Payment received</span></li><li class="todo"><span class="mark" aria-hidden="true"></span><span class="what">Shipped</span></li></ol></div><div class="card-block"><h3 class="section-title" style="margin:0">Items</h3><ul class="lines" aria-label="Items"><li><span class="name" lang="ro">Ariel · Detergent lichid Color, 2,2&nbsp;l<span class="each" lang="en">1 × 54.99 RON</span></span><span class="amount">54.99 RON</span></li><li><span class="name" lang="ro">Lenor · Balsam de rufe Spring, 1,5&nbsp;l<span class="each" lang="en">2 × 26.99 RON</span></span><span class="amount">53.98 RON</span></li></ul><dl class="totals"><dt>Subtotal</dt><dd>108.97 RON</dd><dt>Shipping</dt><dd>19.99 RON</dd><dt class="total">Total</dt><dd class="total">128.96 RON</dd></dl></div><div class="card-block"><dl class="kv"><div><dt>Deliver to</dt><dd>Ana Pop · 0700 000 000<br>Str. Lalelelor 12, ap. 4, Cluj-Napoca, Cluj 400123</dd></div><div><dt>Paid with</dt><dd>Visa •••• 4242</dd></div></dl><div class="placeholder" role="note" style="padding:var(--space-3) var(--space-4);text-align:left"><strong>Delivery estimate</strong>Placeholder: the store’s delivery estimate goes here once it is set (Q-002 open).</div></div></div></section><section aria-labelledby="d3-l"><h2 class="state-label" id="d3-l">Payment failed</h2><div class="stack"><div class="detail-head"><p class="h1-copy" aria-hidden="true">Order SHP-1042</p><p class="hint" style="padding:0">Placed on 30 Nov 2026 · <span class="badge failed"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg>Payment failed</span></p></div><div class="alert "><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5v4M8 11v.5"/></svg><div><p><strong>The payment didn’t go through</strong>Nothing was shipped and the items were released. Check your card in Settings, then ask the assistant to order again.</p><a href="DS-shopy-settings.html">Open Settings</a></div></div><div class="card-block"><h3 class="section-title" style="margin:0">Status</h3><ol class="timeline" aria-label="Status history"><li class="done"><span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3L13 4.5"/></svg></span><span class="what">Order created<span class="when">30 Nov 2026, 14:02</span></span></li><li class="bad"><span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></span><span class="what">Payment failed<span class="when">30 Nov 2026, 14:03</span></span></li></ol></div><div class="card-block"><h3 class="section-title" style="margin:0">Items</h3><ul class="lines" aria-label="Items"><li><span class="name" lang="ro">Ariel · Detergent lichid Color, 2,2&nbsp;l<span class="each" lang="en">1 × 54.99 RON</span></span><span class="amount">54.99 RON</span></li><li><span class="name" lang="ro">Lenor · Balsam de rufe Spring, 1,5&nbsp;l<span class="each" lang="en">2 × 26.99 RON</span></span><span class="amount">53.98 RON</span></li></ul><dl class="totals"><dt>Subtotal</dt><dd>108.97 RON</dd><dt>Shipping</dt><dd>19.99 RON</dd><dt class="total">Total</dt><dd class="total">128.96 RON</dd></dl></div><div class="card-block"><dl class="kv"><div><dt>Deliver to</dt><dd>Ana Pop · 0700 000 000<br>Str. Lalelelor 12, ap. 4, Cluj-Napoca, Cluj 400123</dd></div><div><dt>Paid with</dt><dd>Visa •••• 4242</dd></div></dl><div class="placeholder" role="note" style="padding:var(--space-3) var(--space-4);text-align:left"><strong>Delivery estimate</strong>Placeholder: the store’s delivery estimate goes here once it is set (Q-002 open).</div></div></div></section><section aria-labelledby="d4-l"><h2 class="state-label" id="d4-l">Shipped</h2><div class="stack"><div class="detail-head"><p class="h1-copy" aria-hidden="true">Order SHP-1042</p><p class="hint" style="padding:0">Placed on 30 Nov 2026 · <span class="badge shipped"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4h9v7H1zM10 7h3l2 2v2h-5"/><circle cx="4" cy="12.5" r="1.3"/><circle cx="12" cy="12.5" r="1.3"/></svg>Shipped</span></p></div><div class="alert info"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4h9v7H1zM10 7h3l2 2v2h-5"/><circle cx="4" cy="12.5" r="1.3"/><circle cx="12" cy="12.5" r="1.3"/></svg><div><p>Shipped orders can’t be cancelled.</p></div></div><div class="card-block"><h3 class="section-title" style="margin:0">Status</h3><ol class="timeline" aria-label="Status history"><li class="done"><span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3L13 4.5"/></svg></span><span class="what">Order placed<span class="when">30 Nov 2026, 14:02</span></span></li><li class="done"><span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3L13 4.5"/></svg></span><span class="what">Payment received<span class="when">30 Nov 2026, 14:02</span></span></li><li class="done"><span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3L13 4.5"/></svg></span><span class="what">Shipped<span class="when">1 Dec 2026, 09:30</span></span></li></ol></div><div class="card-block"><h3 class="section-title" style="margin:0">Items</h3><ul class="lines" aria-label="Items"><li><span class="name" lang="ro">Ariel · Detergent lichid Color, 2,2&nbsp;l<span class="each" lang="en">1 × 54.99 RON</span></span><span class="amount">54.99 RON</span></li><li><span class="name" lang="ro">Lenor · Balsam de rufe Spring, 1,5&nbsp;l<span class="each" lang="en">2 × 26.99 RON</span></span><span class="amount">53.98 RON</span></li></ul><dl class="totals"><dt>Subtotal</dt><dd>108.97 RON</dd><dt>Shipping</dt><dd>19.99 RON</dd><dt class="total">Total</dt><dd class="total">128.96 RON</dd></dl></div><div class="card-block"><dl class="kv"><div><dt>Deliver to</dt><dd>Ana Pop · 0700 000 000<br>Str. Lalelelor 12, ap. 4, Cluj-Napoca, Cluj 400123</dd></div><div><dt>Paid with</dt><dd>Visa •••• 4242</dd></div></dl><div class="placeholder" role="note" style="padding:var(--space-3) var(--space-4);text-align:left"><strong>Delivery estimate</strong>Placeholder: the store’s delivery estimate goes here once it is set (Q-002 open).</div></div></div><p class="state-note">The admin marks orders Shipped (P6).</p></section><section aria-labelledby="d5-l"><h2 class="state-label" id="d5-l">Cancelled</h2><div class="stack"><div class="detail-head"><p class="h1-copy" aria-hidden="true">Order SHP-1042</p><p class="hint" style="padding:0">Placed on 30 Nov 2026 · <span class="badge cancelled"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="m3.5 12.5 9-9"/></svg>Cancelled</span></p></div><div class="alert info"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.5v4M8 4.8v.3"/></svg><div><p>The refund is on its way; your bank decides when it shows.</p></div></div><div class="card-block"><h3 class="section-title" style="margin:0">Status</h3><ol class="timeline" aria-label="Status history"><li class="done"><span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3L13 4.5"/></svg></span><span class="what">Order placed<span class="when">30 Nov 2026, 14:02</span></span></li><li class="done"><span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3L13 4.5"/></svg></span><span class="what">Payment received<span class="when">30 Nov 2026, 14:02</span></span></li><li class="done"><span class="mark" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8.5 3.2 3L13 4.5"/></svg></span><span class="what">Cancelled · refunded 128.96 RON to Visa •••• 4242<span class="when">30 Nov 2026, 16:40</span></span></li></ol></div><div class="card-block"><h3 class="section-title" style="margin:0">Items</h3><ul class="lines" aria-label="Items"><li><span class="name" lang="ro">Ariel · Detergent lichid Color, 2,2&nbsp;l<span class="each" lang="en">1 × 54.99 RON</span></span><span class="amount">54.99 RON</span></li><li><span class="name" lang="ro">Lenor · Balsam de rufe Spring, 1,5&nbsp;l<span class="each" lang="en">2 × 26.99 RON</span></span><span class="amount">53.98 RON</span></li></ul><dl class="totals"><dt>Subtotal</dt><dd>108.97 RON</dd><dt>Shipping</dt><dd>19.99 RON</dd><dt class="total">Total</dt><dd class="total">128.96 RON</dd></dl></div><div class="card-block"><dl class="kv"><div><dt>Deliver to</dt><dd>Ana Pop · 0700 000 000<br>Str. Lalelelor 12, ap. 4, Cluj-Napoca, Cluj 400123</dd></div><div><dt>Paid with</dt><dd>Visa •••• 4242</dd></div></dl><div class="placeholder" role="note" style="padding:var(--space-3) var(--space-4);text-align:left"><strong>Delivery estimate</strong>Placeholder: the store’s delivery estimate goes here once it is set (Q-002 open).</div></div></div></section><section aria-labelledby="d6-l"><h2 class="state-label" id="d6-l">Loading</h2><p class="visually-hidden" role="status">Loading order…</p><div class="stack"><div class="card-block" aria-hidden="true"><span class="skel" style="width:60%;background:var(--color-surface-2)"></span><span class="skel" style="width:40%;background:var(--color-surface-2)"></span><span class="skel" style="width:80%;background:var(--color-surface-2)"></span></div><div class="card-block" aria-hidden="true"><span class="skel" style="width:60%;background:var(--color-surface-2)"></span><span class="skel" style="width:40%;background:var(--color-surface-2)"></span><span class="skel" style="width:80%;background:var(--color-surface-2)"></span></div></div></section><section aria-labelledby="d7-l"><h2 class="state-label" id="d7-l">Not found (404)</h2><div class="card-block center"><p style="margin:0;font-size:var(--text-md)">We couldn’t find this order.</p><p class="hint" style="padding:0">It may belong to another account, or the link is wrong.</p><a class="secondary-btn" href="DS-shopy-orders.html">Back to orders</a></div><p class="state-note">Also for an order of another user (test 16: the server answers 404).</p></section><section aria-labelledby="d8-l"><h2 class="state-label" id="d8-l">Error</h2><div class="alert " role="alert"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5v4M8 11v.5"/></svg><div><p>Couldn’t load this order. Check your connection and try again.</p></div></div><div class="actions" style="margin-top:var(--space-3)"><button type="button" class="secondary-btn">Try again</button></div></section></main>
+</div>
+</body>
+</html>
