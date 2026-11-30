@@ -25,3 +25,19 @@ designs:
     source: null
     brief: "§9.5 Settings"
     notes: "Addresses and cards only; preferences and passkeys not drawn yet. Fake card display data. GH-8."
+  - id: DS-shopy-auth-login
+    kind: screen
+    name: Log in
+    status: draft
+    mock: docs/design/mocks/DS-shopy-auth-login.html
+    source: null
+    brief: "§9.5 Auth screens"
+    notes: "Phone 390 px and desktop card (>= 768 px), light/dark, provisional tokens (Q-008). States: empty, focus, 422, 401, 429, network error, loading. GH-22."
+  - id: DS-shopy-auth-signup
+    kind: screen
+    name: Sign up
+    status: draft
+    mock: docs/design/mocks/DS-shopy-auth-signup.html
+    source: null
+    brief: "§9.5 Auth screens"
+    notes: "Phone 390 px and desktop card (>= 768 px), light/dark, provisional tokens (Q-008). States: empty, focus, 422 (email, password rule, length), 409, 429, network error, loading. GH-22."
