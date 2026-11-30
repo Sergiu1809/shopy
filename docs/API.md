@@ -65,6 +65,7 @@ locked: a limit ends with its window.
 | `POST /auth/register` | 5 per IP per hour (invalid requests count) |
 | `POST /auth/refresh` | 60 per IP per minute |
 | `POST /auth/logout` | 60 per IP per minute (a bucket of its own) |
+| `POST /webauthn/register/options`, `POST /webauthn/register/verify` | 30 per IP per 15 min, both routes together (invalid requests count) |
 
 ## Auth
 
@@ -268,6 +269,63 @@ The caller's cards (the shape above), by id.
 Detaches the card in Stripe, then deletes it: `204 No Content`. If Stripe fails the
 card stays (`502 payments_error`). Deleting the primary makes the remaining card with
 the lowest id primary.
+
+## Passkeys (WebAuthn registration)
+
+A customer registers a passkey (Face ID or the iPhone passcode) before the first
+order. The server uses py_webauthn 3.x; the relying party comes from
+`WEBAUTHN_RP_ID`, `WEBAUTHN_RP_NAME` and `WEBAUTHN_ORIGIN` (the api does not start
+without them). Every challenge is 32 random bytes, valid 5 minutes and single use: it
+is spent by the first verify that presents it, even when that verify fails. Any
+verification failure (unknown, reused, expired or another user's challenge, wrong
+origin or RP ID, user not verified, bad signature or attestation) is
+`400 webauthn_invalid` with a fixed message.
+
+### `POST /webauthn/register/options`
+No body. Returns `PublicKeyCredentialCreationOptionsJSON` for
+`navigator.credentials.create()` (`startRegistration({optionsJSON})` in
+`@simplewebauthn/browser`). The caller's own passkeys are in `excludeCredentials`.
+
+```json
+{
+  "rp": {"name": "Shopy", "id": "localhost"},
+  "user": {"id": "AAAAAAAAAAc", "name": "ana@example.ro", "displayName": "ana@example.ro"},
+  "challenge": "q3V5o0cQb7Jv8iF7c9xQ0bqvZk7bYb1g3f0bE9lZ2Ow",
+  "pubKeyCredParams": [{"type": "public-key", "alg": -7}, {"type": "public-key", "alg": -257}],
+  "timeout": 300000,
+  "excludeCredentials": [],
+  "authenticatorSelection": {"authenticatorAttachment": "platform", "residentKey": "preferred", "requireResidentKey": false, "userVerification": "required"},
+  "attestation": "none"
+}
+```
+
+### `POST /webauthn/register/verify`
+The browser's `RegistrationResponseJSON`, as `create()` (or `startRegistration`)
+returns it; unknown fields are `422`. `201 Created` with the passkey; a credential
+already registered (by anyone) is `409 credential_exists`.
+
+```http
+POST /webauthn/register/verify
+Authorization: Bearer <access token>
+Content-Type: application/json
+
+{
+  "id": "mH3k…", "rawId": "mH3k…", "type": "public-key",
+  "authenticatorAttachment": "platform", "clientExtensionResults": {},
+  "response": {"clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIi…", "attestationObject": "o2NmbXRkbm9uZW…", "transports": ["internal", "hybrid"]}
+}
+```
+
+```json
+{"id": 3, "transports": ["internal", "hybrid"], "created_at": "2026-11-30T15:02:11.512Z", "last_used_at": null}
+```
+
+### `GET /me/passkeys`
+The caller's passkeys (the shape above), by id. No credential id, no public key.
+
+### `DELETE /me/passkeys/{id}`
+`204 No Content`. Another user's passkey is `404 not_found`. The last passkey may be
+deleted; an order then needs a new one (P4d).
 
 ## Products
 

@@ -15,6 +15,7 @@ from app.models.payment import PaymentMethod
 from app.models.store import Store
 from app.models.usage import UsageLedger
 from app.models.user import Address, RefreshToken, User, UserPreferences
+from app.models.webauthn import WebAuthnChallenge, WebAuthnCredential
 
 __all__ = [
     "Address",
@@ -35,4 +36,6 @@ __all__ = [
     "UsageLedger",
     "User",
     "UserPreferences",
+    "WebAuthnChallenge",
+    "WebAuthnCredential",
 ]

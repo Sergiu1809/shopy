@@ -106,7 +106,7 @@ async def test_user_delete_cascades(
 
 def test_round_trip_0004(fresh_db_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", fresh_db_url)
-    command.upgrade(alembic_config(), "head")
+    command.upgrade(alembic_config(), "0005")
     assert (
         fetch(fresh_db_url, "SELECT version_num FROM alembic_version")[0][0] == "0005"
     )

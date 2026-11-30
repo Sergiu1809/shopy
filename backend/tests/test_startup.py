@@ -98,3 +98,17 @@ def test_app_origin_is_required_at_import() -> None:
 
     assert result.returncode != 0
     assert "APP_ORIGIN" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "name", ["WEBAUTHN_RP_ID", "WEBAUTHN_RP_NAME", "WEBAUTHN_ORIGIN"]
+)
+async def test_startup_fails_without_webauthn_settings(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """GH-34: the relying party comes from the env; no default (C-001)."""
+    monkeypatch.setenv("DATABASE_URL", UNREACHABLE_DB)
+    monkeypatch.delenv(name, raising=False)
+
+    with pytest.raises(RuntimeError, match=name):
+        await run_lifespan()
