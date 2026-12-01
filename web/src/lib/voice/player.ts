@@ -1,6 +1,7 @@
 // Spoken replies (GH-53): decodes agent.audio.chunk audio and plays it back to back, in arrival
 // order, through Web Audio. flush() stops at once and drops anything pending (Stop, turn.cancel).
-export type AudioPlayer = { play(base64: string): void; flush(): void }
+// onStart (GH-52): called when that chunk starts playing, so its text can appear in sync.
+export type AudioPlayer = { play(base64: string, onStart?: () => void): void; flush(): void }
 
 function bytes(base64: string): ArrayBuffer {
   const raw = atob(base64)
@@ -18,7 +19,7 @@ export function createAudioPlayer(getContext: () => AudioContext, onSpeaking: (s
   const report = () => onSpeaking(pending > 0 || playing.size > 0)
 
   return {
-    play(base64) {
+    play(base64, onStart) {
       const gen = generation
       const ctx = getContext()
       pending++
@@ -38,6 +39,11 @@ export function createAudioPlayer(getContext: () => AudioContext, onSpeaking: (s
             report()
           }
           source.start(when)
+          if (onStart) {
+            setTimeout(() => {
+              if (gen === generation) onStart()
+            }, Math.max(0, (when - ctx.currentTime) * 1000))
+          }
         } catch {
           // An undecodable chunk is skipped.
         } finally {

@@ -93,7 +93,7 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
   const [listening, setListening] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const audioCtx = useRef<AudioContext | null>(null)
-  const recorder = useRef<Recorder | null>(null)
+  const recorder = useRef<(Recorder & { bargeIn: boolean }) | null>(null)
   const speakRef = useRef(speakReplies)
   useEffect(() => {
     speakRef.current = speakReplies
@@ -107,11 +107,21 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
   }
   const [audioPlayer] = useState<AudioPlayer | null>(() => (voice ? createAudioPlayer(context, setSpeaking) : null))
   const player = useRef(audioPlayer)
+  // GH-52: the assistant message of a spoken turn shows only what has been played so far,
+  // until the turn is done and playback ends (then the whole text, also for the live region).
+  const [voiced, setVoiced] = useState<string | null>(null)
+  const [shown, setShown] = useState<Record<string, string>>({})
+  const displayed = (m: { id: string; text: string }) =>
+    m.id === voiced && (state.status === 'thinking' || speaking) ? (shown[m.id] ?? '') : m.text
 
   useEffect(() => {
     const c = connect((event) => {
       if (event.type === 'agent.audio.chunk') {
-        if (speakRef.current) player.current?.play(event.audio)
+        // GH-52: the sentence appears as it starts playing.
+        const id = `${event.turn_id}:assistant`
+        const line = event.text
+        if (speakRef.current)
+          player.current?.play(event.audio, line ? () => setShown((s) => ({ ...s, [id]: s[id] ? `${s[id]} ${line}` : line })) : undefined)
         return
       }
       dispatch({ type: 'event', event })
@@ -136,6 +146,7 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
     const turnId = client.current.send(trimmed, speak)
     if (turnId === null) return
     player.current?.flush()
+    setVoiced(speak ? `${turnId}:assistant` : null)
     dispatch({ type: 'sent', turnId, text: trimmed })
     setText('')
   }
@@ -145,7 +156,27 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
   const [conversing, setConversing] = useState(false)
   const starting = useRef(false)
   useEffect(() => {
-    if (conversing && !thinking && !speaking && !listening && !state.proposal && !starting.current) void listen(true)
+    if (conversing && !thinking && !speaking && !listening && !state.proposal && !starting.current && !recorder.current) void listen(true)
+  })
+
+  // Barge-in (GH-53, brief §9.4): while the assistant speaks in conversation mode, keep
+  // listening; the user's speech stops playback, cancels the turn and becomes the next turn.
+  // Never while the confirmation sheet (Face ID) is open.
+  const turnRef = useRef(state.turnId)
+  useEffect(() => {
+    turnRef.current = state.turnId
+  }, [state.turnId])
+  useEffect(() => {
+    if (!conversing || !speaking || listening || state.proposal || starting.current || recorder.current) return
+    void listen(false, () => {
+      if (turnRef.current) client.current?.cancel(turnRef.current)
+      player.current?.flush()
+      setListening(true)
+    })
+  })
+  useEffect(() => {
+    // Playback ended (or the sheet opened) without barge-in: drop the waiting recorder.
+    if ((!speaking || state.proposal) && !listening && recorder.current?.bargeIn) recorder.current.cancel()
   })
 
   async function onMic() {
@@ -160,19 +191,21 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
     await listen(false)
   }
 
-  async function listen(auto: boolean) {
+  async function listen(auto: boolean, onBargeIn?: () => void) {
     starting.current = true
     try {
-      const rec = await startRecording(context(), auto ? NO_SPEECH_MS : undefined)
-      recorder.current = rec
-      setListening(true)
+      const rec = await startRecording(context(), auto ? NO_SPEECH_MS : undefined, onBargeIn)
+      recorder.current = { ...rec, bargeIn: !!onBargeIn }
+      if (!onBargeIn) setListening(true)
       starting.current = false
       const recording = await rec.done
       recorder.current = null
       setListening(false)
-      if (!recording) setConversing(false)
+      if (!recording && !onBargeIn) setConversing(false)
       if (!recording || !client.current) return
-      const turnId = client.current.sendAudio(recording.audio, recording.mimeType, recording.durationMs, speakReplies)
+      const speak = speakRef.current
+      const turnId = client.current.sendAudio(recording.audio, recording.mimeType, recording.durationMs, speak)
+      setVoiced(speak ? `${turnId}:assistant` : null)
       dispatch({ type: 'sent', turnId, text: '…' })
     } catch {
       starting.current = false
@@ -231,7 +264,7 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
           <div className="transcript" aria-live="polite" aria-relevant="additions text">
             {state.messages.map((m) => (
               <p key={m.id} className={`bubble ${m.role}`} lang="ro">
-                {m.text}
+                {displayed(m)}
               </p>
             ))}
           </div>

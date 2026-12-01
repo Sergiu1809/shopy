@@ -4,9 +4,14 @@ const QUIET_MS = 1200
 const MAX_MS = 30_000
 const SPEECH_RMS = 0.04
 const QUIET_RMS = 0.02
+// Barge-in (GH-53, brief §9.4): while the assistant speaks, only louder speech held this long
+// counts, so its own voice from the iPhone speaker (after echo cancellation) does not.
+export const BARGE_IN_RMS = 0.1
+export const BARGE_IN_MS = 300
+const TICK_MS = 100
 
 export type Recording = { audio: ArrayBuffer; mimeType: 'audio/mp4' | 'audio/webm'; durationMs: number }
-export type Recorder = { stop(): void; done: Promise<Recording | null> }
+export type Recorder = { stop(): void; cancel(): void; done: Promise<Recording | null> }
 
 export function pickMimeType(isSupported: (type: string) => boolean): 'audio/mp4' | 'audio/webm' | null {
   if (isSupported('audio/mp4')) return 'audio/mp4'
@@ -25,9 +30,13 @@ export function voiceSupported(): boolean {
 
 /** Starts recording; `done` resolves with the audio, or null when nothing was recorded. */
 // `noSpeechMs` (hands-free restart): no speech by then stops it and `done` gives null.
-export async function startRecording(ctx: AudioContext, noSpeechMs?: number): Promise<Recorder> {
+// `onBargeIn` (barge-in mode): speech counts only above BARGE_IN_RMS for BARGE_IN_MS; then
+// onBargeIn runs once and the recording goes on as a normal utterance. cancel() gives null.
+export async function startRecording(ctx: AudioContext, noSpeechMs?: number, onBargeIn?: () => void): Promise<Recorder> {
   const mimeType = pickMimeType((t) => MediaRecorder.isTypeSupported(t)) ?? 'audio/webm'
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true },
+  })
   const recorder = new MediaRecorder(stream, { mimeType })
   const chunks: Blob[] = []
   const started = Date.now()
@@ -38,6 +47,7 @@ export async function startRecording(ctx: AudioContext, noSpeechMs?: number): Pr
   let heard = false
   let quietSince = 0
   let silent = false
+  let loudMs = 0
 
   const timer = setInterval(() => {
     analyser.getByteTimeDomainData(samples)
@@ -45,7 +55,13 @@ export async function startRecording(ctx: AudioContext, noSpeechMs?: number): Pr
     for (const s of samples) sum += ((s - 128) / 128) ** 2
     const rms = Math.sqrt(sum / samples.length)
     const now = Date.now()
-    if (rms > SPEECH_RMS) {
+    if (onBargeIn && !heard) {
+      loudMs = rms > BARGE_IN_RMS ? loudMs + TICK_MS : 0
+      if (loudMs >= BARGE_IN_MS) {
+        heard = true
+        onBargeIn()
+      }
+    } else if (rms > SPEECH_RMS) {
       heard = true
       quietSince = 0
     } else if (heard && rms < QUIET_RMS) {
@@ -56,8 +72,11 @@ export async function startRecording(ctx: AudioContext, noSpeechMs?: number): Pr
       silent = true
       stop()
     }
-    if (now - started > MAX_MS) stop()
-  }, 100)
+    if (now - started > MAX_MS) {
+      if (onBargeIn && !heard) silent = true
+      stop()
+    }
+  }, TICK_MS)
 
   function stop() {
     clearInterval(timer)
@@ -76,5 +95,9 @@ export async function startRecording(ctx: AudioContext, noSpeechMs?: number): Pr
     }
   })
   recorder.start()
-  return { stop, done }
+  function cancel() {
+    silent = true
+    stop()
+  }
+  return { stop, cancel, done }
 }
