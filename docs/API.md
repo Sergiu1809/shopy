@@ -768,8 +768,8 @@ phases.
 | `type` | Fields | Rules |
 |---|---|---|
 | `session.start` | `access_token` (1–2048 characters) | once per socket; a second one gets `error session_already_started` |
-| `text.utterance` | `turn_id` (UUID string, sent back as written), `text` (1–500 characters after trimming) | one turn at a time: while a turn runs, `error turn_in_progress` |
-| `audio.utterance` | `turn_id`, `mime_type` (`audio/mp4` or `audio/webm`), `duration_ms` (1–30000) | GH-51: exactly one binary frame (the audio, 1 byte–1 MiB) follows; a text frame, a disconnect or nothing within 10 s instead → `error invalid_message` (with the `turn_id`) and no turn; the audio is never stored |
+| `text.utterance` | `turn_id` (UUID string, sent back as written), `text` (1–500 characters after trimming), `speak` (optional bool, default false; GH-52) | one turn at a time: while a turn runs, `error turn_in_progress`; `speak: true` asks for `agent.audio.chunk` |
+| `audio.utterance` | `turn_id`, `mime_type` (`audio/mp4` or `audio/webm`), `duration_ms` (1–30000), `speak` (optional bool) | GH-51: exactly one binary frame (the audio, 1 byte–1 MiB) follows; a text frame, a disconnect or nothing within 10 s instead → `error invalid_message` (with the `turn_id`) and no turn; the audio is never stored |
 | `turn.cancel` | `turn_id` | stops the running turn; an unknown or finished `turn_id` is ignored |
 
 ```json
@@ -801,6 +801,7 @@ transcribes, then sends `transcript.final` before everything above.
 |---|---|---|
 | `transcript.final` | `turn_id`, `text` | GH-51: what the customer said (trimmed, at most 500 characters); the turn then runs as a text turn |
 | `agent.text.delta` | `turn_id`, `text` | the approved reply, whole (one event per turn in P3) |
+| `agent.audio.chunk` | `turn_id`, `seq`, `mime_type` (`audio/mpeg`), `audio` (base64) | GH-52: only when the utterance had `speak: true` and Azure TTS is configured; one per sentence of the delta before it, `seq` from 0, in order; none after `turn.cancel` |
 | `ui.show_products` | `turn_id`, `products` | product cards, read from the database when sent, in the reply's order (1–3; a product deleted meanwhile is left out, and no event is sent when none is left) |
 | `ui.show_images` | `turn_id`, `product_id`, `images` | images the assistant asked to show; no URL yet (Q-019) |
 | `ui.cart_updated` | `turn_id`, `cart` | the cart after a turn that changed it, read when sent: `lines` (`variant_id`, `product_id`, `name`, `brand`, `attributes`, `quantity`, `unit_price_minor`, `line_total_minor`), `subtotal_minor`, `shipping_minor`, `total_minor` |

@@ -20,6 +20,7 @@ Every row is its own committed write, finished even when the turn is cancelled.
 """
 
 import asyncio
+import base64
 import json
 import logging
 import os
@@ -77,6 +78,7 @@ from app.schemas.assistant import (
     TextUtterance,
     TurnCancel,
     TurnStatus,
+    audio_chunk,
     cart_updated,
     error_event,
     limit_reached,
@@ -91,6 +93,13 @@ from app.schemas.assistant import (
 from app.search import QueryEmbeddingCache
 from app.usage.ledger import ConfigError
 from app.voice.stt import OpenAISttProvider, SttProvider, metered_transcribe
+from app.voice.tts import (
+    TtsProvider,
+    metered_synthesize,
+    normalize,
+    provider_from_env,
+    sentences,
+)
 
 logger = logging.getLogger("app.assistant")
 
@@ -149,6 +158,7 @@ class AssistantRuntime:
     embeddings: EmbeddingProvider | None  # likewise
     env: Mapping[str, str]
     stt: SttProvider | None = None  # GH-51: None while the key or STT_MODEL is unset
+    tts: TtsProvider | None = None  # GH-52: None while the Azure key or region is unset
 
 
 def runtime_from_env(
@@ -170,7 +180,12 @@ def runtime_from_env(
     if openai_key and stt_model:
         stt = OpenAISttProvider(api_key=openai_key, model=stt_model)
     return AssistantRuntime(
-        sessionmaker=sessionmaker, llm=llm, embeddings=embeddings, env=env, stt=stt
+        sessionmaker=sessionmaker,
+        llm=llm,
+        embeddings=embeddings,
+        env=env,
+        stt=stt,
+        tts=provider_from_env(env),
     )
 
 
@@ -243,6 +258,9 @@ class _Turn:
     turn_id: str
     task: asyncio.Task[None] | None = None
     ended: bool = False  # its agent.turn.done was sent (or is being sent)
+    speak: bool = False  # GH-52: the client asked for audio
+    started: float = field(default_factory=time.perf_counter)
+    first_audio: bool = False
 
 
 @dataclass(eq=False)  # hashed by identity: kept in _LIVE (GH-37)
@@ -416,7 +434,7 @@ class _Connection:
         if self.turn is not None and not self.turn.ended:
             await self._send(error_event("turn_in_progress", message.turn_id))
             return
-        turn = _Turn(message.turn_id)
+        turn = _Turn(message.turn_id, speak=message.speak)
         turn.task = asyncio.create_task(self._run_turn(turn, message, audio))
         self.turn = turn
 
@@ -569,6 +587,36 @@ class _Connection:
             async for item in events:
                 await self._handle(turn, item)
 
+    async def _speak(self, turn: _Turn, text: str) -> None:
+        """GH-52: guarded text only, sentence by sentence, in order. Any failure
+        leaves the reply text-only; a cancel stops it (it runs in the turn task)."""
+        tts = self.runtime.tts
+        if not turn.speak or tts is None:
+            return
+        assert self.user_id is not None
+        try:
+            for seq, sentence in enumerate(sentences(text)):
+                audio = await metered_synthesize(
+                    self.runtime.sessionmaker,
+                    provider=tts,
+                    user_id=self.user_id,
+                    text=normalize(sentence),
+                    env=self.runtime.env,
+                )
+                if audio is None:
+                    return
+                if not turn.first_audio:
+                    turn.first_audio = True
+                    logger.info(
+                        "latency stage=first_audio ms=%d turn_id=%s",
+                        round((time.perf_counter() - turn.started) * 1000),
+                        turn.turn_id,
+                    )
+                encoded = base64.b64encode(audio).decode()
+                await self._send(audio_chunk(turn.turn_id, seq, tts.mime_type, encoded))
+        except Exception as exc:
+            logger.error("tts failed turn_id=%s: %s", turn.turn_id, type(exc).__name__)
+
     async def _handle(self, turn: _Turn, item: TurnEvent) -> None:
         assert self.agent is not None
         store_id = self.agent.tools.store_id
@@ -580,6 +628,7 @@ class _Connection:
         elif isinstance(item, Speech):
             await self._store("assistant", item.text)
             await self._send(text_delta(turn.turn_id, item.text))
+            await self._speak(turn, item.text)
         elif isinstance(item, ShowProducts):
             # Card data read now, not from the tool result (D-010, B6).
             async with self.runtime.sessionmaker() as db:

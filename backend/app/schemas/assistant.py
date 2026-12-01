@@ -57,6 +57,7 @@ class TextUtterance(_Message):
     v: Version
     turn_id: TurnId
     text: UtteranceText
+    speak: bool = False  # GH-52: also send the reply as agent.audio.chunk
 
 
 class AudioUtterance(_Message):
@@ -67,6 +68,7 @@ class AudioUtterance(_Message):
     turn_id: TurnId
     mime_type: Literal["audio/mp4", "audio/webm"]
     duration_ms: Annotated[int, Field(ge=1, le=MAX_AUDIO_MS)]
+    speak: bool = False  # GH-52
 
 
 class TurnCancel(_Message):
@@ -118,6 +120,13 @@ def error_event(code: ErrorCode, turn_id: str | None = None) -> dict[str, Any]:
 
 def text_delta(turn_id: str, text: str) -> dict[str, Any]:
     return event("agent.text.delta", turn_id, text=text)
+
+
+def audio_chunk(turn_id: str, seq: int, mime_type: str, audio: str) -> dict[str, Any]:
+    """GH-52: one spoken sentence, base64, in `seq` order."""
+    return event(
+        "agent.audio.chunk", turn_id, seq=seq, mime_type=mime_type, audio=audio
+    )
 
 
 def transcript_final(turn_id: str, text: str) -> dict[str, Any]:
