@@ -17,7 +17,7 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 |---|---|---|---|---|---|
 | GH-38 | P4f: Cancellation by voice | 2026-12-01 | #48 |
 | GH-37 | P4e: Placing, payment, email and order status | 2026-12-01 | #47 |
-| GH-40 | P4g: Checkout screens | planning (fast) | feat/checkout-screens-GH-40 | draft | tasks/GH-40 |
+| GH-40 | P4g: Checkout screens | planning (fast) | feat/checkout-screens-GH-40 | #49 | tasks/GH-40 |
 | GH-36 | P4d: Confirmation: classifier, state machine and the Face ID step | 2026-12-01 | #46 |
 
 

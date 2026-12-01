@@ -8,7 +8,7 @@ title: "P4g: Checkout screens"
 status: in-progress
 lane: fast
 branch: feat/checkout-screens-GH-40
-pr:
+pr: https://github.com/Sergiu1809/shopy/pull/49
 design_refs: [DS-shopy-onboarding-passkey, DS-shopy-settings, DS-shopy-assistant, DS-shopy-confirm-sheet, DS-shopy-orders, DS-shopy-order-detail]
 summary: "P4g: Checkout screens"
 created: 2026-12-01 09:00
