@@ -57,3 +57,13 @@ def test_addresses_and_sizes_read_naturally() -> None:
         "Livrăm la strada Lalelelor numărul opt, blocul A2, apartamentul doisprezece.",
         "Ai mărimea em sau ics el?",
     ]
+
+
+def test_catalog_english_words_and_brand_phrases() -> None:
+    from app.voice.tts import ssml_body
+
+    body = ssml_body("Care e secretul? The North Face și CeraVe cu USB-C.")
+    assert body.startswith("Care e secretul? ")  # Romanian words untouched
+    assert '<sub alias="dă nort feis">The North Face</sub>' in body
+    assert '<sub alias="sirăvi">CeraVe</sub>' in body
+    assert '<sub alias="iu es bi si">USB-C</sub>' in body
