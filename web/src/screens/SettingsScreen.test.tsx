@@ -216,3 +216,14 @@ test('adds a passkey', async () => {
   await waitFor(() => expect(screen.queryByText('This is your only passkey')).toBeNull())
   Object.defineProperty(navigator, 'credentials', { configurable: true, value: undefined })
 })
+
+test('the Voice replies switch persists the choice the assistant reads', async () => {
+  localStorage.clear()
+  renderSettings()
+  const toggle = await screen.findByRole('switch', { name: 'Voice replies' })
+  expect(toggle.getAttribute('aria-checked')).toBe('true')
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute('aria-checked')).toBe('false')
+  expect(localStorage.getItem('shopy.voiceReplies')).toBe('off')
+  localStorage.clear()
+})
