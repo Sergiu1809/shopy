@@ -5,7 +5,7 @@ parent:
 covers: []
 delivered_in:
 title: "P4f: Cancellation by voice"
-status: in-review
+status: done
 lane: fast
 branch: feat/cancellation-GH-38
 pr: https://github.com/Sergiu1809/shopy/pull/48
