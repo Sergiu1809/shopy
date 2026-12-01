@@ -55,7 +55,7 @@ def test_addresses_and_sizes_read_naturally() -> None:
     ]
     assert said == [
         "Livrăm la strada Lalelelor numărul opt, blocul A2, apartamentul doisprezece.",
-        "Ai mărimea em sau ics el?",
+        "Ai mărimea em sau xel?",
     ]
 
 

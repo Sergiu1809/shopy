@@ -111,7 +111,7 @@ _ABBREVIATION = re.compile(
 )
 # Clothing sizes spoken as Romanian letter names.
 _SIZES = {
-    "XXXL": "triplu ics el", "XXL": "dublu ics el", "XL": "ics el", "XS": "ics es",
+    "XXXL": "xxxel", "XXL": "xxel", "XL": "xel", "XS": "ics es",
     "S": "es", "M": "em", "L": "el",
 }  # fmt: skip
 _SIZE = re.compile(r"(?<![\w-])(XXXL|XXL|XL|XS|S|M|L)(?![\w-])")
