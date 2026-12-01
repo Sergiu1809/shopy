@@ -1,3 +1,4 @@
+import { API_URL } from '../lib/config.ts'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Api } from '../lib/api.ts'
@@ -88,6 +89,14 @@ describe('assistant screen', () => {
 
     expect(screen.getByRole('img', { name: 'Față' })).toBeDefined()
     expect(screen.getByRole('img', { name: 'Product image' })).toBeDefined()
+  })
+
+  test('GH-53: an image tile loads the image by id from the api', async () => {
+    renderScreen()
+    const ws = await sendText('Arată-mi poza')
+    server(ws, { type: 'ui.show_images', product_id: 12, images: [{ id: 5, alt_text: 'Față', position: 1 }] })
+    const img = screen.getByRole('img', { name: 'Față' }) as HTMLImageElement
+    expect(img.getAttribute('src')).toBe(`${API_URL}/images/5`)
   })
 
   test('test 19: an XSS string in the reply and a product name renders as text', async () => {
