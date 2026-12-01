@@ -192,5 +192,5 @@ def test_head_operation_check(migrated_url: str) -> None:
     )
     assert row.definition == (
         "CHECK ((operation = ANY (ARRAY['embedding'::text, 'llm_input'::text,"
-        " 'llm_output'::text, 'stt'::text])))"
+        " 'llm_output'::text, 'stt'::text, 'tts'::text])))"
     )

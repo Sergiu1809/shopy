@@ -268,7 +268,7 @@ async def test_header_then_text(serve: Any) -> None:
 # --- spoken replies (GH-52) -----------------------------------------------------------
 
 TTS_ENV = {**VOICE_ENV, TTS_PRICE: "15"}
-REPLY = "Salut! Costă 15 lei."
+REPLY = "Salut! Cu ce te pot ajuta?"
 
 
 async def test_spoken_reply_chunks_in_order(
@@ -289,7 +289,7 @@ async def test_spoken_reply_chunks_in_order(
         "agent.turn.done",
     ]
     assert events[1]["text"] == REPLY
-    assert tts.calls == ["Salut!", "Costă cincisprezece lei."]
+    assert tts.calls == ["Salut!", "Cu ce te pot ajuta?"]
     chunks = events[2:4]
     assert [c["seq"] for c in chunks] == [0, 1]
     assert all(c["mime_type"] == "audio/mpeg" for c in chunks)
