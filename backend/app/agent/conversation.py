@@ -45,6 +45,7 @@ async def add_message(
     role: Role,
     content: str,
     tool_name: str | None = None,
+    transcript_audio_ms: int | None = None,
 ) -> None:
     async with sessionmaker() as db, db.begin():
         await db.execute(
@@ -53,5 +54,6 @@ async def add_message(
                 role=role,
                 content=content,
                 tool_name=tool_name,
+                transcript_audio_ms=transcript_audio_ms,
             )
         )

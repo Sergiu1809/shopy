@@ -10,19 +10,19 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
-import httpx
+import httpx2
 import openai
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.agent.metered import LimitReached
+from app.usage.ledger import ConfigError
 from app.voice.stt import (
     PRICE_VARIABLE,
     OpenAISttProvider,
     SttError,
     metered_transcribe,
 )
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
-from app.agent.metered import LimitReached
-from app.usage.ledger import ConfigError
 from tests.conftest import fetch
 from tests.indexing_data import ENV, add_ledger, ledger_rows
 from tests.llm_data import make_user
@@ -78,8 +78,8 @@ async def test_request_shape() -> None:
 
 
 async def test_error_is_masked() -> None:
-    request = httpx.Request("POST", "https://api.openai.com/v1/audio/transcriptions")
-    response = httpx.Response(401, request=request)
+    request = httpx2.Request("POST", "https://api.openai.com/v1/audio/transcriptions")
+    response = httpx2.Response(401, request=request)
     error = openai.AuthenticationError(
         "Incorrect API key provided: sk-secret", response=response, body=None
     )
@@ -139,6 +139,7 @@ async def test_row_kept_for_empty_transcript(
         env=STT_ENV,
     )
 
+    assert isinstance(text, str)
     assert text.strip() == ""
     assert [r.operation for r in await ledger_rows(sm)] == ["stt"]
 

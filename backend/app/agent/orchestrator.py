@@ -30,6 +30,7 @@ import asyncio
 import dataclasses
 import json
 import logging
+import time
 from collections.abc import AsyncIterator, Iterable
 from contextlib import aclosing
 from dataclasses import dataclass, field
@@ -292,6 +293,12 @@ async def _guard_facts(
     )
 
 
+def _log_latency(stage: str, started: float, turn_id: str) -> None:
+    """Per-stage latency (brief §9.1, GH-51)."""
+    ms = round((time.perf_counter() - started) * 1000)
+    logger.info("latency stage=%s ms=%d turn_id=%s", stage, ms, turn_id)
+
+
 async def _call(
     session: AgentSession,
     llm: LlmProvider,
@@ -359,9 +366,11 @@ async def run_turn(
     try:
         while True:
             budget_left = calls_used < MAX_TOOL_CALLS
+            started = time.perf_counter()
             result = await _call(
                 session, llm, messages, None if budget_left else NO_TOOLS
             )
+            _log_latency("llm", started, turn_id)
             if isinstance(result, LimitReached):
                 if cart_changed:
                     yield CartUpdated()
@@ -457,7 +466,9 @@ async def run_turn(
                 else:
                     reply = parsed
                     guard = await _guard_facts(ctx, parsed, session.known, facts)
+                    started = time.perf_counter()
                     violations = await asyncio.to_thread(check_reply, parsed, guard)
+                    _log_latency("guard", started, turn_id)
 
             if reply is not None and not violations:
                 finish(reply.speech)

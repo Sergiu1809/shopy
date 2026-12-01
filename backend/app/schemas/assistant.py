@@ -20,6 +20,9 @@ from pydantic import (
 PROTOCOL_VERSION = 1
 MAX_FRAME_BYTES = 4096
 MAX_UTTERANCE_CHARS = 500
+# GH-51 (A1): one utterance's audio, sent as one binary frame after its header.
+MAX_AUDIO_BYTES = 1024 * 1024
+MAX_AUDIO_MS = 30_000
 
 # A client-generated UUID, sent back exactly as written.
 TurnId = Annotated[
@@ -56,13 +59,23 @@ class TextUtterance(_Message):
     text: UtteranceText
 
 
+class AudioUtterance(_Message):
+    """The header; exactly one binary frame (the audio) follows (GH-51, C-002)."""
+
+    type: Literal["audio.utterance"]
+    v: Version
+    turn_id: TurnId
+    mime_type: Literal["audio/mp4", "audio/webm"]
+    duration_ms: Annotated[int, Field(ge=1, le=MAX_AUDIO_MS)]
+
+
 class TurnCancel(_Message):
     type: Literal["turn.cancel"]
     v: Version
     turn_id: TurnId
 
 
-ClientMessage = SessionStart | TextUtterance | TurnCancel
+ClientMessage = SessionStart | TextUtterance | AudioUtterance | TurnCancel
 CLIENT_MESSAGE: TypeAdapter[ClientMessage] = TypeAdapter(
     Annotated[ClientMessage, Field(discriminator="type")]
 )
@@ -78,6 +91,7 @@ ErrorCode = Literal[
     "session_already_started",
     "turn_in_progress",
     "assistant_unavailable",
+    "empty_transcript",
 ]
 
 ERROR_MESSAGES: dict[ErrorCode, str] = {
@@ -87,6 +101,7 @@ ERROR_MESSAGES: dict[ErrorCode, str] = {
     "session_already_started": "The session has already started.",
     "turn_in_progress": "A turn is already in progress.",
     "assistant_unavailable": "The assistant is unavailable right now.",
+    "empty_transcript": "Nothing was heard; please try again.",
 }
 
 
@@ -103,6 +118,10 @@ def error_event(code: ErrorCode, turn_id: str | None = None) -> dict[str, Any]:
 
 def text_delta(turn_id: str, text: str) -> dict[str, Any]:
     return event("agent.text.delta", turn_id, text=text)
+
+
+def transcript_final(turn_id: str, text: str) -> dict[str, Any]:
+    return event("transcript.final", turn_id, text=text)
 
 
 def turn_done(turn_id: str, status: TurnStatus) -> dict[str, Any]:

@@ -11,11 +11,11 @@ from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
 import pytest
-from app.voice.stt import PRICE_VARIABLE, SttError
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.assistant import get_assistant_runtime
+from app.voice.stt import PRICE_VARIABLE, SttError
 from tests.agent_data import final
 from tests.indexing_data import add_ledger, ledger_rows, rows
 from tests.llm_data import LLM_ENV, add_messages, make_conversation
