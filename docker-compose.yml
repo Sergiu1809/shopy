@@ -38,6 +38,7 @@ services:
     build: ./web
     environment:
       VITE_STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY}
+      VITE_API_URL: ${API_PUBLIC_URL:-http://localhost:8000}
     ports:
       - "5173:5173"
     volumes:
