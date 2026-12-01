@@ -42,3 +42,18 @@ def test_ssml_body_reads_english_words_in_romanian_spelling() -> None:
     assert '<sub alias="flis">fleece</sub>' in body
     assert '<sub alias="adidas">Adidas</sub>' in body
     assert "&amp;" in body and "&lt;noi&gt;" in body
+
+
+def test_addresses_and_sizes_read_naturally() -> None:
+    from app.voice.tts import normalize, sentences
+
+    said = [
+        normalize(s)
+        for s in sentences(
+            "Livrăm la Str. Lalelelor nr. 8, bl. A2, ap. 12. Ai mărimea M sau XL?"
+        )
+    ]
+    assert said == [
+        "Livrăm la strada Lalelelor numărul opt, blocul A2, apartamentul doisprezece.",
+        "Ai mărimea em sau ics el?",
+    ]

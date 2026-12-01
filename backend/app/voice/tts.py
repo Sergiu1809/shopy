@@ -95,8 +95,35 @@ async def metered_synthesize(
 # --- sentences and the normalizer -----------------------------------------------------
 
 
+# Address and common abbreviations, read in full (their dot is not a sentence end).
+_ABBREVIATIONS = {
+    "nr": "numărul", "str": "strada", "bl": "blocul", "sc": "scara",
+    "ap": "apartamentul", "et": "etajul", "jud": "județul", "sect": "sectorul",
+    "bd": "bulevardul", "bdul": "bulevardul", "b-dul": "bulevardul",
+    "șos": "șoseaua", "sos": "șoseaua", "loc": "localitatea", "tel": "telefon",
+    "buc": "bucăți", "aprox": "aproximativ", "ex": "de exemplu", "etc": "etcetera",
+}  # fmt: skip
+_ABBREVIATION = re.compile(
+    r"(?<![\w-])("
+    + "|".join(sorted(map(re.escape, _ABBREVIATIONS), key=len, reverse=True))
+    + r")\.(?=\s|\d|$)|(?<![\w-])(nr)(?=\s+\d)",
+    re.IGNORECASE,
+)
+# Clothing sizes spoken as Romanian letter names.
+_SIZES = {
+    "XXXL": "triplu ics el", "XXL": "dublu ics el", "XL": "ics el", "XS": "ics es",
+    "S": "es", "M": "em", "L": "el",
+}  # fmt: skip
+_SIZE = re.compile(r"(?<![\w-])(XXXL|XXL|XL|XS|S|M|L)(?![\w-])")
+
+
+def _expand(text: str) -> str:
+    text = _ABBREVIATION.sub(lambda m: _ABBREVIATIONS[(m[1] or m[2]).lower()], text)
+    return _SIZE.sub(lambda m: _SIZES[m[1]], text)
+
+
 def sentences(text: str) -> list[str]:
-    return [s for s in re.split(r"(?<=[.!?…])\s+", text.strip()) if s]
+    return [s for s in re.split(r"(?<=[.!?…])\s+", _expand(text.strip())) if s]
 
 
 _UNITS = [
