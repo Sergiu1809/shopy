@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Api, OrderStatus, OrderSummary } from '../lib/api.ts'
 import { formatPrice } from '../lib/format.ts'
-import { Header } from './Header.tsx'
+import { BackButton, Header } from './Header.tsx'
 import './OrdersScreen.css'
 
 export type OrdersScreenProps = { api: Api; navigate: (path: string, replace?: boolean) => void }
@@ -20,7 +20,12 @@ const LABELS: Record<string, [string, string]> = {
 
 export function StatusBadge({ status }: { status: OrderStatus }) {
   const [label, tone] = LABELS[status] ?? [status, 'placing']
-  return <span className={`badge ${tone}`}>{label}</span>
+  return (
+    <span className={`badge ${tone}`}>
+      <span className="badge-dot-icon" aria-hidden="true" />
+      {label}
+    </span>
+  )
 }
 
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -46,14 +51,8 @@ export function OrdersScreen({ api, navigate }: OrdersScreenProps) {
   return (
     <div className="shell">
       <Header navigate={navigate} />
-    <main data-testid="orders-screen" className="orders">
-      <nav className="crumbs" aria-label="Breadcrumb">
-        <button type="button" className="link-btn" onClick={() => navigate('/app')}>
-          Assistant
-        </button>
-        <span aria-hidden="true"> / </span>
-        <span>Orders</span>
-      </nav>
+    <main data-testid="orders-screen" className="orders inner">
+      <BackButton label="Assistant" onClick={() => navigate('/app')} />
       <h1>Orders</h1>
       {load.kind === 'loading' && (
         <p className="muted" role="status">
@@ -78,7 +77,7 @@ export function OrdersScreen({ api, navigate }: OrdersScreenProps) {
         </div>
       )}
       {load.kind === 'ok' && load.orders.length > 0 && (
-        <ul className="order-rows">
+        <ul className="order-rows grouped">
           {load.orders.map((o) => (
             <li key={o.id}>
               <button type="button" className="order-row" onClick={() => navigate(`/orders/${o.id}`)}>

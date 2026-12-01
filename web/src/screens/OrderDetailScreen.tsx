@@ -6,7 +6,7 @@ import { formatPrice } from '../lib/format.ts'
 import { ApiError } from '../lib/http.ts'
 import { addressLabel, cardLabel } from './ConfirmSheet.tsx'
 import { formatDay, StatusBadge } from './OrdersScreen.tsx'
-import { Header } from './Header.tsx'
+import { BackButton, Header } from './Header.tsx'
 import './OrdersScreen.css'
 
 export type OrderDetailScreenProps = { api: Api; orderId: number; navigate: (path: string, replace?: boolean) => void }
@@ -60,14 +60,8 @@ export function OrderDetailScreen({ api, orderId, navigate }: OrderDetailScreenP
   return (
     <div className="shell">
       <Header navigate={navigate} />
-    <main data-testid="order-detail-screen" className="orders">
-      <nav className="crumbs" aria-label="Breadcrumb">
-        <button type="button" className="link-btn" onClick={() => navigate('/orders')}>
-          Orders
-        </button>
-        <span aria-hidden="true"> / </span>
-        <span>{`#${orderId}`}</span>
-      </nav>
+    <main data-testid="order-detail-screen" className="orders inner">
+      <BackButton label="Orders" onClick={() => navigate('/orders')} />
       {load.kind === 'loading' && (
         <p className="muted" role="status">
           Loading order…
@@ -93,7 +87,7 @@ export function OrderDetailScreen({ api, orderId, navigate }: OrderDetailScreenP
       {load.kind === 'ok' && (
         <>
           <h1>{`Order #${load.order.id}`}</h1>
-          <p className="muted">
+          <p className="muted order-meta">
             {`Placed on ${formatDay(load.order.placed_at ?? load.order.created_at)} · `}
             <StatusBadge status={load.order.status} />
           </p>
@@ -107,7 +101,7 @@ export function OrderDetailScreen({ api, orderId, navigate }: OrderDetailScreenP
                     {item.name}
                   </span>
                   <span className="each">{`${item.quantity} × ${formatPrice(item.unit_price_minor)}`}</span>
-                  <span>{formatPrice(item.quantity * item.unit_price_minor)}</span>
+                  <span className="price">{formatPrice(item.quantity * item.unit_price_minor)}</span>
                 </li>
               ))}
             </ul>

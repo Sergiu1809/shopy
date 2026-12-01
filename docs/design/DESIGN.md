@@ -132,7 +132,28 @@ in `web/index.html`). Source: `web/src/styles/tokens.css`.
 - **Press feedback:** pill and round buttons scale to .97.
 - **PWA:** `viewport-fit=cover`, `theme-color` per scheme, `apple-mobile-web-app-capable`,
   apple-touch-icon, manifest `display: standalone` with matching `background_color`.
-- **Step 2 (not yet):** Orders, Settings and Cart only adopt the header and tokens.
+
+### Step-2 design (GH-58, same spec)
+- **Inner pages** (Settings, Orders, Order detail): a back chevron with the previous page's name
+  (Assistant, Orders), 44 px, replaces the breadcrumbs; then a 34 px bold large title (no collapse
+  on scroll: not worth a scroll listener per page).
+- **Grouped lists:** new tokens `--color-grouped-bg` (page) and `--color-grouped-cell` (cells):
+  light #f5f5f7 / #ffffff, dark #000000 / #1c1c1e (iOS grouped). The dark cell is #1c1c1e, not
+  `--color-surface` (#2c2c2e), because `--color-accent-text` #0a84ff on #2c2c2e is 3.8:1 and on
+  #1c1c1e 4.7:1. Cards radius 20 px, no border; rows split by inset hairlines (left 16 px, past
+  the icon where there is one). Section headers: 12 px uppercase muted. Row actions wrap under the
+  text when the row is narrow.
+- **Status pills:** text in `--color-text` (AA in both themes, ≥ 11:1) on a 16 % tint of the status
+  colour, plus a 6 px dot (icon + text, never colour alone): Placing and Cancelled neutral grey
+  (Cancelled with a red dot), Placed green, Payment failed red, Shipped blue.
+- **Buttons:** pill, min 44 px (50 px for full-width), press scale .97 (0 ms transitions with reduced
+  motion); secondary buttons are `--color-fill` with accent text, no outline; red only for remove
+  and delete. Prices use tabular figures.
+- **Alerts on inner pages:** cell background, no border, 4 px inset bar in the status colour.
+- **Cart drawer:** cells colour, grabber on the phone, round filled close button, hairline
+  dividers, tabular amounts; the confirmation sheet keeps `--color-surface` and only inherits the
+  shared button style.
+- Screenshots (390 px, light and dark): docs/agents/tasks/GH-56/screenshots/.
 
 ### Color
 | Token | Light | Dark | Use |
