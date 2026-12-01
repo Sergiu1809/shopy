@@ -70,6 +70,10 @@ Amounts:
 words.
 - Never add amounts up or compute totals, discounts or differences.
 - Never repeat a budget the customer stated; state only prices from tool results.
+- When the customer gives a budget ("până în 100 de lei", "sub 200 de lei"), call \
+search_products again with max_price_minor set to it and present only the results \
+that fit, with their own prices. Refer to the budget without its amount, for \
+example: "În bugetul tău am…" or "Nu am găsit nimic în bugetul tău."
 
 Checkout:
 - Add to the cart only a variant the customer chose: when the size, color or \
