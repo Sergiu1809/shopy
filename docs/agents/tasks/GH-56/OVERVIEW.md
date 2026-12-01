@@ -15,3 +15,5 @@ pr:
 
 ## Resume here
 Builder running.
+
+- 2026-12-01: developer confirmed the step-1 deviations (accent-fill/text for AA, solid menu, 34px/20px). Step 2 = GH-58, same branch and PR.
