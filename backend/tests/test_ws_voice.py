@@ -336,3 +336,18 @@ async def test_cancel_stops_tts(serve: Any) -> None:
     assert events[-1]["status"] == "cancelled"
     assert [e["type"] for e in events].count("agent.audio.chunk") == 1
     assert tts.calls == ["Salut!"]
+
+
+async def test_audio_chunk_carries_the_display_sentence(serve: Any) -> None:
+    # The original sentence as shown on screen, not the normalized one sent to TTS.
+    reply = "Livrăm pe str. Lalelelor! Cu ce te pot ajuta?"
+    client = await serve(
+        StubLlmProvider(final(reply)), StubSttProvider(), TTS_ENV, StubTtsProvider()
+    )
+
+    await speak(client, speak=True)
+    events = await client.receive_until("agent.turn.done")
+
+    chunks = [e for e in events if e["type"] == "agent.audio.chunk"]
+    shown = ["Livrăm pe str. Lalelelor!", "Cu ce te pot ajuta?"]
+    assert [c["text"] for c in chunks] == shown

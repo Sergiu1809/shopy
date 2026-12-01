@@ -61,4 +61,19 @@ describe('audio player', () => {
     expect(sources).toHaveLength(1)
     expect(sources[0].stopped).toBe(true)
   })
+
+  test('onStart fires when each chunk starts playing, not after a flush', async () => {
+    const { ctx } = fakeContext()
+    const started: string[] = []
+    const player = createAudioPlayer(() => ctx, () => {})
+    player.play(btoa('a'), () => started.push('a'))
+    await flush()
+    await flush()
+    expect(started).toEqual(['a'])
+    player.play(btoa('b'), () => started.push('b'))
+    player.flush()
+    await flush()
+    await flush()
+    expect(started).toEqual(['a'])
+  })
 })
