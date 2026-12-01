@@ -26,7 +26,10 @@ P4 Checkout ticket. Ticket: https://github.com/Sergiu1809/shopy/issues/36
 - **Ownership:** integration owner: conductor · one builder
 
 ## Resume here ⏯
-Gate B approved 2026-12-01 (all recommended). Step 0 builder running; then W1 and W2 in parallel.
+Built and integrated (d1bfe69). Review round 1: test-edit finding resolved by user OK. Gate C next; deferred: PR body, MT-009, registry.yaml, API.md line, cart-routes follow-up draft, 6 lint warnings.
 
 ## Summary of work so far
 - 2026-12-01 — branch, draft PR, planner started.
+
+## Approved test changes
+- 2026-12-01: user approved the W1 builder's 10-line edit of `web/src/screens/SettingsScreen.test.tsx` (Edit Home/Office address button queries; `updateAddress` mock returns the edited address). Record in PR Testing done.
