@@ -166,6 +166,8 @@ TurnEvent = (
 CART_WRITES = frozenset({"add_to_cart", "update_cart_item", "remove_from_cart"})
 CONFIRMATION_TOOL = "submit_confirmation_utterance"
 # Results whose every `*_minor` amount the reply may state (GH-35).
+# GH-38: a new order or cancellation proposal ends the turn with its summary.
+PROPOSAL_TOOLS = frozenset({"create_order_proposal", "create_cancellation_proposal"})
 PRICED_SOURCES = frozenset({"cart", "order_proposal", "order"})  # GH-37: order
 
 
@@ -419,7 +421,7 @@ async def run_turn(
                             )
                         yield TurnEnd("completed")
                         return
-                    if call.name == "create_order_proposal" and not ran.is_error:
+                    if call.name in PROPOSAL_TOOLS and not ran.is_error:
                         # The summary ends the turn verbatim, never through the
                         # guard (brief §10.4 point 4, PATTERN-005); no more calls.
                         proposal = json.loads(ran.content)["data"]

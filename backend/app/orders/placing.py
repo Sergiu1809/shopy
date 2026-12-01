@@ -86,7 +86,7 @@ async def place_order(session: AsyncSession, proposal: OrderProposal) -> int:
     return order.id
 
 
-async def _lock_order(session: AsyncSession, order_id: int) -> Order | None:
+async def lock_order(session: AsyncSession, order_id: int) -> Order | None:
     order: Order | None = await session.scalar(
         select(Order)
         .where(Order.id == order_id)
@@ -111,7 +111,7 @@ async def mark_placed(
     session: AsyncSession, order_id: int, payment_intent_id: str | None = None
 ) -> Order | None:
     """PLACING → PLACED; the order when it moved, None otherwise. Not committed."""
-    order = await _lock_order(session, order_id)
+    order = await lock_order(session, order_id)
     if order is None or order.status != "PLACING":
         return None
     if order.stripe_payment_intent_id is None and payment_intent_id:
@@ -127,17 +127,23 @@ async def mark_failed(
     session: AsyncSession, order_id: int, payment_intent_id: str | None = None
 ) -> Order | None:
     """PLACING → PAYMENT_FAILED, the stock given back; None when nothing moved."""
-    order = await _lock_order(session, order_id)
+    order = await lock_order(session, order_id)
     if order is None or order.status != "PLACING":
         return None
     if order.stripe_payment_intent_id is None and payment_intent_id:
         order.stripe_payment_intent_id = payment_intent_id
     order.status = "PAYMENT_FAILED"
     await _move_proposal(session, order, "PAYMENT_FAILED")
+    await give_stock_back(session, order.id)
+    return order
+
+
+async def give_stock_back(session: AsyncSession, order_id: int) -> None:
+    """Add the order's quantities back to its variants (locked in id order)."""
     rows = await session.execute(
         select(OrderItem, ProductVariant)
         .join(ProductVariant, ProductVariant.id == OrderItem.variant_id)
-        .where(OrderItem.order_id == order.id)
+        .where(OrderItem.order_id == order_id)
         .order_by(ProductVariant.id)
         .with_for_update(of=ProductVariant)
         .execution_options(populate_existing=True)
@@ -145,7 +151,6 @@ async def mark_failed(
     for row in rows:
         row.ProductVariant.stock += row.OrderItem.quantity
     await session.flush()
-    return order
 
 
 @dataclass(frozen=True)
@@ -188,11 +193,11 @@ async def pay(
         )
     except PaymentDeclined:
         await mark_failed(session, order_id)
-        locked = await _lock_order(session, order_id)
+        locked = await lock_order(session, order_id)
         status = locked.status if locked is not None else "PLACING"
         await session.commit()
         return Payment(order_status=status, payment_status="declined")
-    locked = await _lock_order(session, order_id)
+    locked = await lock_order(session, order_id)
     status = "PLACING"
     if locked is not None:
         status = locked.status
@@ -207,7 +212,7 @@ async def pay(
     )
 
 
-async def _items(session: AsyncSession, order_id: int) -> list[OrderItem]:
+async def order_items(session: AsyncSession, order_id: int) -> list[OrderItem]:
     return list(
         await session.scalars(
             select(OrderItem)
@@ -217,13 +222,18 @@ async def _items(session: AsyncSession, order_id: int) -> list[OrderItem]:
     )
 
 
-def email_text(order: Order, items: list[OrderItem]) -> tuple[str, str]:
-    """The Romanian subject and body, from the order's own values (D-021)."""
-    address = order.address_snapshot
-    lines = "\n".join(
+def email_lines(items: list[OrderItem]) -> str:
+    """One "- <quantity> x <name>: <unit price> lei" line per order line."""
+    return "\n".join(
         f"- {i.quantity} x {i.product_name_snapshot}: {lei(i.unit_price_minor)} lei"
         for i in items
     )
+
+
+def email_text(order: Order, items: list[OrderItem]) -> tuple[str, str]:
+    """The Romanian subject and body, from the order's own values (D-021)."""
+    address = order.address_snapshot
+    lines = email_lines(items)
     subject = texts.ORDER_EMAIL_SUBJECT.format(order_id=order.id)
     body = texts.ORDER_EMAIL_BODY.format(
         order_id=order.id,
@@ -249,7 +259,7 @@ async def send_confirmation_email(
     """Send the email of a PLACED order not yet emailed; True when sent. The order
     stays locked while sending, so concurrent deliveries send it once. `MailError`
     propagates with nothing recorded (the webhook answers 500, Stripe retries)."""
-    order = await _lock_order(session, order_id)
+    order = await lock_order(session, order_id)
     if order is None or order.status != "PLACED":
         await session.rollback()
         return False
@@ -263,7 +273,7 @@ async def send_confirmation_email(
         )
         return False
     to = await session.scalar(select(User.email).where(User.id == order.user_id))
-    subject, body = email_text(order, await _items(session, order.id))
+    subject, body = email_text(order, await order_items(session, order.id))
     try:
         await mail.send(to=str(to), subject=subject, text=body)
     except BaseException:
@@ -286,7 +296,7 @@ async def order_view(
     order = await session.scalar(query)
     if order is None:
         return None
-    items = await _items(session, order.id)
+    items = await order_items(session, order.id)
     return {
         "id": order.id,
         "status": order.status,

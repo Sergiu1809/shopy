@@ -263,6 +263,8 @@ EXPECTED: dict[str, dict[str, Column]] = {
         "ambiguous_count": (INT, False, "0"),
         "expires_at": (TSTZ, False, NO_DEFAULT),
         "created_at": NOW,
+        # GH-38: the order a cancellation proposal cancels.
+        "order_id": (BIGINT, True, NO_DEFAULT),
     },
     "proposal_items": {
         "id": ID,
@@ -306,6 +308,10 @@ EXPECTED: dict[str, dict[str, Column]] = {
         "confirmation_emailed_at": (TSTZ, True, NO_DEFAULT),
         "placed_at": (TSTZ, True, NO_DEFAULT),
         "created_at": NOW,
+        # GH-38: cancellation.
+        "cancelled_at": (TSTZ, True, NO_DEFAULT),
+        "stripe_refund_id": NULL_TEXT,
+        "cancellation_emailed_at": (TSTZ, True, NO_DEFAULT),
     },
     "order_items": {
         "id": ID,
@@ -357,6 +363,11 @@ NULLABLE = {
     ("orders", "stripe_payment_intent_id"),
     ("orders", "confirmation_emailed_at"),
     ("orders", "placed_at"),
+    # GH-38: cancellation proposals only; set when an order is cancelled.
+    ("order_proposals", "order_id"),
+    ("orders", "cancelled_at"),
+    ("orders", "stripe_refund_id"),
+    ("orders", "cancellation_emailed_at"),
 }
 
 # (table, column, referenced table) -> pg_constraint.confdeltype (Q2).
@@ -405,6 +416,8 @@ FK_DELETE_RULES = {
     ("orders", "proposal_id", "order_proposals"): RESTRICT,
     ("order_items", "order_id", "orders"): CASCADE,
     ("order_items", "variant_id", "product_variants"): RESTRICT,
+    # GH-38: a cancelled order keeps its cancellation proposal.
+    ("order_proposals", "order_id", "orders"): RESTRICT,
 }
 
 

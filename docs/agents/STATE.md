@@ -17,6 +17,7 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 |---|---|---|---|---|---|
 | GH-36 | P4d: Confirmation: classifier, state machine and the Face ID step | 2026-12-01 | #46 |
 | GH-37 | P4e: Placing, payment, email and order status | gate C | feat/orders-payment-GH-37 | #47 | tasks/GH-37 |
+| GH-38 | P4f: Cancellation by voice | gate C | feat/cancellation-GH-38 | #48 | tasks/GH-38 |
 
 
 ## Recently done (last 10)

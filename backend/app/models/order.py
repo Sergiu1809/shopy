@@ -85,6 +85,10 @@ class OrderProposal(Base):
         CheckConstraint("total_minor >= 0", name="total_minor_non_negative"),
         CheckConstraint("ambiguous_count >= 0", name="ambiguous_count_non_negative"),
         CheckConstraint("proposal_hash ~ '^[0-9a-f]{64}$'", name="proposal_hash"),
+        # GH-38 (A1): a cancellation names its order; an order proposal never does.
+        CheckConstraint(
+            "(kind = 'cancellation') = (order_id IS NOT NULL)", name="order_id_kind"
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
@@ -111,6 +115,13 @@ class OrderProposal(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
+    )
+    # GH-38 (A1): the order a cancellation cancels. `use_alter`: orders reference
+    # proposals too, so this foreign key is created after both tables.
+    order_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("orders.id", ondelete="RESTRICT", use_alter=True),
+        index=True,
     )
 
 
@@ -181,7 +192,16 @@ class OrderConfirmation(Base):
 
 
 # GH-37: an order's own states (brief §7); a placed or failed order keeps its row.
-ORDER_STATES = ("PLACING", "PLACED", "PAYMENT_FAILED")
+# GH-38 (A5): SHIPPED is set only by the admin (P6) or a test; a PLACED order is
+# cancelled through CANCELLING (refund pending) to CANCELLED.
+ORDER_STATES = (
+    "PLACING",
+    "PLACED",
+    "PAYMENT_FAILED",
+    "SHIPPED",
+    "CANCELLING",
+    "CANCELLED",
+)
 _ORDER_STATES_SQL = ", ".join(f"'{state}'" for state in ORDER_STATES)
 
 
@@ -222,6 +242,12 @@ class Order(Base):
     placed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
+    )
+    # GH-38 (A6): cancellation.
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stripe_refund_id: Mapped[str | None] = mapped_column(Text, unique=True)
+    cancellation_emailed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
     )
 
 

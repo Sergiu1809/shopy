@@ -14,7 +14,10 @@ brief §12.3–§12.6; D-012–D-015; C-001, C-005).
   with the assertion stored; after that commit the order is paid (GH-37):
   200 `{proposal_id, status, order_id, payment: {status, client_secret?}}`, the
   client secret only when the card needs 3-D Secure. A decline answers 200 with
-  status PAYMENT_FAILED and pushes `order.payment_failed`.
+  status PAYMENT_FAILED and pushes `order.payment_failed`. A cancellation (GH-38)
+  moves its order to CANCELLING instead, then refunds it: 200 `{proposal_id,
+  status: CANCELLED|CANCELLING, order_id, refund: {status}}`, then one email and
+  `order.cancelled`; a refund error is 502 `payments_error` (stays CANCELLING).
 
 Errors: 400 `webauthn_invalid`, 404 `not_found` (also another user's proposal),
 409 `proposal_not_open`, `proposal_expired`, `proposal_invalidated` (with
@@ -32,13 +35,15 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from webauthn.helpers import base64url_to_bytes
 
-from app.api.assistant import notify_user, order_payment_failed
+from app.api.assistant import notify_user, order_cancelled, order_payment_failed
 from app.auth import webauthn as wa
 from app.auth.dependencies import CurrentUser
 from app.auth.rate_limit import WEBAUTHN_CONFIRM_IP, client_ip, limit_by_ip
 from app.db import get_session
 from app.errors import ApiError
+from app.mail import MailProvider
 from app.models import OrderProposal, WebAuthnChallenge, WebAuthnCredential
+from app.orders.cancellation import refund, send_cancellation_email
 from app.orders.confirmation import (
     Assertion,
     ConfirmationError,
@@ -229,6 +234,9 @@ async def confirm_verify(
     user_id = user.id  # `pay` ends transactions: the row's attributes expire
     if outcome.order_id is None:  # pragma: no cover - PLACING always has an order
         raise ApiError(500, "internal_error", "No order was placed.")
+    if outcome.kind == "cancellation":
+        mail: MailProvider | None = getattr(request.app.state, "mail", None)
+        return await _cancel(db, payments, mail, user_id, outcome, outcome.order_id)
     try:
         payment = await pay(db, payments, outcome.order_id)
     except PaymentsError:
@@ -245,4 +253,30 @@ async def confirm_verify(
         "status": payment.order_status,
         "order_id": outcome.order_id,
         "payment": paid,
+    }
+
+
+async def _cancel(
+    db: AsyncSession,
+    payments: PaymentsProvider,
+    mail: MailProvider | None,
+    user_id: int,
+    outcome: Outcome,
+    order_id: int,
+) -> dict[str, Any]:
+    """GH-38: refund the CANCELLING order; CANCELLED pushes `order.cancelled`."""
+    try:
+        done = await refund(db, payments, order_id, outcome.proposal_id)
+    except PaymentsError:
+        raise ApiError(502, "payments_error", "The refund could not be made.") from None
+    if done.order_status == "CANCELLED":
+        await send_cancellation_email(db, mail, order_id)
+        await notify_user(
+            user_id, order_cancelled(order_id, done.order_status, done.total_minor)
+        )
+    return {
+        "proposal_id": outcome.proposal_id,
+        "status": done.order_status,
+        "order_id": order_id,
+        "refund": {"status": done.refund_status},
     }

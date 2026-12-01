@@ -115,6 +115,17 @@ def order_placed(order_id: int, status: str, total_minor: int) -> dict[str, Any]
     }
 
 
+def order_cancelled(order_id: int, status: str, total_minor: int) -> dict[str, Any]:
+    """GH-38: the refund succeeded and the order is cancelled."""
+    return {
+        "type": "order.cancelled",
+        "v": PROTOCOL_VERSION,
+        "order_id": order_id,
+        "status": status,
+        "total_minor": total_minor,
+    }
+
+
 def order_payment_failed(order_id: int) -> dict[str, Any]:
     return {"type": "order.payment_failed", "v": PROTOCOL_VERSION, "order_id": order_id}
 
