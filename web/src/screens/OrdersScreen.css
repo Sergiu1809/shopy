@@ -33,3 +33,7 @@
 .detail-kv dt { color: var(--color-text-muted); }
 .detail-kv dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .detail-kv .total { font-weight: 700; color: var(--color-text); font-size: var(--text-md); }
+
+/* The address reads as a block: label above, value full width, left-aligned. */
+.detail-kv dt:has(+ .detail-address) { grid-column: 1 / -1; }
+.detail-kv .detail-address { grid-column: 1 / -1; text-align: left; overflow-wrap: normal; margin-bottom: var(--space-2); }

@@ -122,7 +122,7 @@ export function OrderDetail({ api, orderId, navigate }: OrderDetailScreenProps) 
           <section className="detail-section">
             <dl className="detail-kv">
               <dt>Deliver to</dt>
-              <dd lang="ro">{`${addressLabel(load.order.address)} · ${load.order.address.phone}`}</dd>
+              <dd className="detail-address" lang="ro">{`${addressLabel(load.order.address)} · ${load.order.address.phone}`}</dd>
               {load.order.payment_method && (
                 <>
                   <dt>Paid with</dt>
