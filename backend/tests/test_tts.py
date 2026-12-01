@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.voice.tts import normalize, sentences
+from app.voice.tts import normalize, sentences, ssml_body
 
 
 def test_sentences_keep_order() -> None:
@@ -34,3 +34,11 @@ def test_sentences_keep_order() -> None:
 )
 def test_normalize(text: str, spoken: str) -> None:
     assert normalize(text) == spoken
+
+
+def test_ssml_body_reads_english_words_in_romanian_spelling() -> None:
+    body = ssml_body("Hanorac Nike & fleece, adidași Adidas <noi>.")
+    assert '<sub alias="naichi">Nike</sub>' in body
+    assert '<sub alias="flis">fleece</sub>' in body
+    assert '<sub alias="adidas">Adidas</sub>' in body
+    assert "&amp;" in body and "&lt;noi&gt;" in body

@@ -47,7 +47,7 @@ class AzureTtsProvider:
     async def synthesize(self, text: str) -> bytes:
         ssml = (
             "<speak version='1.0' xml:lang='ro-RO'>"
-            f"<voice name='{escape(self._voice)}'>{escape(text)}</voice></speak>"
+            f"<voice name='{escape(self._voice)}'>{ssml_body(text)}</voice></speak>"
         )
         async with httpx.AsyncClient(timeout=AZURE_TIMEOUT_SECONDS) as client:
             response = await client.post(
@@ -195,6 +195,41 @@ def normalize(text: str) -> str:
         text,
     )
     return re.sub(r"\b\d+\b", lambda m: number(int(m[0])), text)
+
+
+# English brand and product words, spelled for the Romanian voice (Alina has no
+# <lang> support, so <sub alias> carries the pronunciation).
+ENGLISH_WORDS = {
+    "nike": "naichi", "adidas": "adidas", "puma": "piuma", "fleece": "flis",
+    "hoodie": "hudi", "sneakers": "snichers", "apple": "epăl", "iphone": "aifon",
+    "airpods": "erpods", "head": "hed", "shoulders": "șoldărs", "fairy": "feri",
+    "finish": "finiș", "duck": "dac", "mr": "mister", "muscle": "masăl",
+    "north": "nort", "face": "feis", "under": "andăr", "armour": "armăr",
+    "tommy": "tomi", "hilfiger": "hilfigăr", "calvin": "calvin", "klein": "clain",
+    "levi's": "livais", "lee": "li", "wrangler": "rengler", "reserved": "rizărvd",
+    "yankee": "ienchi", "candle": "chendăl", "russell": "rasel", "hobbs": "hobs",
+    "home": "hom", "maybelline": "meibelin", "new": "niu", "york": "iorc",
+    "gillette": "jilet", "colgate": "colgheit", "listerine": "listărin",
+    "dove": "dav", "vanish": "veniș", "woolite": "vulait", "logitech": "lojitec",
+    "cillit": "silit", "bang": "beng", "jeans": "jins", "t-shirt": "tișărt",
+    "smartwatch": "smartuoci", "wireless": "uairles", "bluetooth": "blutut",
+    "sport": "sport", "outdoor": "autdor", "running": "raning",
+}  # fmt: skip
+_ENGLISH = re.compile(r"[A-Za-z][A-Za-z'\-]*")
+
+
+def ssml_body(text: str) -> str:
+    """Escaped SSML text; known English words wrapped in a Romanian `<sub alias>`."""
+    out, last = [], 0
+    for m in _ENGLISH.finditer(text):
+        alias = ENGLISH_WORDS.get(m[0].lower())
+        if alias is None:
+            continue
+        out.append(escape(text[last : m.start()]))
+        out.append(f'<sub alias="{escape(alias)}">{escape(m[0])}</sub>')
+        last = m.end()
+    out.append(escape(text[last:]))
+    return "".join(out)
 
 
 def provider_from_env(env: Mapping[str, str]) -> TtsProvider | None:
