@@ -1,0 +1,24 @@
+/* Passkey onboarding (DS-shopy-onboarding-passkey). Layout reuses .auth / .auth-card from app.css;
+   everything else is scoped under .onboarding. Values from tokens.css. */
+.onboarding .onb { display: flex; flex-direction: column; gap: var(--space-4); }
+.onboarding h1 { font-size: var(--text-xl); line-height: 1.15; letter-spacing: var(--tracking-tight); font-weight: 700;
+                 margin: var(--space-2) 0 0; }
+.onboarding .lead { font-size: var(--text-md); margin: 0; }
+.onboarding .points { margin: 0; padding-left: var(--space-5); color: var(--color-text-muted); font-size: var(--text-sm);
+                      display: grid; gap: var(--space-1); }
+.onboarding .big-icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+                        color: var(--color-accent); border: 2px solid var(--color-accent); }
+.onboarding .actions { display: flex; flex-direction: column; gap: var(--space-3); }
+.onboarding .secondary-btn { width: 100%; min-height: 50px; border-radius: var(--radius-full); font-size: var(--text-md);
+                             font-weight: 600; border: 1px solid var(--color-accent); background: transparent;
+                             color: var(--color-accent); }
+.onboarding .link-btn { align-self: center; min-height: 44px; padding: 0 var(--space-2); border: 0; background: none;
+                        color: var(--color-accent); font-size: var(--text-md); font-weight: 600; }
+.onboarding .link-btn:disabled { color: var(--color-text-muted); cursor: not-allowed; }
+.onboarding .alert strong { display: block; font-size: var(--text-md); margin-bottom: 2px; }
+.onboarding .alert.warning { border-color: var(--color-warning); }
+.onboarding .alert.warning svg { color: var(--color-warning); }
+.onboarding .alert.success { border-color: var(--color-success); }
+.onboarding .alert.success svg { color: var(--color-success); }
+.onboarding .alert.info { border-color: var(--color-text-muted); }
+.onboarding .alert.info svg { color: var(--color-text-muted); }

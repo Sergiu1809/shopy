@@ -28,7 +28,7 @@ function fakeApi(over: Partial<Api> = {}): Api {
     getPreferences: vi.fn(async () => ({ sizes: { clothing: 'M' }, preferred_brands: ['Ariel'] })),
     listPasskeys: vi.fn(async () => [key]),
     createAddress: vi.fn(async (b) => ({ ...b, id: 3, is_default: false })),
-    updateAddress: vi.fn(async (id, b) => ({ ...home, ...b, id })),
+    updateAddress: vi.fn(async (id, b) => ({ ...(id === 2 ? office : home), ...b, id })),
     setDefaultAddress: vi.fn(async (id) => ({ ...office, id, is_default: true })),
     deleteAddress: vi.fn(async () => undefined),
     setPrimaryPaymentMethod: vi.fn(async (id) => ({ ...mc, id, is_primary: true })),
@@ -58,8 +58,8 @@ afterEach(() => {
 test('lists addresses, cards, preferences and passkeys', async () => {
   renderSettings()
   expect(screen.getByTestId('settings-screen')).toBeDefined()
-  expect(await screen.findByText('Home')).toBeDefined()
-  expect(screen.getByText('Office')).toBeDefined()
+  expect(await screen.findByRole('button', { name: 'Edit Home address' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Edit Office address' })).toBeDefined()
   expect(screen.getByText(/•••• 4242/)).toBeDefined()
   expect(screen.getByText('Expires 12/28')).toBeDefined()
   expect(screen.getByText('Clothing: M')).toBeDefined()
@@ -77,7 +77,7 @@ test('a load error shows try again, which reloads', async () => {
   const listAddresses = vi.fn().mockRejectedValueOnce(new ApiError(0, 'network', 'x')).mockResolvedValue([home])
   renderSettings(fakeApi({ listAddresses }))
   fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
-  expect(await screen.findByText('Home')).toBeDefined()
+  expect(await screen.findByRole('button', { name: 'Edit Home address' })).toBeDefined()
 })
 
 test('adds an address', async () => {
@@ -138,7 +138,7 @@ test('makes a card primary and removes one after confirming', async () => {
 
 test('without a Stripe key the card form is unavailable', async () => {
   renderSettings()
-  await screen.findByText('Home')
+  await screen.findByRole('button', { name: 'Edit Home address' })
   expect(screen.getByText(/Adding cards is unavailable/)).toBeDefined()
 })
 
