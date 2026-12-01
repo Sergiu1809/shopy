@@ -57,6 +57,8 @@ export type { ProposalChange }
 type Base = { v: 1 }
 export type ServerEvent =
   | (Base & { type: 'agent.text.delta'; turn_id: string; text: string })
+  | (Base & { type: 'transcript.final'; turn_id: string; text: string })
+  | (Base & { type: 'agent.audio.chunk'; turn_id: string; seq: number; mime_type: string; audio: string })
   | (Base & { type: 'ui.show_products'; turn_id: string; products: ProductCard[] })
   | (Base & { type: 'ui.show_images'; turn_id: string; product_id: number; images: ProductImage[] })
   | (Base & { type: 'limit.reached'; turn_id: string; text: string })
@@ -75,6 +77,8 @@ export type ServerEvent =
 
 const KNOWN = new Set<string>([
   'agent.text.delta',
+  'transcript.final',
+  'agent.audio.chunk',
   'ui.show_products',
   'ui.show_images',
   'limit.reached',

@@ -168,6 +168,10 @@ export function reduce(state: AssistantState, action: AssistantAction): Assistan
       const messages = upsert(state.messages, { id: `${turnId}:assistant`, role: 'assistant', text: event.text }, true)
       return { ...state, messages, lastReply: messages.find((m) => m.id === `${turnId}:assistant`)?.text ?? '' }
     }
+    case 'transcript.final':
+      return { ...state, messages: upsert(state.messages, { id: `${turnId}:user`, role: 'user', text: event.text }, false) }
+    case 'agent.audio.chunk':
+      return state
     case 'limit.reached':
       return {
         ...state,

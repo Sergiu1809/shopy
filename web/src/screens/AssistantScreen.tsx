@@ -1,9 +1,12 @@
-// The assistant (DS-shopy-assistant, GH-8), text input only (P3c). GH-40: Cart, Orders and Settings
-// nav buttons, the read-only cart drawer and the confirmation sheet. Mic and Add to cart arrive with P5. Everything from the server renders as React text (PATTERN-009).
+// The assistant (DS-shopy-assistant, GH-8). GH-53: the mic (Listening / Thinking / Speaking),
+// spoken replies through Web Audio, Stop (turn.cancel + flush) and a voice-replies toggle; text stays. GH-40: Cart, Orders and Settings
+// nav buttons, the read-only cart drawer and the confirmation sheet. Add to cart arrives later. Everything from the server renders as React text (PATTERN-009).
 import { useEffect, useReducer, useRef, useState, type FormEvent } from 'react'
 import type { Api } from '../lib/api.ts'
 import { initialState, reduce } from '../lib/assistant/reducer.ts'
 import { inStock, priceLabel, ratingLabel } from '../lib/format.ts'
+import { createAudioPlayer, type AudioPlayer } from '../lib/voice/player.ts'
+import { startRecording, voiceSupported, type Recorder } from '../lib/voice/recorder.ts'
 import type { StripeClient } from '../lib/stripe.ts'
 import type { AssistantClient, ClientEvent } from '../lib/ws/assistantClient.ts'
 import { MAX_UTTERANCE_CHARS, type ProductCard } from '../lib/ws/protocol.ts'
@@ -56,13 +59,41 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
     }
   }, [api])
   const client = useRef<AssistantClient | null>(null)
+  // GH-53: voice. Only where the browser can record and play (never in jsdom).
+  const [voice] = useState(voiceSupported)
+  const [speakReplies, setSpeakReplies] = useState(true)
+  const [listening, setListening] = useState(false)
+  const [speaking, setSpeaking] = useState(false)
+  const audioCtx = useRef<AudioContext | null>(null)
+  const recorder = useRef<Recorder | null>(null)
+  const speakRef = useRef(speakReplies)
+  useEffect(() => {
+    speakRef.current = speakReplies
+  }, [speakReplies])
+
+  // Created inside a tap, so iOS lets it play.
+  function context(): AudioContext {
+    if (!audioCtx.current) audioCtx.current = new AudioContext()
+    if (audioCtx.current.state === 'suspended') void audioCtx.current.resume()
+    return audioCtx.current
+  }
+  const [audioPlayer] = useState<AudioPlayer | null>(() => (voice ? createAudioPlayer(context, setSpeaking) : null))
+  const player = useRef(audioPlayer)
 
   useEffect(() => {
-    const c = connect((event) => dispatch({ type: 'event', event }))
+    const c = connect((event) => {
+      if (event.type === 'agent.audio.chunk') {
+        if (speakRef.current) player.current?.play(event.audio)
+        return
+      }
+      dispatch({ type: 'event', event })
+    })
     client.current = c
     return () => {
       c.close()
       client.current = null
+      recorder.current?.stop()
+      player.current?.flush()
     }
   }, [connect])
 
@@ -72,10 +103,45 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
     e.preventDefault()
     if (thinking || !client.current) return
     const trimmed = text.trim()
-    const turnId = client.current.send(trimmed)
+    const speak = voice && speakReplies
+    if (speak) context()
+    const turnId = client.current.send(trimmed, speak)
     if (turnId === null) return
+    player.current?.flush()
     dispatch({ type: 'sent', turnId, text: trimmed })
     setText('')
+  }
+
+  async function onMic() {
+    if (listening) {
+      recorder.current?.stop()
+      return
+    }
+    if (thinking || !client.current) return
+    player.current?.flush()
+    try {
+      const rec = await startRecording(context())
+      recorder.current = rec
+      setListening(true)
+      const recording = await rec.done
+      recorder.current = null
+      setListening(false)
+      if (!recording || !client.current) return
+      const turnId = client.current.sendAudio(recording.audio, recording.mimeType, recording.durationMs, speakReplies)
+      dispatch({ type: 'sent', turnId, text: '…' })
+    } catch {
+      setListening(false)
+    }
+  }
+
+  function onStop() {
+    if (state.turnId) client.current?.cancel(state.turnId)
+    player.current?.flush()
+  }
+
+  function toggleSpeak() {
+    if (speakReplies) player.current?.flush()
+    setSpeakReplies(!speakReplies)
   }
 
   const names = new Map(state.products.map((p) => [p.id, p.name]))
@@ -108,7 +174,7 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
       <main className="assistant">
         <div className="hero">
           <h1>What can I find for you?</h1>
-          <p>Type in Romanian.</p>
+          <p>{voice ? 'Speak or type in Romanian.' : 'Type in Romanian.'}</p>
         </div>
 
         {/* The one polite live region (always mounted, so additions are announced). */}
@@ -177,11 +243,23 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
       </main>
 
       <div className="input-bar">
-        {thinking && (
-          <span className="status">
+        {(listening || thinking || speaking) && (
+          <span className="status" role="status">
             <span className="dot" aria-hidden="true" />
-            Thinking…
+            {listening ? 'Listening…' : thinking ? 'Thinking…' : 'Speaking…'}
           </span>
+        )}
+        {voice && (
+          <div className="voice-bar">
+            <button type="button" className="icon-btn" aria-pressed={speakReplies} onClick={toggleSpeak}>
+              Voice replies {speakReplies ? 'on' : 'off'}
+            </button>
+            {(thinking || speaking) && (
+              <button type="button" className="icon-btn" onClick={onStop}>
+                Stop
+              </button>
+            )}
+          </div>
         )}
         <form className="composer" onSubmit={onSubmit}>
           <label htmlFor="message" className="visually-hidden">
@@ -198,6 +276,18 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
+          {voice && (
+            <button
+              type="button"
+              className="send-btn"
+              aria-label={listening ? 'Stop listening' : 'Mic'}
+              aria-pressed={listening}
+              disabled={thinking && !listening}
+              onClick={() => void onMic()}
+            >
+              {listening ? 'Done' : 'Mic'}
+            </button>
+          )}
           <button type="submit" className="send-btn" disabled={thinking}>
             Send
           </button>

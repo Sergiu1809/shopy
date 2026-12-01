@@ -9,7 +9,10 @@ export type ClientEvent = ServerEvent | { type: 'connection.lost'; turn_id: stri
 
 export type AssistantClient = {
   /** Sends one utterance; returns its turn id, or null when the text is empty or too long. */
-  send(text: string): string | null
+  send(text: string, speak?: boolean): string | null
+  /** GH-53: an audio.utterance header, then the audio as one binary frame. */
+  sendAudio(audio: ArrayBuffer, mimeType: string, durationMs: number, speak: boolean): string
+  cancel(turnId: string): void
   close(): void
 }
 
@@ -37,8 +40,8 @@ export function createAssistantClient(options: AssistantClientOptions): Assistan
   const newId = options.newId ?? uuid
   let socket: WebSocket | null = null
   let ready = false
-  let queue: string[] = []
-  let pending: { turnId: string; frame: string; retried: boolean } | null = null
+  let queue: (string | ArrayBuffer)[] = []
+  let pending: { turnId: string; frames: (string | ArrayBuffer)[]; retried: boolean } | null = null
   let closedByUs = false
 
   function open(tokenSource: () => Promise<string>) {
@@ -77,7 +80,7 @@ export function createAssistantClient(options: AssistantClientOptions): Assistan
         options.refreshToken().then(
           (fresh) => {
             if (pending !== turn || closedByUs) return
-            queue.push(turn.frame)
+            queue.push(...turn.frames)
             open(async () => fresh)
           },
           () => {
@@ -93,20 +96,40 @@ export function createAssistantClient(options: AssistantClientOptions): Assistan
     }
   }
 
+  function start(turnId: string, frames: (string | ArrayBuffer)[]) {
+    closedByUs = false
+    pending = { turnId, frames, retried: false }
+    if (socket && ready) frames.forEach((f) => socket?.send(f))
+    else {
+      queue.push(...frames)
+      if (!socket) open(options.getToken)
+    }
+  }
+
   return {
-    send(raw) {
+    send(raw, speak = false) {
       const text = raw.trim()
       if (text.length === 0 || text.length > MAX_UTTERANCE_CHARS) return null
-      closedByUs = false
       const turnId = newId()
-      const frame = JSON.stringify({ type: 'text.utterance', v: PROTOCOL_VERSION, turn_id: turnId, text })
-      pending = { turnId, frame, retried: false }
-      if (socket && ready) socket.send(frame)
-      else {
-        queue.push(frame)
-        if (!socket) open(options.getToken)
-      }
+      const body = { type: 'text.utterance', v: PROTOCOL_VERSION, turn_id: turnId, text, ...(speak ? { speak } : {}) }
+      start(turnId, [JSON.stringify(body)])
       return turnId
+    },
+    sendAudio(audio, mimeType, durationMs, speak) {
+      const turnId = newId()
+      const header = {
+        type: 'audio.utterance',
+        v: PROTOCOL_VERSION,
+        turn_id: turnId,
+        mime_type: mimeType,
+        duration_ms: Math.max(1, Math.round(durationMs)),
+        ...(speak ? { speak } : {}),
+      }
+      start(turnId, [JSON.stringify(header), audio])
+      return turnId
+    },
+    cancel(turnId) {
+      if (socket && ready) socket.send(JSON.stringify({ type: 'turn.cancel', v: PROTOCOL_VERSION, turn_id: turnId }))
     },
     close() {
       closedByUs = true
