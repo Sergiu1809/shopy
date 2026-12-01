@@ -228,10 +228,13 @@ async def test_conversations_user_id_index(session: AsyncSession) -> None:
 # --- the ledger CHECK, widened by hand (N1, PATTERN-020) ------------------------------
 
 
-async def test_operation_check_definition(session: AsyncSession) -> None:
-    definition = await constraint_definition(session, "ck_usage_ledger_operation")
+def test_operation_check_definition(
+    fresh_db_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GH-51: pinned at 0004; 0011 widens it (head pinned in test_stt.py).
+    upgrade(fresh_db_url, monkeypatch, "0004")
 
-    assert definition == OPERATION_CHECK
+    assert operation_check(fresh_db_url) == OPERATION_CHECK
 
 
 @pytest.mark.parametrize("operation", ["llm_input", "llm_output"])

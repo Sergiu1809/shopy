@@ -32,4 +32,5 @@ A spoken utterance becomes a transcript that runs the existing agent turn (brief
 Plan written (PLAN.md); gate B next: C-002 PROPOSAL and assumptions A1–A4.
 
 ## Summary of work so far
+- 2026-12-01 — gate B approved (C-002 change, A1–A4). Test edits approved by the user: test_indexing_schema.py drops "stt" from the refused list; test_conversation_schema.py pins the old CHECK at revision 0004, the new head CHECK is pinned in a new test. Also accepted: at a cap, a voice turn stores no user row.
 - 2026-12-01 — ticket created, branch opened.

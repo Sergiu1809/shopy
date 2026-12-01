@@ -389,6 +389,12 @@ def _no_real_openai_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     from app.indexing import embeddings
 
     monkeypatch.setattr(embeddings, "AsyncOpenAI", _forbidden_openai_client)
+    try:
+        from app.voice import stt
+    except ImportError:  # GH-51: until the module exists
+        pass
+    else:
+        monkeypatch.setattr(stt, "AsyncOpenAI", _forbidden_openai_client)
     monkeypatch.setattr(openai, "AsyncOpenAI", _forbidden_openai_client)
     yield
 

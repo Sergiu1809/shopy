@@ -304,3 +304,30 @@ class StubMailProvider:
         if self.fail_with is not None:
             raise self.fail_with
         self.sent.append(SentMail(to, subject, text))
+
+
+# --- GH-51: speech to text (PATTERN-012) ----------------------------------------------
+
+
+class StubSttProvider:
+    """Records (audio, mime_type) per call; returns `text`; `fail_with` is raised."""
+
+    provider: str = "openai"
+
+    def __init__(
+        self,
+        text: str = "Vreau un hanorac negru.",
+        *,
+        model: str = "stt-test-model",
+        fail_with: BaseException | None = None,
+    ) -> None:
+        self.text = text
+        self.model = model
+        self.fail_with = fail_with
+        self.calls: list[tuple[bytes, str]] = []
+
+    async def transcribe(self, audio: bytes, mime_type: str) -> str:
+        self.calls.append((audio, mime_type))
+        if self.fail_with is not None:
+            raise self.fail_with
+        return self.text
