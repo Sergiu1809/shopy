@@ -40,6 +40,8 @@ function Card({ product }: { product: ProductCard }) {
   )
 }
 
+const NO_SPEECH_MS = 8000
+
 export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
   const [state, dispatch] = useReducer(reduce, initialState)
   const [text, setText] = useState('')
@@ -112,29 +114,50 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
     setText('')
   }
 
+  // Hands-free (GH-53): the first mic tap starts conversation mode; after each reply the mic
+  // listens again (not while the confirmation sheet is open); a tap, Stop or ~8 s of silence ends it.
+  const [conversing, setConversing] = useState(false)
+  const starting = useRef(false)
+  useEffect(() => {
+    if (conversing && !thinking && !speaking && !listening && !state.proposal && !starting.current) void listen(true)
+  })
+
   async function onMic() {
-    if (listening) {
+    if (listening || conversing) {
+      setConversing(false)
       recorder.current?.stop()
       return
     }
     if (thinking || !client.current) return
     player.current?.flush()
+    setConversing(true)
+    await listen(false)
+  }
+
+  async function listen(auto: boolean) {
+    starting.current = true
     try {
-      const rec = await startRecording(context())
+      const rec = await startRecording(context(), auto ? NO_SPEECH_MS : undefined)
       recorder.current = rec
       setListening(true)
+      starting.current = false
       const recording = await rec.done
       recorder.current = null
       setListening(false)
+      if (!recording) setConversing(false)
       if (!recording || !client.current) return
       const turnId = client.current.sendAudio(recording.audio, recording.mimeType, recording.durationMs, speakReplies)
       dispatch({ type: 'sent', turnId, text: '…' })
     } catch {
+      starting.current = false
       setListening(false)
+      setConversing(false)
     }
   }
 
   function onStop() {
+    setConversing(false)
+    recorder.current?.stop()
     if (state.turnId) client.current?.cancel(state.turnId)
     player.current?.flush()
   }

@@ -24,7 +24,8 @@ export function voiceSupported(): boolean {
 }
 
 /** Starts recording; `done` resolves with the audio, or null when nothing was recorded. */
-export async function startRecording(ctx: AudioContext): Promise<Recorder> {
+// `noSpeechMs` (hands-free restart): no speech by then stops it and `done` gives null.
+export async function startRecording(ctx: AudioContext, noSpeechMs?: number): Promise<Recorder> {
   const mimeType = pickMimeType((t) => MediaRecorder.isTypeSupported(t)) ?? 'audio/webm'
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
   const recorder = new MediaRecorder(stream, { mimeType })
@@ -36,6 +37,7 @@ export async function startRecording(ctx: AudioContext): Promise<Recorder> {
   const samples = new Uint8Array(analyser.fftSize)
   let heard = false
   let quietSince = 0
+  let silent = false
 
   const timer = setInterval(() => {
     analyser.getByteTimeDomainData(samples)
@@ -49,6 +51,10 @@ export async function startRecording(ctx: AudioContext): Promise<Recorder> {
     } else if (heard && rms < QUIET_RMS) {
       quietSince ||= now
       if (now - quietSince > QUIET_MS) stop()
+    }
+    if (noSpeechMs && !heard && now - started > noSpeechMs) {
+      silent = true
+      stop()
     }
     if (now - started > MAX_MS) stop()
   }, 100)
@@ -65,7 +71,7 @@ export async function startRecording(ctx: AudioContext): Promise<Recorder> {
       stream.getTracks().forEach((t) => t.stop())
       const durationMs = Math.min(MAX_MS, Date.now() - started)
       const blob = new Blob(chunks, { type: mimeType })
-      if (blob.size === 0 || durationMs < 300) return resolve(null)
+      if (silent || blob.size === 0 || durationMs < 300) return resolve(null)
       resolve({ audio: await blob.arrayBuffer(), mimeType, durationMs })
     }
   })
