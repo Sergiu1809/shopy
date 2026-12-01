@@ -133,3 +133,35 @@ describe('assistant client', () => {
     expect(events).toEqual([])
   })
 })
+
+describe('voice (GH-53)', () => {
+  test('sendAudio sends the header then the binary frame; cancel sends turn.cancel', async () => {
+    const { client } = setup()
+    const audio = new Uint8Array([1, 2, 3]).buffer
+    const turnId = client.sendAudio(audio, 'audio/mp4', 2500, true)
+    expect(turnId).toBe(TURN)
+    const ws = FakeWebSocket.last()
+    ws.open()
+    await flush()
+    expect(ws.sent[1]).toEqual({
+      type: 'audio.utterance',
+      v: 1,
+      turn_id: TURN,
+      mime_type: 'audio/mp4',
+      duration_ms: 2500,
+      speak: true,
+    })
+    expect(ws.sent[2]).toBe(audio)
+    client.cancel(TURN)
+    expect(ws.sent[3]).toEqual({ type: 'turn.cancel', v: 1, turn_id: TURN })
+  })
+
+  test('send with speak adds the flag', async () => {
+    const { client } = setup()
+    client.send('salut', true)
+    const ws = FakeWebSocket.last()
+    ws.open()
+    await flush()
+    expect(ws.sent[1]).toMatchObject({ type: 'text.utterance', speak: true })
+  })
+})
