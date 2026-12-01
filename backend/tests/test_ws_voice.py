@@ -6,6 +6,8 @@ text turn. STT, LLM and embeddings are stubs (PATTERN-012).
 
 from __future__ import annotations
 
+import asyncio
+import base64
 import logging
 from collections.abc import AsyncIterator, Iterator
 from typing import Any
@@ -16,15 +18,22 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.assistant import get_assistant_runtime
 from app.voice.stt import PRICE_VARIABLE, SttError
+from app.voice.tts import PRICE_VARIABLE as TTS_PRICE
 from tests.agent_data import final
 from tests.indexing_data import add_ledger, ledger_rows, rows
 from tests.llm_data import LLM_ENV, add_messages, make_conversation
-from tests.stubs import StubEmbeddingProvider, StubLlmProvider, StubSttProvider
+from tests.stubs import (
+    StubEmbeddingProvider,
+    StubLlmProvider,
+    StubSttProvider,
+    StubTtsProvider,
+)
 from tests.tool_data import Catalog, make_catalog, make_customer
 from tests.ws import (
     TURN_ID,
     WsClient,
     audio_utterance,
+    cancel,
     make_runtime,
     open_session,
 )
@@ -69,9 +78,11 @@ async def clients() -> AsyncIterator[list[WsClient]]:
 def serve(
     base_app: FastAPI, sm: Sessionmaker, customer: int, clients: list[WsClient]
 ) -> Iterator[Any]:
-    async def make(llm: Any, stt: Any, env: dict[str, str] | None = None) -> WsClient:
+    async def make(
+        llm: Any, stt: Any, env: dict[str, str] | None = None, tts: Any = None
+    ) -> WsClient:
         runtime = make_runtime(
-            sm, llm, StubEmbeddingProvider(), env or VOICE_ENV, stt=stt
+            sm, llm, StubEmbeddingProvider(), env or VOICE_ENV, stt=stt, tts=tts
         )
         base_app.dependency_overrides[get_assistant_runtime] = lambda: runtime
         client = await open_session(base_app, customer)
@@ -252,3 +263,76 @@ async def test_header_then_text(serve: Any) -> None:
 
     assert await client.receive_json() == INVALID
     assert stt.calls == []
+
+
+# --- spoken replies (GH-52) -----------------------------------------------------------
+
+TTS_ENV = {**VOICE_ENV, TTS_PRICE: "15"}
+REPLY = "Salut! Costă 15 lei."
+
+
+async def test_spoken_reply_chunks_in_order(
+    serve: Any, sm: Sessionmaker, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    tts = StubTtsProvider()
+    client = await serve(StubLlmProvider(final(REPLY)), StubSttProvider(), TTS_ENV, tts)
+
+    await speak(client, speak=True)
+    events = await client.receive_until("agent.turn.done")
+
+    assert [e["type"] for e in events] == [
+        "transcript.final",
+        "agent.text.delta",
+        "agent.audio.chunk",
+        "agent.audio.chunk",
+        "agent.turn.done",
+    ]
+    assert events[1]["text"] == REPLY
+    assert tts.calls == ["Salut!", "Costă cincisprezece lei."]
+    chunks = events[2:4]
+    assert [c["seq"] for c in chunks] == [0, 1]
+    assert all(c["mime_type"] == "audio/mpeg" for c in chunks)
+    assert base64.b64decode(chunks[0]["audio"]) == b"mp3:Salut!"
+    assert [r.operation for r in await ledger_rows(sm)].count("tts") == 2
+    assert "latency stage=first_audio " in caplog.text
+
+
+async def test_no_audio_unless_asked(serve: Any) -> None:
+    tts = StubTtsProvider()
+    client = await serve(StubLlmProvider(final(REPLY)), StubSttProvider(), TTS_ENV, tts)
+
+    await speak(client)
+    events = await client.receive_until("agent.turn.done")
+
+    assert "agent.audio.chunk" not in [e["type"] for e in events]
+    assert tts.calls == []
+
+
+async def test_no_tts_provider_is_text_only(serve: Any) -> None:
+    client = await serve(StubLlmProvider(final(REPLY)), StubSttProvider(), TTS_ENV)
+
+    await speak(client, speak=True)
+    events = await client.receive_until("agent.turn.done")
+
+    assert [e["type"] for e in events] == [
+        "transcript.final",
+        "agent.text.delta",
+        "agent.turn.done",
+    ]
+    assert events[-1]["status"] == "completed"
+
+
+async def test_cancel_stops_tts(serve: Any) -> None:
+    tts = StubTtsProvider(hang_after=1)
+    client = await serve(StubLlmProvider(final(REPLY)), StubSttProvider(), TTS_ENV, tts)
+
+    await speak(client, speak=True)
+    await asyncio.wait_for(tts.hanging.wait(), timeout=10)
+    await client.send_json(cancel(TURN_ID))
+    events = await client.receive_until("agent.turn.done")
+
+    assert [e["type"] for e in events][-1] == "agent.turn.done"
+    assert events[-1]["status"] == "cancelled"
+    assert [e["type"] for e in events].count("agent.audio.chunk") == 1
+    assert tts.calls == ["Salut!"]

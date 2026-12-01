@@ -197,9 +197,10 @@ def make_runtime(
     embeddings: EmbeddingProvider | None,
     env: Mapping[str, str] = LLM_ENV,
     stt: Any = None,
+    tts: Any = None,
 ) -> AssistantRuntime:
     return AssistantRuntime(
-        sessionmaker=sm, llm=llm, embeddings=embeddings, env=env, stt=stt
+        sessionmaker=sm, llm=llm, embeddings=embeddings, env=env, stt=stt, tts=tts
     )
 
 
@@ -244,7 +245,10 @@ def utterance(text: str, turn_id: str = TURN_ID) -> dict[str, Any]:
 
 
 def audio_utterance(
-    turn_id: str = TURN_ID, mime_type: str = "audio/mp4", duration_ms: int = 2500
+    turn_id: str = TURN_ID,
+    mime_type: str = "audio/mp4",
+    duration_ms: int = 2500,
+    **extra: Any,
 ) -> dict[str, Any]:
     """GH-51: the header; the audio follows as one binary frame."""
     return {
@@ -253,6 +257,7 @@ def audio_utterance(
         "turn_id": turn_id,
         "mime_type": mime_type,
         "duration_ms": duration_ms,
+        **extra,
     }
 
 
