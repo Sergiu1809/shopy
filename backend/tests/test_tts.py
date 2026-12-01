@@ -67,3 +67,9 @@ def test_catalog_english_words_and_brand_phrases() -> None:
     assert '<sub alias="dă nort feis">The North Face</sub>' in body
     assert '<sub alias="sirăvi">CeraVe</sub>' in body
     assert '<sub alias="iu es bi si">USB-C</sub>' in body
+
+
+def test_english_word_with_romanian_suffix() -> None:
+    from app.voice.tts import ssml_body
+
+    assert ssml_body("Mouse-ul e bun") == '<sub alias="mausul">Mouse-ul</sub> e bun'

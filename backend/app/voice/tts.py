@@ -480,6 +480,46 @@ ENGLISH_WORDS = {
     "me": "mi",
     "out": "aut",
     "of": "ov",
+    "aeroready": "ero redi",
+    "ai": "ei ai",
+    "charging": "ciarjing",
+    "click": "clic",
+    "cocktailuri": "cocteiluri",
+    "curry": "cari",
+    "delivery": "delivări",
+    "docked": "docd",
+    "easy-switch": "izi suici",
+    "ethernet": "ezărnet",
+    "gaming": "gheiming",
+    "gps": "ge pe es",
+    "hands-free": "hends fri",
+    "jack": "jec",
+    "ketchup": "checeap",
+    "layoutul": "leiautul",
+    "layout": "leiaut",
+    "lcd": "le ce de",
+    "lightning": "laitning",
+    "magspeed": "meg spid",
+    "mousepad": "maus ped",
+    "ok": "oche",
+    "partyboost": "parti bust",
+    "previous": "priviăs",
+    "shave": "șeiv",
+    "shea": "și",
+    "software": "softuer",
+    "stick": "stic",
+    "stickul": "sticul",
+    "switch": "suici",
+    "thermo-signal": "termo signăl",
+    "tweeter": "tuităr",
+    "very": "veri",
+    "weekend": "uichend",
+    "weekendul": "uichendul",
+    "yoga": "ioga",
+    "finish": "finiș",
+    "ck": "si chei",
+    "mx": "em ics",
+    "dpi": "de pe i",
 }  # fmt: skip
 # Multi-word names whose words are also Romanian (face, under, head...): matched whole.
 ENGLISH_PHRASES = {
@@ -508,6 +548,9 @@ def ssml_body(text: str) -> str:
     for m in _ENGLISH.finditer(text):
         if not any(a <= m.start() < b for a, b, _ in spans):
             alias = ENGLISH_WORDS.get(m[0].lower())
+            base, _, suffix = m[0].lower().partition("-")
+            if alias is None and suffix and base in ENGLISH_WORDS:
+                alias = ENGLISH_WORDS[base] + suffix  # Mouse-ul → mausul
             if alias is not None:
                 spans.append((m.start(), m.end(), alias))
     for start, end, alias in sorted(spans):
