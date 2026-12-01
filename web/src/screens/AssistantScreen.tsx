@@ -155,6 +155,8 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
   // listens again (not while the confirmation sheet is open); a tap, Stop or ~8 s of silence ends it.
   const [conversing, setConversing] = useState(false)
   const starting = useRef(false)
+  // A dropped recorder changes no state by itself: bump re-renders so hands-free resumes.
+  const [, bump] = useState(0)
   useEffect(() => {
     if (conversing && !thinking && !speaking && !listening && !state.proposal && !starting.current && !recorder.current) void listen(true)
   })
@@ -201,6 +203,7 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
       const recording = await rec.done
       recorder.current = null
       setListening(false)
+      bump((n) => n + 1)
       if (!recording && !onBargeIn) setConversing(false)
       if (!recording || !client.current) return
       const speak = speakRef.current
@@ -209,6 +212,7 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
       dispatch({ type: 'sent', turnId, text: '…' })
     } catch {
       starting.current = false
+      recorder.current = null
       setListening(false)
       setConversing(false)
     }
