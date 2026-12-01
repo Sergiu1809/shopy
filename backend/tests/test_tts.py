@@ -55,7 +55,7 @@ def test_addresses_and_sizes_read_naturally() -> None:
     ]
     assert said == [
         "Livrăm la strada Lalelelor numărul opt, blocul A2, apartamentul doisprezece.",
-        "Ai mărimea em sau xel?",
+        "Ai mărimea M sau xel?",
     ]
 
 
@@ -73,3 +73,11 @@ def test_english_word_with_romanian_suffix() -> None:
     from app.voice.tts import ssml_body
 
     assert ssml_body("Mouse-ul e bun") == '<sub alias="mausul">Mouse-ul</sub> e bun'
+
+
+def test_letter_sizes_are_ipa_phonemes() -> None:
+    from app.voice.tts import ssml_body
+
+    assert (
+        ssml_body("mărimea L") == 'mărimea <phoneme alphabet="ipa" ph="el">L</phoneme>'
+    )

@@ -112,9 +112,11 @@ _ABBREVIATION = re.compile(
 # Clothing sizes spoken as Romanian letter names.
 _SIZES = {
     "XXXL": "xxxel", "XXL": "xxel", "XL": "xel", "XS": "ics es",
-    "S": "es", "M": "em", "L": "el",
 }  # fmt: skip
-_SIZE = re.compile(r"(?<![\w-])(XXXL|XXL|XL|XS|S|M|L)(?![\w-])")
+_SIZE = re.compile(r"(?<![\w-])(XXXL|XXL|XL|XS)(?![\w-])")
+# S, M, L start with "e" when spoken, which Romanian reads "ie": sent as IPA.
+_LETTER_SIZES = {"S": "es", "M": "em", "L": "el"}
+_LETTER_SIZE = re.compile(r"(?<![\w-])[SML](?![\w-])")
 
 
 def _expand(text: str) -> str:
@@ -539,26 +541,36 @@ _ENGLISH = re.compile(r"[A-Za-z][A-Za-z'\-]*")
 
 
 def ssml_body(text: str) -> str:
-    """Escaped SSML text; known English words wrapped in a Romanian `<sub alias>`."""
-    out, last = [], 0
-    spans = [
-        (m.start(), m.end(), ENGLISH_PHRASES[m[0].lower()])
+    """Escaped SSML: English words as `<sub alias>`, letter sizes as IPA phonemes."""
+    tags = [
+        (m.start(), m.end(), _sub(m[0], ENGLISH_PHRASES[m[0].lower()]))
         for m in _PHRASE.finditer(text)
     ]
+    for m in _LETTER_SIZE.finditer(text):
+        ipa = _LETTER_SIZES[m[0]]
+        tags.append(
+            (m.start(), m.end(), f'<phoneme alphabet="ipa" ph="{ipa}">{m[0]}</phoneme>')
+        )
     for m in _ENGLISH.finditer(text):
-        if not any(a <= m.start() < b for a, b, _ in spans):
-            alias = ENGLISH_WORDS.get(m[0].lower())
-            base, _, suffix = m[0].lower().partition("-")
-            if alias is None and suffix and base in ENGLISH_WORDS:
-                alias = ENGLISH_WORDS[base] + suffix  # Mouse-ul → mausul
-            if alias is not None:
-                spans.append((m.start(), m.end(), alias))
-    for start, end, alias in sorted(spans):
-        out.append(escape(text[last:start]))
-        out.append(f'<sub alias="{escape(alias)}">{escape(text[start:end])}</sub>')
-        last = end
+        if any(a <= m.start() < b for a, b, _ in tags):
+            continue
+        alias = ENGLISH_WORDS.get(m[0].lower())
+        base, _, suffix = m[0].lower().partition("-")
+        if alias is None and suffix and base in ENGLISH_WORDS:
+            alias = ENGLISH_WORDS[base] + suffix  # Mouse-ul → mausul
+        if alias is not None:
+            tags.append((m.start(), m.end(), _sub(m[0], alias)))
+    out, last = [], 0
+    for a, b, tag in sorted(tags):
+        out.append(escape(text[last:a]))
+        out.append(tag)
+        last = b
     out.append(escape(text[last:]))
     return "".join(out)
+
+
+def _sub(word: str, alias: str) -> str:
+    return f'<sub alias="{escape(alias)}">{escape(word)}</sub>'
 
 
 def provider_from_env(env: Mapping[str, str]) -> TtsProvider | None:
