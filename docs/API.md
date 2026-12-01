@@ -773,7 +773,8 @@ phases.
 
 | `type` | Fields | Rules |
 |---|---|---|
-| `session.start` | `access_token` (1–2048 characters) | once per socket; a second one gets `error session_already_started` |
+| `session.start` | `access_token` (1–2048 characters), `resume` (optional bool, default false; D-026) | once per socket; a second one gets `error session_already_started`; `resume: true` continues the user's latest conversation if it was active within 24 h (else a new one) and the server answers `conversation.history` |
+| `conversation.new` | none | D-026 (New chat): stops the running turn, ends this conversation and starts an empty one (new cart); the server answers `conversation.history` with no messages |
 | `text.utterance` | `turn_id` (UUID string, sent back as written), `text` (1–500 characters after trimming), `speak` (optional bool, default false; GH-52) | one turn at a time: while a turn runs, `error turn_in_progress`; `speak: true` asks for `agent.audio.chunk` |
 | `audio.utterance` | `turn_id`, `mime_type` (`audio/mp4` or `audio/webm`), `duration_ms` (1–30000), `speak` (optional bool) | GH-51: exactly one binary frame (the audio, 1 byte–1 MiB) follows; a text frame, a disconnect or nothing within 10 s instead → `error invalid_message` (with the `turn_id`) and no turn; the audio is never stored |
 | `turn.cancel` | `turn_id` | stops the running turn; an unknown or finished `turn_id` is ignored |
@@ -782,6 +783,16 @@ phases.
 {"type": "text.utterance", "v": 1, "turn_id": "0b6a3c1e-2f4d-4a5b-8c7d-9e0f1a2b3c4d", "text": "Vreau un hanorac negru"}
 {"type": "audio.utterance", "v": 1, "turn_id": "0b6a3c1e-2f4d-4a5b-8c7d-9e0f1a2b3c4d", "mime_type": "audio/mp4", "duration_ms": 2500}
 {"type": "turn.cancel", "v": 1, "turn_id": "0b6a3c1e-2f4d-4a5b-8c7d-9e0f1a2b3c4d"}
+{"type": "conversation.new", "v": 1}
+```
+
+`conversation.history` (D-026; no `turn_id`), right after `session.start {resume: true}`
+and after `conversation.new`: the texts to show again, oldest first; each user text
+followed by the assistant text sent (the turns that completed), also the model's
+history. No cards, images, cart or open proposal are restored.
+
+```json
+{"type": "conversation.history", "v": 1, "messages": [{"role": "user", "text": "Vreau un hanorac"}, {"role": "assistant", "text": "Ce mărime porți?"}]}
 ```
 
 Every frame (other than the audio after an `audio.utterance` header) is checked in this order: a binary frame or more than 4096 bytes of UTF-8

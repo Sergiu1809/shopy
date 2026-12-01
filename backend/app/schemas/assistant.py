@@ -50,6 +50,14 @@ class SessionStart(_Message):
     type: Literal["session.start"]
     v: Version
     access_token: AccessToken
+    resume: bool = False  # D-026: continue the last conversation, if recent
+
+
+class ConversationNew(_Message):
+    """D-026: end this conversation and start an empty one (the New chat button)."""
+
+    type: Literal["conversation.new"]
+    v: Version
 
 
 class TextUtterance(_Message):
@@ -77,7 +85,9 @@ class TurnCancel(_Message):
     turn_id: TurnId
 
 
-ClientMessage = SessionStart | TextUtterance | AudioUtterance | TurnCancel
+ClientMessage = (
+    SessionStart | TextUtterance | AudioUtterance | TurnCancel | ConversationNew
+)
 CLIENT_MESSAGE: TypeAdapter[ClientMessage] = TypeAdapter(
     Annotated[ClientMessage, Field(discriminator="type")]
 )

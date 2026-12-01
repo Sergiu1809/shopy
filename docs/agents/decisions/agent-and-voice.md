@@ -20,14 +20,13 @@
 - **Confirmed:** 2026-11-29
 
 ## D-018 · No memory across sessions
-- **Status:** approved
+- **Status:** superseded-by D-026
 - **Date:** 2026-11-17
 - **Rule:** Each assistant session starts fresh; only order history is available, through a tool.
 - **Why:** inferred — scope and privacy for v1.
 - **Rejected:** Cross-session memory (non-goal).
 - **Evidence:** shopy_brief.md §2, §10.1, §20
 - **Source:** user (project brief §20) · confidence high
-- **Confirmed:** 2026-11-29
 
 ## D-019 · Cost control with a usage ledger and caps
 - **Status:** approved
@@ -48,3 +47,13 @@
 - **Evidence:** shopy_brief.md §7, §20
 - **Source:** user (project brief §20) · confidence high
 - **Confirmed:** 2026-11-29
+
+## D-026 · The last conversation continues after a reconnect
+- **Status:** approved
+- **Date:** 2026-12-01
+- **Rule:** A reconnect with `resume` continues the user's latest conversation if it was active within 24 h: its user and assistant texts are shown again and become the model's history (rebuilt from `messages`), and its cart stays. A "New chat" button starts an empty conversation (and cart). Open proposals, cards and images are not restored.
+- **Why:** closing the app or locking the phone lost the conversation.
+- **Rejected:** a fresh session on every reconnect (D-018).
+- **Evidence:** `backend/app/agent/conversation.py` (`resume_conversation`), `backend/app/api/assistant.py`, `web/src/lib/ws/assistantClient.ts`, C-002
+- **Source:** user (developer request, GH-52) · confidence high
+- **Confirmed:** 2026-12-01

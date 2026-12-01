@@ -12,9 +12,9 @@ Entries live in topic files under `decisions/`; this file is the index.
 ### [Agent and voice](decisions/agent-and-voice.md)
 - D-008 · Voice pipeline is a cascade (STT, LLM, TTS)
 - D-010 · Prices, stock and totals come only from the DB
-- D-018 · No memory across sessions
 - D-019 · Cost control with a usage ledger and caps
 - D-020 · Transcripts only, 90-day retention
+- D-026 · The last conversation continues after a reconnect
 
 ### [Orders and confirmation](decisions/orders-and-confirmation.md)
 - D-011 · Order confirmation is a server-side state machine
