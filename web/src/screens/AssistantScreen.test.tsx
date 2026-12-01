@@ -80,7 +80,7 @@ describe('assistant screen', () => {
 
     const card = screen.getByRole('article', { name: 'Hanorac Nike' })
     expect(card.textContent).toContain('Nike')
-    expect(card.textContent).toContain('From 249,99 lei')
+    expect(card.textContent).toContain('From 249.99 RON')
     expect(card.textContent).toContain('★ 4,30 · 12 reviews')
     expect(card.textContent).toContain('In stock')
     expect(screen.queryByRole('button', { name: /add to cart/i })).toBeNull()
