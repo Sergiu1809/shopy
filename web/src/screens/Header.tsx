@@ -106,7 +106,7 @@ export function Header({ navigate, onNewChat, newChatDisabled, cart }: Props) {
           aria-haspopup="true"
           aria-expanded={open}
           aria-controls={panelId}
-          onClick={() => (open ? close() : setOpen(true))}
+          onClick={() => (open ? close() : (setThemeState(getTheme()), setOpen(true)))}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <path d="M4 7h16M4 12h16M4 17h16" />
@@ -194,17 +194,5 @@ export function Header({ navigate, onNewChat, newChatDisabled, cart }: Props) {
         </div>
       </div>
     </header>
-  )
-}
-
-/** Inner pages (GH-58): an iOS back chevron with the previous page's name, above the large title. */
-export function BackButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button type="button" className="back-btn" onClick={onClick}>
-      <svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M10 2 2 10l8 8" />
-      </svg>
-      {label}
-    </button>
   )
 }

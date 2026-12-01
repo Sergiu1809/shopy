@@ -7,12 +7,10 @@
                    background: var(--color-accent-fill); color: var(--color-on-accent); font-size: var(--text-xs); line-height: 18px; }
 .overlay { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .4); display: flex; align-items: flex-end;
            justify-content: center; }
-.drawer, .sheet { width: 100%; max-height: 90vh; overflow-y: auto; background: var(--color-grouped-cell); color: var(--color-text);
+.sheet { width: 100%; max-height: 90vh; overflow-y: auto; background: var(--color-grouped-cell); color: var(--color-text);
                   border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--shadow-2);
                   padding: var(--space-2) var(--space-4) var(--space-4) var(--space-6); display: grid; gap: var(--space-4); }
-.sheet { background: var(--color-surface); } /* the confirm sheet keeps step 1's surface */
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.drawer::before { content: ""; justify-self: center; width: 36px; height: 5px; border-radius: var(--radius-full); background: var(--color-fill); }
 .sheet-title { font-size: var(--text-lg); font-weight: 700; letter-spacing: var(--tracking-tight); margin: 0; }
 .close-btn { min-width: 44px; min-height: 44px; border: 0; background: var(--color-fill); transition: transform var(--duration-fast) var(--ease); font-size: var(--text-lg);
              border-radius: var(--radius-full); }
@@ -35,15 +33,13 @@
 .secondary-btn:active, .close-btn:active { transform: scale(.97); }
 .secondary-btn:disabled { opacity: .5; cursor: not-allowed; }
 .link-btn { min-height: 44px; border: 0; background: transparent; color: var(--color-accent-text); font-weight: 600; padding: 0; }
-.drawer .alert { border: 0; border-radius: var(--radius-lg); background: var(--color-grouped-bg); }
-.drawer .sheet-title:focus:not(:focus-visible), .drawer .sheet-title[tabindex="-1"]:focus { outline: none; }
 .alert.info { border-color: var(--color-accent-text); flex-direction: column; }
 .alert.warning { border-color: var(--color-warning); flex-direction: column; }
 
 @media (min-width: 768px) {
-  .overlay:has(.drawer) { justify-content: flex-end; align-items: stretch; }
-  .drawer { width: 400px; max-height: none; height: 100vh; border-radius: 0; align-content: start; padding-top: var(--space-4); }
-  .drawer::before { display: none; }
   .overlay:has(.sheet) { align-items: center; }
   .sheet { width: 480px; border-radius: var(--radius-lg); }
 }
+/* GH-59: the confirm sheet shares the Sheet component's handle. */
+.sheet::before { content: ""; justify-self: center; width: 36px; height: 5px; border-radius: var(--radius-full); background: var(--color-fill); }
+@media (min-width: 768px) { .sheet::before { display: none; } }

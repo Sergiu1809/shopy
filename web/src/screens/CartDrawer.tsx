@@ -1,7 +1,8 @@
 // The cart drawer (DS-shopy-assistant-cart), read-only (GH-40 A6): lines, quantities and the
 // server's totals. Quantity controls, Remove and Undo wait for the cart REST routes.
 // Server strings render as React text (PATTERN-009).
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { Sheet } from '../components/Sheet.tsx'
+import { Banner } from '../components/ui.tsx'
 import { formatPrice } from '../lib/format.ts'
 import type { Cart } from '../lib/ws/protocol.ts'
 import './CartDrawer.css'
@@ -19,34 +20,12 @@ export function itemCount(cart: Cart | null): number {
 }
 
 export function CartDrawer({ cart, onClose, hasPasskey = null, navigate }: CartDrawerProps) {
-  const titleRef = useRef<HTMLHeadingElement>(null)
-  useEffect(() => titleRef.current?.focus(), [])
   const count = itemCount(cart)
   const empty = cart === null || cart.lines.length === 0
   const title = empty ? 'Cart' : `Cart · ${count} ${count === 1 ? 'item' : 'items'}`
 
-  function onKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape') onClose()
-  }
-
   return (
-    <div className="overlay" onClick={onClose}>
-      <div
-        className="drawer"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cart-title"
-        onKeyDown={onKeyDown}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="sheet-head">
-          <h2 id="cart-title" className="sheet-title" tabIndex={-1} ref={titleRef}>
-            {title}
-          </h2>
-          <button type="button" className="close-btn" aria-label="Close cart" onClick={onClose}>
-            ×
-          </button>
-        </div>
+    <Sheet title={title} onClose={onClose} closeLabel="Close cart" className="drawer">
         {empty || cart === null ? (
           <div className="empty">
             <p className="empty-title">Your cart is empty.</p>
@@ -77,19 +56,18 @@ export function CartDrawer({ cart, onClose, hasPasskey = null, navigate }: CartD
               <dd className="total">{formatPrice(cart.total_minor)}</dd>
             </dl>
             {hasPasskey === false && (
-              <div className="alert info">
+              <Banner>
                 <p>
                   <strong>Set up Face ID to place orders</strong> Every order is confirmed with Face ID.
                 </p>
                 <button type="button" className="link-btn" onClick={() => navigate?.('/onboarding')}>
                   Set up Face ID
                 </button>
-              </div>
+              </Banner>
             )}
             <p className="muted hint-line">Ask the assistant to place the order.</p>
           </>
         )}
-      </div>
-    </div>
+    </Sheet>
   )
 }

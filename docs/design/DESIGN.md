@@ -133,7 +133,7 @@ in `web/index.html`). Source: `web/src/styles/tokens.css`.
 - **PWA:** `viewport-fit=cover`, `theme-color` per scheme, `apple-mobile-web-app-capable`,
   apple-touch-icon, manifest `display: standalone` with matching `background_color`.
 
-### Step-2 design (GH-58, same spec)
+### Step-2 design (GH-58, same spec; inner pages superseded by step 3)
 - **Inner pages** (Settings, Orders, Order detail): a back chevron with the previous page's name
   (Assistant, Orders), 44 px, replaces the breadcrumbs; then a 34 px bold large title (no collapse
   on scroll: not worth a scroll listener per page).
@@ -154,6 +154,40 @@ in `web/index.html`). Source: `web/src/styles/tokens.css`.
   dividers, tabular amounts; the confirmation sheet keeps `--color-surface` and only inherits the
   shared button style.
 - Screenshots (390 px, light and dark): docs/agents/tasks/GH-56/screenshots/.
+
+### Step-3 design (GH-59, developer spec 2026-12-01; replaces step 2's grouped-list look)
+- **Reference:** the home screen and the cart sheet. Plain page (`--color-bg`), 34 px bold title,
+  soft rounded cards, pills and round icon buttons; no back link (the sticky header's menu is the
+  way out), no uppercase section labels, footnote captions, circled "+" rows or hairline-divided
+  grouped lists. Step 2's back chevron, grouped page colour and inset-bar alerts are gone.
+- **Shared components** (`web/src/components/`): `Sheet` (drag handle, title, 44 px round close;
+  closes with X, Escape, a tap outside or a swipe down of more than 80 px on the handle/title; focus
+  moves in, Tab is trapped, focus returns to the opener; portalled to `<body>` so a sheet can open a
+  second sheet; bottom padding includes `env(safe-area-inset-bottom)`; lifts by `--keyboard-inset`
+  so inputs stay above the iOS keyboard; 480 px centred dialog from 768 px, the cart keeps its
+  400 px right drawer), `Card` (20 px radius, `--color-surface-2`, tappable = .98 press), `Tag`
+  (tinted status / Default / Primary pill with a dot), `Pill` (primary fill, soft fill with accent
+  text, danger), `IconButton` (44 px round), `Chip` (removable), `Banner` (soft 12 % tint of the
+  status colour with an icon), plus a segmented control and an iOS switch. Icons: `icons.tsx`.
+- **New token** `--color-sheet-card`: light #f5f5f7, dark #2c2c2e — a card inside a sheet (the dark
+  sheet is #1c1c1e, so `--color-surface-2` would vanish there). Accent text on it in dark is 3.8:1,
+  so text-only pills inside sheet cards use `--color-text`.
+- **Orders:** one card per order (number and date left, total and status pill right, 12 px gap);
+  a tap opens `/orders/:id`, which is the list with the order sheet open (items, totals, address,
+  card). A cancellable order (PLACED) shows a blue Banner: say „Anulează comanda #id” to the
+  assistant — no cancel button (D-017, GH-38). Empty state: round icon, title, text, primary pill.
+- **Settings:** four tappable cards (icon in an accent-soft circle, title, one-line summary from the
+  loaded data, chevron): Addresses, Cards, Preferences, Security; each opens a sheet. Addresses:
+  cards with a Default tag and a round edit button, "Add address" pill → form in a second sheet.
+  Cards: card rows with a Primary tag, a "Make primary" small pill and a round remove button →
+  confirmation sheet; "Add card" pill → Stripe form in a second sheet. Preferences: chips, one
+  inline add row per kind (select + input + round plus, or input + round plus), a sticky Save pill.
+  Security: passkey cards with the Face ID icon, dates in small muted text, the only-passkey
+  warning Banner; removal always goes through a confirmation sheet. Below the cards: Appearance
+  (System/Light/Dark segmented, `lib/theme.ts`) and a Voice replies switch (`lib/voiceReplies.ts`,
+  `shopy.voiceReplies` in localStorage, shared with the composer's toggle).
+- Screenshots (390 px, light and dark): docs/agents/tasks/GH-56/screenshots/ (settings-*.png for
+  each sheet).
 
 ### Color
 | Token | Light | Dark | Use |

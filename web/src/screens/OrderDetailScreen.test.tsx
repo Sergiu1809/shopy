@@ -23,7 +23,7 @@ const order = (over: Partial<OrderDetail> = {}): OrderDetail => ({
 })
 
 const renderWith = (getOrder: Api['getOrder'], navigate = vi.fn()) =>
-  render(<OrderDetailScreen api={{ getOrder } as unknown as Api} orderId={42} navigate={navigate} />)
+  render(<OrderDetailScreen api={{ getOrder, listOrders: async () => [] } as unknown as Api} orderId={42} navigate={navigate} />)
 
 describe('order detail', () => {
   test('placed: items, totals, address, card, voice cancel hint, no cancel button', async () => {

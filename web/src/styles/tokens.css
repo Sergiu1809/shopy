@@ -10,6 +10,7 @@
   --color-accent: #007aff; --color-accent-fill: #0066cc; --color-accent-text: #0066cc;
   --color-on-accent: #ffffff; --color-accent-soft: #e5f1ff;
   --color-grouped-bg: #f5f5f7; --color-grouped-cell: #ffffff; /* GH-58 inner pages: iOS grouped page and its cells */
+  --color-sheet-card: #f5f5f7; /* GH-59: a card inside a sheet */
   --color-success: #1a7f37; --color-warning: #b64400; --color-danger: #d70015; --color-focus: #007aff;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif;
   --text-xs: 12px; --text-sm: 14px; --text-md: 17px; --text-lg: 21px; --text-xl: 28px; --text-2xl: 34px;
@@ -28,7 +29,7 @@
   --color-hairline: rgb(255 255 255 / .12); --color-border: rgb(255 255 255 / .12); --color-fill: rgb(255 255 255 / .1);
   --color-accent: #0a84ff; --color-accent-fill: #0071e3; --color-accent-text: #0a84ff;
   --color-on-accent: #ffffff; --color-accent-soft: #0a2a4d;
-  --color-grouped-bg: #000000; --color-grouped-cell: #1c1c1e;
+  --color-grouped-bg: #000000; --color-grouped-cell: #1c1c1e; --color-sheet-card: #2c2c2e;
   --color-success: #30d158; --color-warning: #ff9f0a; --color-danger: #ff453a; --color-focus: #0a84ff;
   --shadow-1: 0 1px 3px rgb(0 0 0 / .6); --shadow-2: 0 -8px 32px rgb(0 0 0 / .6);
   --shadow-pop: 0 12px 40px rgb(0 0 0 / .6);
@@ -42,7 +43,7 @@
   --color-hairline: rgb(255 255 255 / .12); --color-border: rgb(255 255 255 / .12); --color-fill: rgb(255 255 255 / .1);
   --color-accent: #0a84ff; --color-accent-fill: #0071e3; --color-accent-text: #0a84ff;
   --color-on-accent: #ffffff; --color-accent-soft: #0a2a4d;
-  --color-grouped-bg: #000000; --color-grouped-cell: #1c1c1e;
+  --color-grouped-bg: #000000; --color-grouped-cell: #1c1c1e; --color-sheet-card: #2c2c2e;
   --color-success: #30d158; --color-warning: #ff9f0a; --color-danger: #ff453a; --color-focus: #0a84ff;
   --shadow-1: 0 1px 3px rgb(0 0 0 / .6); --shadow-2: 0 -8px 32px rgb(0 0 0 / .6);
   --shadow-pop: 0 12px 40px rgb(0 0 0 / .6);

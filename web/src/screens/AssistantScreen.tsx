@@ -6,6 +6,8 @@ import type { Api } from '../lib/api.ts'
 import { API_URL } from '../lib/config.ts'
 import { initialState, reduce } from '../lib/assistant/reducer.ts'
 import { inStock, priceLabel, ratingLabel } from '../lib/format.ts'
+import { useKeyboardInset } from '../lib/keyboardInset.ts'
+import { getVoiceReplies, setVoiceReplies } from '../lib/voiceReplies.ts'
 import { createAudioPlayer, type AudioPlayer } from '../lib/voice/player.ts'
 import { startRecording, voiceSupported, type Recorder } from '../lib/voice/recorder.ts'
 import type { StripeClient } from '../lib/stripe.ts'
@@ -93,27 +95,6 @@ const SpeakerOffIcon = () => (
   </svg>
 )
 
-// iOS: the visual viewport shrinks when the keyboard opens; lift the composer by that much.
-function useKeyboardInset() {
-  useEffect(() => {
-    const vv = window.visualViewport
-    if (!vv) return
-    const root = document.documentElement
-    const update = () => {
-      const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
-      root.style.setProperty('--keyboard-inset', `${Math.round(inset)}px`)
-    }
-    update()
-    vv.addEventListener('resize', update)
-    vv.addEventListener('scroll', update)
-    return () => {
-      vv.removeEventListener('resize', update)
-      vv.removeEventListener('scroll', update)
-      root.style.removeProperty('--keyboard-inset')
-    }
-  }, [])
-}
-
 export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
   const [state, dispatch] = useReducer(reduce, initialState)
   const [text, setText] = useState('')
@@ -148,7 +129,7 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
   const client = useRef<AssistantClient | null>(null)
   // GH-53: voice. Only where the browser can record and play (never in jsdom).
   const [voice] = useState(voiceSupported)
-  const [speakReplies, setSpeakReplies] = useState(true)
+  const [speakReplies, setSpeakReplies] = useState(getVoiceReplies)
   const [listening, setListening] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const audioCtx = useRef<AudioContext | null>(null)
@@ -287,6 +268,7 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
 
   function toggleSpeak() {
     if (speakReplies) player.current?.flush()
+    setVoiceReplies(!speakReplies)
     setSpeakReplies(!speakReplies)
   }
 
