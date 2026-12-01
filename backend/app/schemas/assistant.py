@@ -122,10 +122,18 @@ def text_delta(turn_id: str, text: str) -> dict[str, Any]:
     return event("agent.text.delta", turn_id, text=text)
 
 
-def audio_chunk(turn_id: str, seq: int, mime_type: str, audio: str) -> dict[str, Any]:
-    """GH-52: one spoken sentence, base64, in `seq` order."""
+def audio_chunk(
+    turn_id: str, seq: int, mime_type: str, audio: str, text: str
+) -> dict[str, Any]:
+    """GH-52: one spoken sentence, base64, in `seq` order; `text` is the sentence as
+    shown on screen (before normalization), so the client can reveal it as it plays."""
     return event(
-        "agent.audio.chunk", turn_id, seq=seq, mime_type=mime_type, audio=audio
+        "agent.audio.chunk",
+        turn_id,
+        seq=seq,
+        mime_type=mime_type,
+        audio=audio,
+        text=text,
     )
 
 

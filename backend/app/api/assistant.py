@@ -95,10 +95,10 @@ from app.usage.ledger import ConfigError
 from app.voice.stt import OpenAISttProvider, SttProvider, metered_transcribe
 from app.voice.tts import (
     TtsProvider,
+    display_sentences,
     metered_synthesize,
     normalize,
     provider_from_env,
-    sentences,
 )
 
 logger = logging.getLogger("app.assistant")
@@ -595,7 +595,7 @@ class _Connection:
             return
         assert self.user_id is not None
         try:
-            for seq, sentence in enumerate(sentences(text)):
+            for seq, (shown, sentence) in enumerate(display_sentences(text)):
                 audio = await metered_synthesize(
                     self.runtime.sessionmaker,
                     provider=tts,
@@ -613,7 +613,9 @@ class _Connection:
                         turn.turn_id,
                     )
                 encoded = base64.b64encode(audio).decode()
-                await self._send(audio_chunk(turn.turn_id, seq, tts.mime_type, encoded))
+                await self._send(
+                    audio_chunk(turn.turn_id, seq, tts.mime_type, encoded, shown)
+                )
         except Exception as exc:
             logger.error("tts failed turn_id=%s: %s", turn.turn_id, type(exc).__name__)
 

@@ -128,6 +128,21 @@ def sentences(text: str) -> list[str]:
     return [s for s in re.split(r"(?<=[.!?…])\s+", _expand(text.strip())) if s]
 
 
+def display_sentences(text: str) -> list[tuple[str, str]]:
+    """(as shown, as spoken) per sentence, with the same boundaries as `sentences`:
+    a piece ending in an abbreviation ("str.") joins the next one."""
+    out: list[str] = []
+    carry = ""
+    for piece in re.split(r"(?<=[.!?…])\s+", text.strip()):
+        carry = f"{carry} {piece}" if carry else piece
+        if re.search(r"[.!?…]$", _expand(carry)):
+            out.append(carry)
+            carry = ""
+    if carry:
+        out.append(carry)
+    return [(s, _expand(s)) for s in out if s]
+
+
 _UNITS = [
     "zero", "unu", "doi", "trei", "patru", "cinci", "șase", "șapte", "opt", "nouă",
     "zece", "unsprezece", "doisprezece", "treisprezece", "paisprezece",
