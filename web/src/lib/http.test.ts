@@ -40,4 +40,18 @@ describe('apiFetch', () => {
     const err = await apiFetch('/x', {}, failing).catch((e: unknown) => e)
     expect(err).toMatchObject({ status: 0, code: 'network' })
   })
+
+  test('keeps changes from the envelope (proposal_invalidated)', async () => {
+    const changes = [{ variant_id: 31, name: 'Hanorac', field: 'price', was: 24999, now: 26999 }]
+    const error = await apiFetch('/x', {}, respond(409, { error: { code: 'proposal_invalidated', message: 'm', changes } })).catch(
+      (e: unknown) => e,
+    )
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).changes).toEqual(changes)
+  })
+
+  test('changes is undefined when the envelope has none', async () => {
+    const error = await apiFetch('/x', {}, respond(404, { error: { code: 'not_found', message: 'm' } })).catch((e: unknown) => e)
+    expect((error as ApiError).changes).toBeUndefined()
+  })
 })

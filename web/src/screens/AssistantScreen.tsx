@@ -1,12 +1,22 @@
-// The assistant (DS-shopy-assistant, GH-8), text input only (P3c). Mic, settings, cart and
-// Add to cart arrive with P4/P5. Everything from the server renders as React text (PATTERN-009).
+// The assistant (DS-shopy-assistant, GH-8), text input only (P3c). GH-40: Cart, Orders and Settings
+// nav buttons, the read-only cart drawer and the confirmation sheet. Mic and Add to cart arrive with P5. Everything from the server renders as React text (PATTERN-009).
 import { useEffect, useReducer, useRef, useState, type FormEvent } from 'react'
+import type { Api } from '../lib/api.ts'
 import { initialState, reduce } from '../lib/assistant/reducer.ts'
 import { inStock, priceLabel, ratingLabel } from '../lib/format.ts'
+import type { StripeClient } from '../lib/stripe.ts'
 import type { AssistantClient, ClientEvent } from '../lib/ws/assistantClient.ts'
 import { MAX_UTTERANCE_CHARS, type ProductCard } from '../lib/ws/protocol.ts'
+import { CartDrawer, itemCount } from './CartDrawer.tsx'
+import { ConfirmSheet } from './ConfirmSheet.tsx'
 
-type Props = { connect: (onEvent: (event: ClientEvent) => void) => AssistantClient }
+type Props = {
+  connect: (onEvent: (event: ClientEvent) => void) => AssistantClient
+  // GH-40 Step 0: passed by App for the cart drawer, confirm sheet and nav (W2 uses them).
+  api?: Api
+  stripe?: StripeClient
+  navigate?: (path: string, replace?: boolean) => void
+}
 
 function Card({ product }: { product: ProductCard }) {
   const available = inStock(product.variants)
@@ -27,9 +37,24 @@ function Card({ product }: { product: ProductCard }) {
   )
 }
 
-export function AssistantScreen({ connect }: Props) {
+export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
   const [state, dispatch] = useReducer(reduce, initialState)
   const [text, setText] = useState('')
+  const [cartOpen, setCartOpen] = useState(false)
+  // Without a passkey the sheet shows "blocked at checkout" (A3); null while unknown.
+  const [hasPasskey, setHasPasskey] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    if (!api) return
+    let live = true
+    api.listPasskeys().then(
+      (keys) => live && setHasPasskey(keys.length > 0),
+      () => live && setHasPasskey(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [api])
   const client = useRef<AssistantClient | null>(null)
 
   useEffect(() => {
@@ -54,11 +79,31 @@ export function AssistantScreen({ connect }: Props) {
   }
 
   const names = new Map(state.products.map((p) => [p.id, p.name]))
+  const count = itemCount(state.cart)
+  const cartLabel = `Cart, ${count} ${count === 1 ? 'item' : 'items'}`
 
   return (
     <div className="shell">
       <nav className="nav" aria-label="Main">
         <span className="wordmark">Shopy</span>
+        {navigate && (
+          <div className="nav-actions">
+            <button type="button" className="icon-btn" aria-label={cartLabel} onClick={() => setCartOpen(true)}>
+              Cart
+              {count > 0 && (
+                <span className="count" aria-hidden="true">
+                  {count}
+                </span>
+              )}
+            </button>
+            <button type="button" className="icon-btn" onClick={() => navigate('/orders')}>
+              Orders
+            </button>
+            <button type="button" className="icon-btn" onClick={() => navigate('/settings')}>
+              Settings
+            </button>
+          </div>
+        )}
       </nav>
       <main className="assistant">
         <div className="hero">
@@ -158,6 +203,21 @@ export function AssistantScreen({ connect }: Props) {
           </button>
         </form>
       </div>
+
+      {cartOpen && (
+        <CartDrawer cart={state.cart} onClose={() => setCartOpen(false)} hasPasskey={hasPasskey} navigate={navigate} />
+      )}
+      {state.proposal && api && (
+        <ConfirmSheet
+          key={state.proposal.proposal.id}
+          state={state.proposal}
+          dispatch={dispatch}
+          api={api}
+          stripe={stripe}
+          navigate={navigate}
+          hasPasskey={hasPasskey}
+        />
+      )}
     </div>
   )
 }

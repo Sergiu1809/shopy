@@ -5,7 +5,7 @@ parent:
 covers: []
 delivered_in:
 title: "P4e: Placing, payment, email and order status"
-status: in-review
+status: done
 lane: fast
 branch: feat/orders-payment-GH-37
 pr: https://github.com/Sergiu1809/shopy/pull/47
