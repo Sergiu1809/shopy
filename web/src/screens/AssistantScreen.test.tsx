@@ -201,3 +201,28 @@ describe('assistant screen: cart, orders, settings and the confirmation sheet (G
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
+
+describe('resumed conversation (D-026)', () => {
+  test('renders restored messages; New chat clears them and sends conversation.new', async () => {
+    renderScreen()
+    const ws = FakeWebSocket.last()
+    ws.open()
+    await flush()
+    act(() =>
+      ws.receive({
+        type: 'conversation.history',
+        v: 1,
+        messages: [
+          { role: 'user', text: 'Vreau un hanorac' },
+          { role: 'assistant', text: 'Ce mărime porți?' },
+        ],
+      }),
+    )
+    expect(screen.getByText('Vreau un hanorac')).toBeDefined()
+    expect(screen.getByText('Ce mărime porți?')).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    expect(ws.sent.at(-1)).toEqual({ type: 'conversation.new', v: 1 })
+    expect(screen.queryByText('Vreau un hanorac')).toBeNull()
+  })
+})
