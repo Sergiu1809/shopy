@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import type { Api } from '../lib/api.ts'
 import { createAssistantClient, type ClientEvent } from '../lib/ws/assistantClient.ts'
 import { FakeWebSocket } from '../test/fakeWebSocket.ts'
 import { AssistantScreen } from './AssistantScreen.tsx'
@@ -126,5 +127,68 @@ describe('assistant screen', () => {
     fireEvent.change(input, { target: { value: 'salut' } })
     fireEvent.submit(input.form!)
     expect(FakeWebSocket.instances).toHaveLength(1)
+  })
+})
+
+describe('assistant screen: cart, orders, settings and the confirmation sheet (GH-40)', () => {
+  function renderWithNav(navigate = vi.fn()) {
+    const connect = (onEvent: (e: ClientEvent) => void) =>
+      createAssistantClient({
+        url: 'ws://api/ws/assistant',
+        getToken: async () => 'tok',
+        refreshToken: async () => 'tok',
+        WebSocketImpl: FakeWebSocket as unknown as typeof WebSocket,
+        onEvent,
+        newId: () => TURN,
+      })
+    const api = { listPasskeys: vi.fn(async () => [{ id: 1 }]) } as unknown as Api
+    render(<AssistantScreen connect={connect} api={api} navigate={navigate} />)
+    return navigate
+  }
+
+  test('nav buttons: Cart with count opens the drawer; Orders and Settings navigate', async () => {
+    const navigate = renderWithNav()
+    fireEvent.click(screen.getByRole('button', { name: 'Orders' }))
+    expect(navigate).toHaveBeenCalledWith('/orders')
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    expect(navigate).toHaveBeenCalledWith('/settings')
+    const ws = await sendText('vreau detergent')
+    server(ws, {
+      type: 'ui.cart_updated',
+      cart: {
+        lines: [
+          { variant_id: 1, product_id: 1, name: 'Detergent', brand: 'Ariel', attributes: {}, quantity: 2, unit_price_minor: 100, line_total_minor: 200 },
+        ],
+        subtotal_minor: 200,
+        shipping_minor: 0,
+        total_minor: 200,
+      },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Cart, 2 items' }))
+    expect(screen.getByRole('dialog', { name: 'Cart · 2 items' })).toBeDefined()
+  })
+
+  test('proposal.created opens the confirmation sheet; Cancel closes it', async () => {
+    renderWithNav()
+    const ws = await sendText('da')
+    server(ws, {
+      type: 'proposal.created',
+      proposal: {
+        id: 7,
+        status: 'PROPOSED',
+        lines: [],
+        subtotal_minor: 0,
+        shipping_minor: 0,
+        total_minor: 0,
+        address: null,
+        payment_method: null,
+        summary_text: 'Confirmi comanda?',
+        expires_at: new Date(Date.now() + 300_000).toISOString(),
+      },
+    })
+    await flush()
+    expect(screen.getByRole('dialog', { name: 'Confirm your order' })).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
