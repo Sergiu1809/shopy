@@ -1,5 +1,6 @@
 // The assistant socket client (A3): connects lazily on the first send, starts the session,
-// then sends utterances. A close ends the session; the next send opens a new one (D-018).
+// then sends utterances. With `resume`, session.start asks for the last conversation and
+// `conversation.history` comes back; `newChat` sends conversation.new (D-026).
 // A 4401 close refreshes the token once and resends the running turn. No reconnect loop.
 import { MAX_UTTERANCE_CHARS, PROTOCOL_VERSION, parseServerEvent, type ServerEvent } from './protocol.ts'
 
@@ -13,6 +14,10 @@ export type AssistantClient = {
   /** GH-53: an audio.utterance header, then the audio as one binary frame. */
   sendAudio(audio: ArrayBuffer, mimeType: string, durationMs: number, speak: boolean): string
   cancel(turnId: string): void
+  /** D-026: open the socket now (to receive conversation.history). */
+  open(): void
+  /** D-026: end this conversation and start an empty one. */
+  newChat(): void
   close(): void
 }
 
@@ -23,6 +28,8 @@ export type AssistantClientOptions = {
   onEvent: (event: ClientEvent) => void
   WebSocketImpl?: typeof WebSocket
   newId?: () => string
+  /** D-026: continue the user's last conversation. */
+  resume?: boolean
 }
 
 function uuid(): string {
@@ -52,7 +59,12 @@ export function createAssistantClient(options: AssistantClientOptions): Assistan
       tokenSource().then(
         (accessToken) => {
           if (socket !== ws) return
-          ws.send(JSON.stringify({ type: 'session.start', v: PROTOCOL_VERSION, access_token: accessToken }))
+          ws.send(JSON.stringify({
+              type: 'session.start',
+              v: PROTOCOL_VERSION,
+              access_token: accessToken,
+              ...(options.resume ? { resume: true } : {}),
+            }),)
           ready = true
           const frames = queue
           queue = []
@@ -130,6 +142,19 @@ export function createAssistantClient(options: AssistantClientOptions): Assistan
     },
     cancel(turnId) {
       if (socket && ready) socket.send(JSON.stringify({ type: 'turn.cancel', v: PROTOCOL_VERSION, turn_id: turnId }))
+    },
+    open() {
+      closedByUs = false
+      if (!socket) open(options.getToken)
+    },
+    newChat() {
+      const frame = JSON.stringify({ type: 'conversation.new', v: PROTOCOL_VERSION })
+      closedByUs = false
+      if (socket && ready) socket.send(frame)
+      else {
+        queue.push(frame)
+        if (!socket) open(options.getToken)
+      }
     },
     close() {
       closedByUs = true

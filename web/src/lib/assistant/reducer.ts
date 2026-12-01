@@ -66,6 +66,8 @@ export type AssistantAction =
   | { type: 'proposal.failed'; proposalId: number; code: string; changes?: ProposalChange[] }
   /** Sheet Cancel: closed locally, the proposal expires server-side (A7). */
   | { type: 'proposal.dismissed' }
+  /** D-026: New chat; the screen starts empty. */
+  | { type: 'new_chat' }
 
 export const initialState: AssistantState = {
   status: 'idle',
@@ -139,6 +141,8 @@ function proposalAction(state: AssistantState, action: Exclude<AssistantAction, 
       return withProposal(state, action.proposalId, { phase: 'awaiting_biometric', error: action.code })
     case 'proposal.dismissed':
       return { ...state, proposal: null }
+    case 'new_chat':
+      return initialState
   }
 }
 
@@ -158,6 +162,12 @@ export function reduce(state: AssistantState, action: AssistantAction): Assistan
   if (event.type === 'order.placed') return orderEvent(state, event.order_id, 'placed')
   if (event.type === 'order.payment_failed') return orderEvent(state, event.order_id, 'payment_failed')
   if (event.type === 'order.cancelled') return orderEvent(state, event.order_id, 'cancelled')
+  if (event.type === 'conversation.history') {
+    // D-026: only into an empty screen (a later reconnect sends it again).
+    if (state.messages.length > 0) return state
+    const messages = event.messages.map((m, i): Message => ({ id: `history-${i}`, role: m.role, text: m.text }))
+    return { ...state, messages }
+  }
   if (event.type === 'error' && event.turn_id === undefined) {
     return { ...state, status: 'idle', turnId: null, alert: ALERTS.generic }
   }

@@ -127,6 +127,7 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
       dispatch({ type: 'event', event })
     })
     client.current = c
+    c.open()
     return () => {
       c.close()
       client.current = null
@@ -238,6 +239,18 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
     <div className="shell">
       <nav className="nav" aria-label="Main">
         <span className="wordmark">Shopy</span>
+        <button
+          type="button"
+          className="icon-btn"
+          disabled={thinking}
+          onClick={() => {
+            player.current?.flush()
+            dispatch({ type: 'new_chat' })
+            client.current?.newChat()
+          }}
+        >
+          New chat
+        </button>
         {navigate && (
           <div className="nav-actions">
             <button type="button" className="icon-btn" aria-label={cartLabel} onClick={() => setCartOpen(true)}>

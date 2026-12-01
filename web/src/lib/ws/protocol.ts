@@ -73,6 +73,7 @@ export type ServerEvent =
   | (Base & { type: 'proposal.expired'; turn_id: string; proposal_id: number })
   | (Base & { type: 'order.placed'; order_id: number; status: string; total_minor: number; turn_id?: undefined })
   | (Base & { type: 'order.payment_failed'; order_id: number; turn_id?: undefined })
+  | (Base & { type: 'conversation.history'; messages: { role: 'user' | 'assistant'; text: string }[]; turn_id?: undefined })
   | (Base & { type: 'order.cancelled'; order_id: number; status: string; total_minor: number; turn_id?: undefined })
 
 const KNOWN = new Set<string>([
@@ -94,6 +95,7 @@ const KNOWN = new Set<string>([
   'order.placed',
   'order.payment_failed',
   'order.cancelled',
+  'conversation.history',
 ])
 
 /** The event, or null for bad JSON, another version or an unknown type (ignored). */
