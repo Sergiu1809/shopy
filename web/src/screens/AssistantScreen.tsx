@@ -1,12 +1,20 @@
 // The assistant (DS-shopy-assistant, GH-8), text input only (P3c). Mic, settings, cart and
 // Add to cart arrive with P4/P5. Everything from the server renders as React text (PATTERN-009).
 import { useEffect, useReducer, useRef, useState, type FormEvent } from 'react'
+import type { Api } from '../lib/api.ts'
 import { initialState, reduce } from '../lib/assistant/reducer.ts'
 import { inStock, priceLabel, ratingLabel } from '../lib/format.ts'
+import type { StripeClient } from '../lib/stripe.ts'
 import type { AssistantClient, ClientEvent } from '../lib/ws/assistantClient.ts'
 import { MAX_UTTERANCE_CHARS, type ProductCard } from '../lib/ws/protocol.ts'
 
-type Props = { connect: (onEvent: (event: ClientEvent) => void) => AssistantClient }
+type Props = {
+  connect: (onEvent: (event: ClientEvent) => void) => AssistantClient
+  // GH-40 Step 0: passed by App for the cart drawer, confirm sheet and nav (W2 uses them).
+  api?: Api
+  stripe?: StripeClient
+  navigate?: (path: string, replace?: boolean) => void
+}
 
 function Card({ product }: { product: ProductCard }) {
   const available = inStock(product.variants)

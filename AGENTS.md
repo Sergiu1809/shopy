@@ -97,6 +97,7 @@ docker compose up --build                           # after backend changes: the
 cd backend && uv sync && uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run pytest   # DB tests need Docker (testcontainers)
 cd backend && DATABASE_URL=… uv run alembic revision --autogenerate -m "<what>"   # then review the revision by hand
 cd web && npm ci && npm run lint && npm run typecheck && npx vitest run   # lint = oxlint
+# web reads VITE_STRIPE_PUBLISHABLE_KEY (compose passes STRIPE_PUBLISHABLE_KEY from .env); unset or change-me → cards unavailable in Settings
 python3 docs/agents/tools/ledger-lint.py            # --fix rebuilds indexes, --next D
 uvx pre-commit install                              # once per clone: gitleaks on every commit
 uvx pre-commit run --all-files                      # gitleaks over the working tree

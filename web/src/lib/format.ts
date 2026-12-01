@@ -1,10 +1,10 @@
-// Display rules for product cards (A5): prices in lei (ro-RO), rating as sent, stock as text.
+// Display rules for product cards (A5): prices in RON (en-US digits, GH-40), rating as sent, stock as text.
 export type PricedVariant = { price_minor: number; stock: number }
 
-const lei = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true })
+const ron = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export function formatPrice(minor: number): string {
-  return `${lei.format(minor / 100)} lei`
+  return `${ron.format(minor / 100)} RON`
 }
 
 export function priceLabel(variants: readonly PricedVariant[]): string {
