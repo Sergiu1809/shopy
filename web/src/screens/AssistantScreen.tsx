@@ -22,14 +22,32 @@ type Props = {
   navigate?: (path: string, replace?: boolean) => void
 }
 
-function Card({ product }: { product: ProductCard }) {
+type Zoom = { src: string; alt: string } | null
+
+function Card({ product, api, onZoom }: { product: ProductCard; api?: Api; onZoom: (z: Zoom) => void }) {
   const available = inStock(product.variants)
   const nameId = `product-${product.id}-name`
+  const [image, setImage] = useState<{ id: number; alt_text: string | null } | null>(null)
+  useEffect(() => {
+    let live = true
+    api?.getProductImages?.(product.id).then(
+      (r) => { if (live && r.images.length > 0) setImage(r.images[0]) },
+      () => {},
+    )
+    return () => { live = false }
+  }, [api, product.id])
+  const src = image ? `${API_URL}/images/${image.id}` : null
   return (
     <article className="card" aria-labelledby={nameId}>
-      <div className="img" aria-hidden="true">
-        Product image
-      </div>
+      {src && image ? (
+        <button type="button" className="img img-button" onClick={() => onZoom({ src, alt: image.alt_text ?? product.name })} aria-label={`Enlarge photo of ${product.name}`}>
+          <img src={src} alt={image.alt_text ?? product.name} lang="ro" />
+        </button>
+      ) : (
+        <div className="img" aria-hidden="true">
+          Product image
+        </div>
+      )}
       <span className="brand">{product.brand}</span>
       <span className="name" id={nameId} lang="ro">
         {product.name}
@@ -47,6 +65,13 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
   const [state, dispatch] = useReducer(reduce, initialState)
   const [text, setText] = useState('')
   const [cartOpen, setCartOpen] = useState(false)
+  const [zoom, setZoom] = useState<Zoom>(null)
+  useEffect(() => {
+    if (!zoom) return
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setZoom(null) }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [zoom])
   // Without a passkey the sheet shows "blocked at checkout" (A3); null while unknown.
   const [hasPasskey, setHasPasskey] = useState<boolean | null>(null)
 
@@ -222,19 +247,6 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
           </div>
         )}
 
-        {state.products.length > 0 && (
-          <section aria-labelledby="results-title">
-            <h2 className="section-title" id="results-title">
-              Results
-            </h2>
-            <div className="cards">
-              {state.products.map((p) => (
-                <Card key={p.id} product={p} />
-              ))}
-            </div>
-          </section>
-        )}
-
         {state.images.length > 0 && (
           <section aria-labelledby="images-title">
             <h2 className="section-title" id="images-title">
@@ -253,7 +265,9 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
                   <ul className="tiles">
                     {group.images.map((img) => (
                       <li key={img.id}>
-                        <img className="tile" src={`${API_URL}/images/${img.id}`} alt={img.alt_text ?? 'Product image'} lang="ro" />
+                        <button type="button" className="tile-button" onClick={() => setZoom({ src: `${API_URL}/images/${img.id}`, alt: img.alt_text ?? 'Product image' })} aria-label="Enlarge photo">
+                          <img className="tile" src={`${API_URL}/images/${img.id}`} alt={img.alt_text ?? 'Product image'} lang="ro" />
+                        </button>
                       </li>
                     ))}
                   </ul>
@@ -261,6 +275,26 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
               </div>
             ))}
           </section>
+        )}
+
+        {state.products.length > 0 && (
+          <section aria-labelledby="results-title">
+            <h2 className="section-title" id="results-title">
+              Results
+            </h2>
+            <div className="cards">
+              {state.products.map((p) => (
+                <Card key={p.id} product={p} api={api} onZoom={setZoom} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {zoom && (
+          <div className="lightbox" role="dialog" aria-modal="true" aria-label="Photo" onClick={() => setZoom(null)}>
+            <img src={zoom.src} alt={zoom.alt} lang="ro" />
+            <button type="button" className="lightbox-close" onClick={() => setZoom(null)} aria-label="Close photo">×</button>
+          </div>
         )}
       </main>
 
