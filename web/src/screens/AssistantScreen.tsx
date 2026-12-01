@@ -1,6 +1,6 @@
 // The assistant (DS-shopy-assistant, GH-8). GH-53: the mic (Listening / Thinking / Speaking),
 // spoken replies through Web Audio, Stop (turn.cancel + flush) and a voice-replies toggle; text stays. GH-40: Cart, Orders and Settings
-// nav buttons, the read-only cart drawer and the confirmation sheet. Add to cart arrives later. Everything from the server renders as React text (PATTERN-009).
+// (GH-56: in the header menu), the read-only cart drawer and the confirmation sheet. Add to cart arrives later. Everything from the server renders as React text (PATTERN-009).
 import { useEffect, useReducer, useRef, useState, type FormEvent } from 'react'
 import type { Api } from '../lib/api.ts'
 import { API_URL } from '../lib/config.ts'
@@ -13,6 +13,7 @@ import type { AssistantClient, ClientEvent } from '../lib/ws/assistantClient.ts'
 import { MAX_UTTERANCE_CHARS, type ProductCard } from '../lib/ws/protocol.ts'
 import { CartDrawer, itemCount } from './CartDrawer.tsx'
 import { ConfirmSheet } from './ConfirmSheet.tsx'
+import { Header } from './Header.tsx'
 
 type Props = {
   connect: (onEvent: (event: ClientEvent) => void) => AssistantClient
@@ -61,11 +62,69 @@ function Card({ product, api, onZoom }: { product: ProductCard; api?: Api; onZoo
 
 const NO_SPEECH_MS = 8000
 
+// GH-56: empty-state suggestions; a tap fills the input.
+const SUGGESTIONS = ['Vreau un hanorac negru', 'Ce cremă de față îmi recomanzi?', 'Căști wireless sub 300 de lei', 'Unde e comanda mea?']
+
+const icon = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const
+const MicIcon = () => (
+  <svg {...icon}>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+  </svg>
+)
+const SendIcon = () => (
+  <svg {...icon}>
+    <path d="M12 19V5M5 12l7-7 7 7" />
+  </svg>
+)
+const StopIcon = () => (
+  <svg {...icon}>
+    <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" />
+  </svg>
+)
+const SpeakerIcon = () => (
+  <svg {...icon}>
+    <path d="M4 10v4h4l5 4V6L8 10H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+  </svg>
+)
+const SpeakerOffIcon = () => (
+  <svg {...icon}>
+    <path d="M4 10v4h4l5 4V6L8 10H4zM17 10l4 4M21 10l-4 4" />
+  </svg>
+)
+
+// iOS: the visual viewport shrinks when the keyboard opens; lift the composer by that much.
+function useKeyboardInset() {
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const root = document.documentElement
+    const update = () => {
+      const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
+      root.style.setProperty('--keyboard-inset', `${Math.round(inset)}px`)
+    }
+    update()
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+    return () => {
+      vv.removeEventListener('resize', update)
+      vv.removeEventListener('scroll', update)
+      root.style.removeProperty('--keyboard-inset')
+    }
+  }, [])
+}
+
 export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
   const [state, dispatch] = useReducer(reduce, initialState)
   const [text, setText] = useState('')
   const [cartOpen, setCartOpen] = useState(false)
   const [zoom, setZoom] = useState<Zoom>(null)
+  const input = useRef<HTMLInputElement>(null)
+  useKeyboardInset()
+  function fill(suggestion: string) {
+    setText(suggestion)
+    input.current?.focus()
+  }
   useEffect(() => {
     if (!zoom) return
     const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setZoom(null) }
@@ -233,48 +292,37 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
 
   const names = new Map(state.products.map((p) => [p.id, p.name]))
   const count = itemCount(state.cart)
-  const cartLabel = `Cart, ${count} ${count === 1 ? 'item' : 'items'}`
 
   return (
     <div className="shell">
-      <nav className="nav" aria-label="Main">
-        <span className="wordmark">Shopy</span>
-        <button
-          type="button"
-          className="icon-btn"
-          disabled={thinking}
-          onClick={() => {
-            player.current?.flush()
-            dispatch({ type: 'new_chat' })
-            client.current?.newChat()
-          }}
-        >
-          New chat
-        </button>
-        {navigate && (
-          <div className="nav-actions">
-            <button type="button" className="icon-btn" aria-label={cartLabel} onClick={() => setCartOpen(true)}>
-              Cart
-              {count > 0 && (
-                <span className="count" aria-hidden="true">
-                  {count}
-                </span>
-              )}
-            </button>
-            <button type="button" className="icon-btn" onClick={() => navigate('/orders')}>
-              Orders
-            </button>
-            <button type="button" className="icon-btn" onClick={() => navigate('/settings')}>
-              Settings
-            </button>
+      <Header
+        navigate={navigate}
+        newChatDisabled={thinking}
+        onNewChat={() => {
+          player.current?.flush()
+          dispatch({ type: 'new_chat' })
+          client.current?.newChat()
+        }}
+        cart={{ count, onOpen: () => setCartOpen(true) }}
+      />
+      <main className="assistant">
+        {state.messages.length === 0 && (
+          <div className="empty">
+            <div className="hero">
+              <h1>What can I find for you?</h1>
+              <p>{voice ? 'Speak or type in Romanian.' : 'Type in Romanian.'}</p>
+            </div>
+            <ul className="chips" aria-label="Suggestions">
+              {SUGGESTIONS.map((s) => (
+                <li key={s}>
+                  <button type="button" className="chip" lang="ro" onClick={() => fill(s)}>
+                    {s}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
-      </nav>
-      <main className="assistant">
-        <div className="hero">
-          <h1>What can I find for you?</h1>
-          <p>{voice ? 'Speak or type in Romanian.' : 'Type in Romanian.'}</p>
-        </div>
 
         {/* The one polite live region (always mounted, so additions are announced). */}
         <section aria-label="Conversation" hidden={state.messages.length === 0}>
@@ -355,47 +403,55 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
             {listening ? 'Listening…' : thinking ? 'Thinking…' : 'Speaking…'}
           </span>
         )}
-        {voice && (
-          <div className="voice-bar">
-            <button type="button" className="icon-btn" aria-pressed={speakReplies} onClick={toggleSpeak}>
-              Voice replies {speakReplies ? 'on' : 'off'}
-            </button>
-            {(thinking || speaking) && (
-              <button type="button" className="icon-btn" onClick={onStop}>
-                Stop
-              </button>
-            )}
-          </div>
-        )}
         <form className="composer" onSubmit={onSubmit}>
+          {voice && (
+            <button
+              type="button"
+              className="round-btn toggle"
+              aria-label="Voice replies"
+              aria-pressed={speakReplies}
+              title={speakReplies ? 'Voice replies on' : 'Voice replies off'}
+              onClick={toggleSpeak}
+            >
+              {speakReplies ? <SpeakerIcon /> : <SpeakerOffIcon />}
+            </button>
+          )}
           <label htmlFor="message" className="visually-hidden">
             Message
           </label>
           <input
+            ref={input}
             id="message"
             name="message"
             type="text"
             lang="ro"
             autoComplete="off"
+            enterKeyHint="send"
             maxLength={MAX_UTTERANCE_CHARS}
             placeholder="Vreau un hanorac negru…"
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
-          {voice && (
-            <button
-              type="button"
-              className="send-btn"
-              aria-label={listening ? 'Stop listening' : 'Mic'}
-              aria-pressed={listening}
-              disabled={thinking && !listening}
-              onClick={() => void onMic()}
-            >
-              {listening ? 'Done' : 'Mic'}
+          {voice && (thinking || speaking) ? (
+            <button type="button" className="round-btn primary" aria-label="Stop" onClick={onStop}>
+              <StopIcon />
             </button>
+          ) : (
+            voice && (
+              <button
+                type="button"
+                className={listening ? 'round-btn listening' : 'round-btn'}
+                aria-label={listening ? 'Stop listening' : 'Mic'}
+                aria-pressed={listening}
+                disabled={thinking && !listening}
+                onClick={() => void onMic()}
+              >
+                <MicIcon />
+              </button>
+            )
           )}
-          <button type="submit" className="send-btn" disabled={thinking}>
-            Send
+          <button type="submit" className="round-btn primary" aria-label="Send" disabled={thinking}>
+            <SendIcon />
           </button>
         </form>
       </div>

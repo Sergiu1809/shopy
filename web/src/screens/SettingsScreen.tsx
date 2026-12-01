@@ -6,6 +6,7 @@ import type { AddressInput, Api, CategorySlug, PaymentMethod, Passkey, Preferenc
 import { ApiError } from '../lib/http.ts'
 import type { StripeClient } from '../lib/stripe.ts'
 import { WebAuthnCancelled, register } from '../lib/webauthn/index.ts'
+import { Header } from './Header.tsx'
 import './SettingsScreen.css'
 
 export type SettingsScreenProps = { api: Api; stripe: StripeClient; navigate: (path: string, replace?: boolean) => void }
@@ -143,16 +144,7 @@ export function SettingsScreen({ api, stripe, navigate }: SettingsScreenProps) {
 
   return (
     <div className="shell settings-shell">
-      <nav className="nav" aria-label="Main">
-        <button type="button" className="back" onClick={() => navigate('/app')}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="m15 18-6-6 6-6" />
-          </svg>
-          Assistant
-        </button>
-        <span className="wordmark">Settings</span>
-        <span className="nav-spacer" aria-hidden="true" />
-      </nav>
+      <Header navigate={navigate} />
       <main data-testid="settings-screen" className="settings">
         <h1>Settings</h1>
         {saved && (

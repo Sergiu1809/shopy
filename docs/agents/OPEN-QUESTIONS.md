@@ -80,6 +80,7 @@ Q-001 to Q-006 are the brief's OQ-01 to OQ-06 (`shopy_brief.md` §22), in order.
 - **Blocks:** any UI work (P1 admin, P3 assistant screen).
 - **Who answers:** the developer
 - **Answer:** 2026-11-30, the developer at GH-23 gate B ("approve all as recommended"): the provisional token block shared by the approved mocks (DS-shopy-assistant, DS-shopy-auth-login, DS-shopy-auth-signup) is adopted unchanged, light and dark; breakpoint phone < 768 px, desktop ≥ 768 px. Tables in `docs/design/DESIGN.md`; token source in code `web/src/styles/tokens.css` (GH-23). Known gap: `--color-border` is below 3:1 and is used for decoration only, never as the only edge of a control.
+- **Answer (2026-12-01, GH-56):** the developer's redesign spec of 2026-12-01 (ticket GH-56, confirmed) replaces the provisional block: system font stack; light `#FFFFFF`/`#F5F5F7`, text `#1D1D1F`, hairlines `rgba(0,0,0,.08)`; dark `#000`/`#1C1C1E`, text `#F5F5F7`, hairlines `rgba(255,255,255,.12)`; accent `#007AFF` light / `#0A84FF` dark; radii 16–20 px; pill buttons min 44 px; manual theme in localStorage over `prefers-color-scheme`. Tables in `docs/design/DESIGN.md`.
 
 ## Q-009 · How do we screenshot the web UI?
 - **Status:** open

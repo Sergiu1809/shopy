@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Api, OrderStatus, OrderSummary } from '../lib/api.ts'
 import { formatPrice } from '../lib/format.ts'
+import { Header } from './Header.tsx'
 import './OrdersScreen.css'
 
 export type OrdersScreenProps = { api: Api; navigate: (path: string, replace?: boolean) => void }
@@ -43,6 +44,8 @@ export function OrdersScreen({ api, navigate }: OrdersScreenProps) {
   useEffect(fetchOrders, [fetchOrders])
 
   return (
+    <div className="shell">
+      <Header navigate={navigate} />
     <main data-testid="orders-screen" className="orders">
       <nav className="crumbs" aria-label="Breadcrumb">
         <button type="button" className="link-btn" onClick={() => navigate('/app')}>
@@ -89,5 +92,6 @@ export function OrdersScreen({ api, navigate }: OrdersScreenProps) {
         </ul>
       )}
     </main>
+    </div>
   )
 }

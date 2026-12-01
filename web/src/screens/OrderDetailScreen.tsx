@@ -6,6 +6,7 @@ import { formatPrice } from '../lib/format.ts'
 import { ApiError } from '../lib/http.ts'
 import { addressLabel, cardLabel } from './ConfirmSheet.tsx'
 import { formatDay, StatusBadge } from './OrdersScreen.tsx'
+import { Header } from './Header.tsx'
 import './OrdersScreen.css'
 
 export type OrderDetailScreenProps = { api: Api; orderId: number; navigate: (path: string, replace?: boolean) => void }
@@ -57,6 +58,8 @@ export function OrderDetailScreen({ api, orderId, navigate }: OrderDetailScreenP
   useEffect(fetchOrder, [fetchOrder])
 
   return (
+    <div className="shell">
+      <Header navigate={navigate} />
     <main data-testid="order-detail-screen" className="orders">
       <nav className="crumbs" aria-label="Breadcrumb">
         <button type="button" className="link-btn" onClick={() => navigate('/orders')}>
@@ -134,5 +137,6 @@ export function OrderDetailScreen({ api, orderId, navigate }: OrderDetailScreenP
         </>
       )}
     </main>
+    </div>
   )
 }

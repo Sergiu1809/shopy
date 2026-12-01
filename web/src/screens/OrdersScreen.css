@@ -3,7 +3,7 @@
 .orders h1 { font-size: var(--text-xl); letter-spacing: var(--tracking-tight); margin: 0; }
 .orders .alert { flex-direction: column; }
 .crumbs { display: flex; align-items: center; gap: var(--space-1); font-size: var(--text-sm); color: var(--color-text-muted); }
-.link-btn { min-height: 44px; border: 0; background: transparent; color: var(--color-accent); font-weight: 600; padding: 0; }
+.link-btn { min-height: 44px; border: 0; background: transparent; color: var(--color-accent-text); font-weight: 600; padding: 0; }
 .empty { display: grid; gap: var(--space-2); text-align: center; padding: var(--space-6) 0; }
 .empty p { margin: 0; }
 .empty-title { font-weight: 600; }
@@ -20,7 +20,7 @@
 .badge.placing, .badge.cancelled { color: var(--color-text-muted); }
 .badge.placed { color: var(--color-success); }
 .badge.failed { color: var(--color-danger); }
-.badge.shipped { color: var(--color-accent); }
+.badge.shipped { color: var(--color-accent-text); }
 .detail-section { display: grid; gap: var(--space-2); }
 .detail-section h2 { font-size: var(--text-md); margin: 0; }
 .detail-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }

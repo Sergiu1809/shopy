@@ -98,7 +98,7 @@ them; a ticket with UI has a design subtask instead (team addon).
 ## Source
 - Design board: none yet (published from `mocks/`, never pulled)
 - Figma: none
-- Token source in code: `web/src/styles/tokens.css` (CSS custom properties; Q-008 answered 2026-11-30)
+- Token source in code: `web/src/styles/tokens.css` (CSS custom properties; Q-008, GH-56 spec 2026-12-01)
 
 ## Project requirements (brief §9.5, §9.7)
 - UI text is English; assistant content (transcript, replies) is Romanian (D-021).
@@ -109,38 +109,71 @@ them; a ticket with UI has a design subtask instead (team addon).
 - Reviews, transcripts and LLM text render as plain text (PATTERN-009).
 
 ## Tokens
-The provisional block of the approved mocks, adopted unchanged (Q-008, 2026-11-30). Light is the
-default; dark comes from `prefers-color-scheme: dark`. Source: `web/src/styles/tokens.css`.
+The developer's redesign spec of 2026-12-01 (GH-56, confirmed; answers Q-008 again, replacing the
+provisional block). Native-Apple, calm, minimal. Light is the default; dark comes from
+`prefers-color-scheme: dark`; a manual choice (menu → Appearance: System / Light / Dark) is saved in
+`localStorage["shopy.theme"]` and set as `data-theme` on `<html>` before first paint (inline script
+in `web/index.html`). Source: `web/src/styles/tokens.css`.
+
+### Step-1 design (GH-56)
+- **Header:** minimal, sticky, "Shopy" wordmark and one round menu button (44 px); translucent with
+  backdrop blur; a hairline bottom border only after scrolling; respects `safe-area-inset-top`.
+- **Menu popover:** Assistant, New chat (assistant screen only), Cart with count (assistant screen
+  only, opens the cart drawer), Orders, Settings, Appearance switch (System / Light / Dark). Radius
+  20 px, hairline, `--shadow-pop`, fade + scale over `--duration-menu` (180 ms, 0 with reduced
+  motion). Closes on outside tap, Escape, an item or a route change; `aria-expanded`,
+  `aria-haspopup`, focus trap, focus returns to the menu button.
+- **Chat screen:** empty state with headline, subtitle and four Romanian suggestion chips that fill
+  the input; floating pill composer (voice-replies toggle icon with `aria-pressed`, input, mic or
+  Stop, send), circular 44 px icon buttons, pulsing mic while listening; above
+  `safe-area-inset-bottom` and the iOS keyboard (`visualViewport` → `--keyboard-inset`); user
+  bubbles in the accent fill, assistant bubbles on the light surface; subtle appear animation;
+  product cards radius 20 px, tabular prices.
+- **Press feedback:** pill and round buttons scale to .97.
+- **PWA:** `viewport-fit=cover`, `theme-color` per scheme, `apple-mobile-web-app-capable`,
+  apple-touch-icon, manifest `display: standalone` with matching `background_color`.
+- **Step 2 (not yet):** Orders, Settings and Cart only adopt the header and tokens.
 
 ### Color
 | Token | Light | Dark | Use |
 |---|---|---|---|
 | `--color-bg` | `#ffffff` | `#000000` | page background |
-| `--color-surface` | `#ffffff` | `#1c1c1e` | inputs, cards on a tinted page, alerts |
-| `--color-surface-2` | `#f5f5f7` | `#161617` | assistant bubbles, product cards, desktop auth page |
-| `--color-glass` | `rgb(255 255 255 / .72)` | `rgb(22 22 23 / .72)` | nav and input bar (with backdrop blur) |
+| `--color-surface` | `#ffffff` | `#2c2c2e` | inputs, menu, raised items |
+| `--color-surface-2` | `#f5f5f7` | `#1c1c1e` | assistant bubbles, product cards, chips |
+| `--color-glass` | `rgb(255 255 255 / .72)` | `rgb(0 0 0 / .72)` | header (with backdrop blur) |
+| `--color-popover` | `rgb(255 255 255 / .94)` | `rgb(44 44 46 / .94)` | floating composer (with blur) |
 | `--color-text` | `#1d1d1f` | `#f5f5f7` | body text |
-| `--color-text-muted` | `#6e6e73` | `#a1a1a6` | secondary text, labels, input outlines (≥ 3:1) |
-| `--color-border` | `#d2d2d7` | `#424245` | dividers only (below 3:1: never an input outline) |
-| `--color-accent` | `#0071e3` | `#2997ff` | primary buttons, links, user bubbles |
-| `--color-on-accent` | `#ffffff` | `#000000` | text on accent |
-| `--color-accent-soft` | `#e8f1fc` | `#0b2a4a` | accent halo |
+| `--color-text-muted` | `#6e6e73` | `#a1a1a6` | secondary text, labels |
+| `--color-hairline`, `--color-border` | `rgb(0 0 0 / .08)` | `rgb(255 255 255 / .12)` | hairlines, dividers (decoration only) |
+| `--color-fill` | `rgb(0 0 0 / .05)` | `rgb(255 255 255 / .1)` | round button and hover fill |
+| `--color-accent` | `#007aff` | `#0a84ff` | icons, focus, outlines, dots |
+| `--color-accent-fill` | `#0066cc` | `#0071e3` | fills under white text: user bubbles, primary buttons, badges |
+| `--color-accent-text` | `#0066cc` | `#0a84ff` | accent-coloured text, links |
+| `--color-on-accent` | `#ffffff` | `#ffffff` | text on the accent fill |
+| `--color-accent-soft` | `#e5f1ff` | `#0a2a4d` | accent halo |
 | `--color-success` | `#1a7f37` | `#30d158` | "In stock" (always with text) |
 | `--color-warning` | `#b64400` | `#ff9f0a` | "Out of stock", limit bubble outline |
-| `--color-danger` | `#d70015` | `#ff453a` | errors (always with icon and text) |
-| `--color-focus` | `#0071e3` | `#2997ff` | focus ring |
+| `--color-danger` | `#d70015` | `#ff453a` | errors, the listening mic |
+| `--color-focus` | `#007aff` | `#0a84ff` | focus ring |
+
+**Contrast (why two extra accent tokens):** white on the spec accent `#007AFF` is 4.02:1 and on
+`#0A84FF` 3.65:1, below AA for 17 px text; `#007AFF` as text on white is 4.02:1. So text sits on
+`--color-accent-fill` (white on `#0066CC` 5.57:1, on `#0071E3` 4.7:1) and accent text uses
+`--color-accent-text` (`#0066CC` on white 5.57:1, `#0A84FF` on black 5.76:1). The spec accent stays
+for icons, focus rings and outlines (≥ 3:1).
 
 ### Typography
 | Token | Family | Size / line height | Weight | Use |
 |---|---|---|---|---|
-| `--font-sans` | -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif | — | — | all text |
-| `--text-xs` | sans | 12px | 400 | brand, stock, image captions |
-| `--text-sm` | sans | 14px / 1.4 | 400 | labels, hints, errors, status |
-| `--text-md` | sans | 17px / 1.4 | 400–600 | body, inputs, buttons, wordmark |
-| `--text-lg` | sans | 21px / 1.3 | 400–600 | hero subtitle, section titles |
-| `--text-xl` | sans | 28px / 1.15 | 700 | auth heading |
-| `--text-2xl` | sans | 40px / 1.1 | 700 | assistant hero heading |
+| `--font-sans` | -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif | — | — | all text |
+| `--text-xs` | sans | 12px | 400 | brand, stock, captions |
+| `--text-sm` | sans | 14px / 1.4 | 400 | labels, chips, status |
+| `--text-md` | sans | 17px / 1.4 | 400–600 | body, inputs, buttons, menu items |
+| `--text-lg` | sans | 21px / 1.3 | 600 | section titles |
+| `--text-xl` | sans | 28px / 1.15 | 700 | page headings |
+| `--text-2xl` | sans | 34px / 1.12 | 700 | assistant headline, large titles |
 | `--tracking-tight` | — | -0.02em | — | headings, wordmark, card names |
+Prices use `font-variant-numeric: tabular-nums`.
 
 ### Spacing
 | Token | Value |
@@ -153,18 +186,22 @@ default; dark comes from `prefers-color-scheme: dark`. Source: `web/src/styles/t
 | `--space-6` | 32px |
 | `--space-7` | 48px |
 
-### Radius, shadow, motion
+### Radius, shadow, motion, sizes
 | Token | Value | Use |
 |---|---|---|
-| `--radius-sm` | 10px | inputs, alerts, focus ring |
-| `--radius-md` | 18px | bubbles, image placeholders |
-| `--radius-lg` | 28px | product cards, desktop auth card |
-| `--radius-full` | 980px | pill buttons, message input |
-| `--shadow-1` | light `0 2px 12px rgb(0 0 0 / .06)`, dark `… / .6` | desktop auth card |
-| `--shadow-2` | light `0 -8px 32px rgb(0 0 0 / .10)`, dark `… / .6` | bottom sheets (cart, P4) |
-| `--duration-fast` | 150ms (0 with reduced motion) | button feedback |
-| `--duration-base` | 300ms (0 with reduced motion) | larger transitions |
+| `--radius-sm` | 10px | menu items, inputs, alerts, focus ring |
+| `--radius-md` | 18px | bubbles |
+| `--radius-lg` | 20px | product cards, menu popover, sheets |
+| `--radius-full` | 980px | pills: chips, composer, buttons |
+| `--shadow-1` | light `0 1px 3px rgb(0 0 0 / .08)`, dark `… / .6` | segmented control, cards |
+| `--shadow-2` | light `0 -8px 32px rgb(0 0 0 / .10)`, dark `… / .6` | bottom sheets |
+| `--shadow-pop` | light `0 12px 40px rgb(0 0 0 / .14), 0 2px 8px rgb(0 0 0 / .06)`, dark `0 12px 40px rgb(0 0 0 / .6)` | menu, composer |
+| `--header-h` | 52px | header height (plus safe-area top) |
+| `--duration-fast` | 150ms | press feedback |
+| `--duration-menu` | 180ms | menu fade + scale |
+| `--duration-base` | 300ms | appear animation |
 | `--ease` | `cubic-bezier(.25,.1,.25,1)` | all transitions |
+All durations are 0 under `prefers-reduced-motion: reduce`.
 
 ### Breakpoints / window sizes
 | Name | Min | Max |
@@ -174,8 +211,8 @@ default; dark comes from `prefers-color-scheme: dark`. Source: `web/src/styles/t
 
 ## Hard-coded values found (to migrate)
 
-Known gap: do not use accent text on `--color-surface-2` (4.31:1 light) or on `--color-accent-soft` (4.12:1 light); both fail AA.
+Known gap: `--color-accent-text` on `--color-accent-soft` is not checked; avoid it.
 
 | path:line | Value | Should be |
 |---|---|---|
-| `web/src/styles/app.css` | 44px, 50px, 60px, 36px hit and control heights; 220px card width, 140px card image, 110px image tile; 390px phone and 720px desktop columns, 400px auth card; 160px space above the input bar; 8px status dot, 18px spinner | layout size tokens, if the token set grows (sizes come from the approved mocks) |
+| `web/src/styles/app.css`, `web/src/screens/Header.css` | 44px, 50px, 56px, 36px hit and control heights; 240px menu width; 14px card image radius; 6px bubble tail radius; pulse colour; 220px card width, 140px card image, 110px image tile; 390px phone and 720px desktop columns, 400px auth card; 160px space above the input bar; 8px status dot, 18px spinner | layout size tokens, if the token set grows (sizes come from the approved mocks) |
