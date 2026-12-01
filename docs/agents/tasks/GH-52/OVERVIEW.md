@@ -31,3 +31,5 @@ Builder: short plan in PLAN.md, tests first, then code.
 ## Developer approvals (2026-12-01)
 - Ledger op `tts` + migration 0012; 'tts' removed from the refused list in `backend/tests/test_indexing_schema.py`; head pin bumped to 0012 in `backend/tests/test_migrations.py`.
 - Azure voice `ro-RO-AlinaNeural` as the default via env (`TTS_VOICE`, the name the brief and C- entries already use).
+
+- 2026-12-01: developer chose LLM_MODEL=claude-sonnet-5-5 over Haiku (D-007 to be superseded in the ledger; .env only).
