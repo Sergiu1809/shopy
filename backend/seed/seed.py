@@ -34,6 +34,7 @@ from app.models import (
     Category,
     PaymentMethod,
     Product,
+    ProductImage,
     ProductVariant,
     Review,
     Store,
@@ -43,8 +44,10 @@ from app.models import (
 )
 from app.payments import PaymentsProvider, provider_from_env
 from app.schemas.auth import Password
+from app.storage import Storage, get_storage
 from seed.schema import (
     CATALOG_PATH,
+    SEED_DIR,
     USERS_PATH,
     CatalogFile,
     UserIn,
@@ -76,6 +79,7 @@ class SeedReport:
     policies: int = 0
     users: list[tuple[str, str, bool]] = field(default_factory=list)  # email, role, new
     cards: list[tuple[str, str]] | None = None  # email, outcome; None: skipped
+    images: list[tuple[str, str]] | None = None  # product, outcome; None: no S3
 
 
 def seed_passwords(env: Mapping[str, str]) -> dict[str, str]:
@@ -164,6 +168,44 @@ async def load_cards(
         )
         await session.flush()
         outcomes.append((user_in.email, "card added"))
+    return outcomes
+
+
+async def load_images(
+    session: AsyncSession, catalog: CatalogFile, storage: Storage
+) -> list[tuple[str, str]]:
+    """Upload each catalog image and add its row (GH-53). A product that already has
+    an image is skipped whole, so an already-seeded database gets them too."""
+    store = await session.scalar(select(Store.id).order_by(Store.id).limit(1))
+    outcomes: list[tuple[str, str]] = []
+    for product_in in (p for c in catalog.categories for p in c.products if p.images):
+        product_id = await session.scalar(
+            select(Product.id).where(
+                Product.store_id == store, Product.name == product_in.name
+            )
+        )
+        if product_id is None:
+            outcomes.append((product_in.name, "product missing, skipped"))
+            continue
+        if await session.scalar(
+            select(ProductImage.id).where(ProductImage.product_id == product_id)
+        ):
+            outcomes.append((product_in.name, "exists, skipped"))
+            continue
+        for position, image in enumerate(product_in.images, start=1):
+            key = f"products/{product_id}/{image.file}"
+            data = (SEED_DIR / "images" / image.file).read_bytes()
+            await storage.put(key, data, "image/svg+xml")
+            session.add(
+                ProductImage(
+                    product_id=product_id,
+                    storage_key=key,
+                    alt_text=image.alt_text,
+                    position=position,
+                )
+            )
+        outcomes.append((product_in.name, f"{len(product_in.images)} inserted"))
+    await session.flush()
     return outcomes
 
 
@@ -273,6 +315,7 @@ async def _run(
     users: UsersFile,
     passwords: Mapping[str, str],
     payments: PaymentsProvider | None,
+    storage: Storage | None,
 ) -> SeedReport:
     engine = create_engine()
     try:
@@ -281,6 +324,8 @@ async def _run(
             report = await load(session, catalog, users, passwords)
             if payments is not None:
                 report.cards = await load_cards(session, users, payments)
+            if storage is not None:
+                report.images = await load_images(session, catalog, storage)
             return report
     finally:
         await engine.dispose()
@@ -305,6 +350,11 @@ def _print_report(report: SeedReport) -> None:
     else:
         for email, outcome in report.cards:
             print(f"Stripe card {email}: {outcome}")
+    if report.images is None:
+        print("Images: skipped, S3_ENDPOINT is not set.")
+    else:
+        for name, outcome in report.images:
+            print(f"Images {name}: {outcome}")
 
 
 def main() -> int:
@@ -325,7 +375,8 @@ def main() -> int:
         print("seed: the seed files are invalid:", file=sys.stderr)
         print("\n".join(describe(str(exc.title), exc)), file=sys.stderr)
         return 1
-    _print_report(asyncio.run(_run(catalog, users, passwords, payments)))
+    storage = get_storage() if os.environ.get("S3_ENDPOINT") else None
+    _print_report(asyncio.run(_run(catalog, users, passwords, payments, storage)))
     return 0
 
 

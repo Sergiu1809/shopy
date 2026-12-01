@@ -97,7 +97,7 @@ a { color: var(--color-accent); }
 .image-group-title { font-size: var(--text-md); font-weight: 600; margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
 .tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
          gap: var(--space-3); }
-.tile { aspect-ratio: 1; background: var(--color-surface-2); }
+.tile { aspect-ratio: 1; width: 100%; object-fit: contain; background: var(--color-surface-2); }
 
 .input-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 390px; z-index: 5;
              display: flex; flex-direction: column; gap: var(--space-2);

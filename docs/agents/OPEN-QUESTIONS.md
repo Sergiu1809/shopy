@@ -11,7 +11,7 @@
 Q-001 to Q-006 are the brief's OQ-01 to OQ-06 (`shopy_brief.md` §22), in order.
 
 ## Index
-- Q-001 · Where do the product images come from?
+- Q-001 · Where do the product images come from? · _investigating_
 - Q-002 · What is the store-wide delivery estimate?
 - Q-003 · Which Azure Romanian neural voice?
 - Q-004 · Which OpenAI transcription model, and is its Romanian good enough?
@@ -29,15 +29,16 @@ Q-001 to Q-006 are the brief's OQ-01 to OQ-06 (`shopy_brief.md` §22), in order.
 - Q-016 · How should the attribute values the seed schema keeps as text become typed? · _answered_
 - Q-017 · When orders or carts reference a variant, does DELETE become archive, or 409? · _answered_
 - Q-018 · Who owns the 90-day message purge?
-- Q-019 · How does the client get a product image's bytes?
+- Q-019 · How does the client get a product image's bytes? · _answered_
 
 ---
 
 ## Q-001 · Where do the product images come from?
-- **Status:** open
+- **Status:** investigating
 - **Blocks:** P1 seed images. Brand-owned product photos are excluded (D-023).
 - **Who answers:** the developer
 - **Proposed answer:** royalty-free stock photos per category, or generated neutral product images (brief OQ-01 lists both).
+- **Partial answer (2026-12-01, the developer, GH-53):** demo: original generic illustrations, no brand-owned photos (D-023). Two SVGs under `backend/seed/images/` for two hoodies; the rest of the catalog still has none.
 
 ## Q-002 · What is the store-wide delivery estimate?
 - **Status:** open
@@ -144,7 +145,8 @@ Q-001 to Q-006 are the brief's OQ-01 to OQ-06 (`shopy_brief.md` §22), in order.
 - **Proposed answer:** a daily purge in the worker deletes `messages` older than 90 days, under the P6 admin conversations ticket.
 
 ## Q-019 · How does the client get a product image's bytes?
-- **Status:** open
+- **Status:** answered 2026-12-01
 - **Blocks:** showing product images in the app. GH-21 gate A B7 (a), 2026-11-29: `GET /products/{id}/images` and `ui.show_images` return `{product_id, images: [{id, alt_text, position}]}` with no URL; the api has no storage client and images have only a `storage_key`. Tied to Q-001 (the seed has 0 images).
 - **Who answers:** the developer, when Q-001 is answered
 - **Proposed answer:** presigned GET URLs from MinIO/R2 behind a storage provider interface (PATTERN-012), or an api proxy route `GET /products/{id}/images/{image_id}` that streams the bytes (GH-21 gate A, options B7 (b) and (c)).
+- **Answer:** API route: `GET /images/{id}` streams the file from object storage (MinIO locally); the images response shape stays `{id, alt_text, position}`; the client builds the URL from the id (GH-53).

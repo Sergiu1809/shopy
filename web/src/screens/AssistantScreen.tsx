@@ -3,6 +3,7 @@
 // nav buttons, the read-only cart drawer and the confirmation sheet. Add to cart arrives later. Everything from the server renders as React text (PATTERN-009).
 import { useEffect, useReducer, useRef, useState, type FormEvent } from 'react'
 import type { Api } from '../lib/api.ts'
+import { API_URL } from '../lib/config.ts'
 import { initialState, reduce } from '../lib/assistant/reducer.ts'
 import { inStock, priceLabel, ratingLabel } from '../lib/format.ts'
 import { createAudioPlayer, type AudioPlayer } from '../lib/voice/player.ts'
@@ -252,9 +253,7 @@ export function AssistantScreen({ connect, api, stripe, navigate }: Props) {
                   <ul className="tiles">
                     {group.images.map((img) => (
                       <li key={img.id}>
-                        <div className="tile" role="img" aria-label={img.alt_text ?? 'Product image'} lang="ro">
-                          <span aria-hidden="true">{img.alt_text ?? 'Product image'}</span>
-                        </div>
+                        <img className="tile" src={`${API_URL}/images/${img.id}`} alt={img.alt_text ?? 'Product image'} lang="ro" />
                       </li>
                     ))}
                   </ul>

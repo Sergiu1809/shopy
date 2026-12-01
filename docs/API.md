@@ -454,7 +454,7 @@ Authorization: Bearer <access token>
 
 ### `GET /products/{id}/images`
 The product's images ordered by `position`, then id; an empty list when it has none.
-No URL and no storage key yet: how the app gets the bytes is open (Q-019).
+No URL and no storage key: the app loads `GET /images/{id}` (Q-019).
 
 ```http
 GET /products/12/images
@@ -465,6 +465,12 @@ Authorization: Bearer <access token>
 {"product_id": 12, "images": [{"id": 5, "alt_text": "Față", "position": 1},
                               {"id": 6, "alt_text": null, "position": 2}]}
 ```
+
+### `GET /images/{id}`
+The image bytes from object storage (GH-53), no auth (an `<img>` sends no token), with
+its content type (`image/svg+xml` for the seed images) and `Cache-Control: public,
+max-age=86400`. An unknown id, another store's image or a missing object is a 404
+`not_found`.
 
 ## Admin · products
 
