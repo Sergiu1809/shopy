@@ -7,7 +7,7 @@ title: "P5b+P5c: spoken replies, Stop, mic on the assistant screen"
 status: in-progress
 lane: fast
 branch: feat/voice-GH-52
-pr:
+pr: "#55"
 summary: "Demo-only delivery: TTS streaming + normalizer + turn.cancel (GH-52) and the web mic/VAD/playback (GH-53)"
 created: 2026-12-01 13:30
 updated: 2026-12-01 13:30
@@ -27,3 +27,7 @@ Full order by voice on the iPhone for the demo (GH-50). Developer: build strictl
 
 ## Resume here ⏯
 Builder: short plan in PLAN.md, tests first, then code.
+
+## Developer approvals (2026-12-01)
+- Ledger op `tts` + migration 0012; 'tts' removed from the refused list in `backend/tests/test_indexing_schema.py`; head pin bumped to 0012 in `backend/tests/test_migrations.py`.
+- Azure voice `ro-RO-AlinaNeural` as the default via env (`TTS_VOICE`, the name the brief and C- entries already use).
