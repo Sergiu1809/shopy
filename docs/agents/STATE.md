@@ -18,7 +18,8 @@ P0 done (GH-1); P1a done (GH-3); P1b done (GH-4); P1c done (GH-5); P1d done (GH-
 | GH-40 | P4g: Checkout screens | 2026-12-01 | #49 |
 | GH-38 | P4f: Cancellation by voice | 2026-12-01 | #48 |
 | GH-37 | P4e: Placing, payment, email and order status | 2026-12-01 | #47 |
-| GH-51 | P5a: Speech to text | building | feat/speech-to-text-GH-51 | #54 | tasks/GH-51 |
+| GH-51 | P5a: Speech to text | in review | feat/speech-to-text-GH-51 | #54 | tasks/GH-51 |
+| GH-52 | P5b+c: Voice replies and mic (covers GH-53) | building | feat/voice-GH-52 | — | tasks/GH-52 |
 | GH-36 | P4d: Confirmation: classifier, state machine and the Face ID step | 2026-12-01 | #46 |
 
 
