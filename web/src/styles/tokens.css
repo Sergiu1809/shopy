@@ -1,30 +1,51 @@
-/* Design tokens (Q-008 answered 2026-11-30): the provisional block of the approved mocks,
-   copied unchanged. Light by default; dark by prefers-color-scheme. Tables: docs/design/DESIGN.md. */
+/* Design tokens (GH-56, the developer's spec of 2026-12-01; Q-008). Light by default; dark by
+   prefers-color-scheme, unless <html data-theme="light|dark"> holds a manual choice.
+   Tables and contrast notes: docs/design/DESIGN.md. */
 :root {
-  --color-bg: #ffffff; --color-surface: #ffffff; --color-surface-2: #f5f5f7; --color-glass: rgb(255 255 255 / .72);
-  --color-text: #1d1d1f; --color-text-muted: #6e6e73; --color-border: #d2d2d7;
-  --color-accent: #0071e3; --color-on-accent: #ffffff; --color-accent-soft: #e8f1fc;
-  --color-success: #1a7f37; --color-warning: #b64400; --color-danger: #d70015; --color-focus: #0071e3;
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --text-xs: 12px; --text-sm: 14px; --text-md: 17px; --text-lg: 21px; --text-xl: 28px; --text-2xl: 40px;
+  color-scheme: light dark;
+  --color-bg: #ffffff; --color-surface: #ffffff; --color-surface-2: #f5f5f7;
+  --color-glass: rgb(255 255 255 / .72); --color-popover: rgb(255 255 255 / .94);
+  --color-text: #1d1d1f; --color-text-muted: #6e6e73;
+  --color-hairline: rgb(0 0 0 / .08); --color-border: rgb(0 0 0 / .08); --color-fill: rgb(0 0 0 / .05);
+  --color-accent: #007aff; --color-accent-fill: #0066cc; --color-accent-text: #0066cc;
+  --color-on-accent: #ffffff; --color-accent-soft: #e5f1ff;
+  --color-grouped-bg: #f5f5f7; --color-grouped-cell: #ffffff; /* GH-58 inner pages: iOS grouped page and its cells */
+  --color-sheet-card: #f5f5f7; /* GH-59: a card inside a sheet */
+  --color-success: #1a7f37; --color-warning: #b64400; --color-danger: #d70015; --color-focus: #007aff;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --text-xs: 12px; --text-sm: 14px; --text-md: 17px; --text-lg: 21px; --text-xl: 28px; --text-2xl: 34px;
   --tracking-tight: -0.02em;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
-  --radius-sm: 10px; --radius-md: 18px; --radius-lg: 28px; --radius-full: 980px;
-  --shadow-1: 0 2px 12px rgb(0 0 0 / .06); --shadow-2: 0 -8px 32px rgb(0 0 0 / .10);
-  --duration-fast: 150ms; --duration-base: 300ms; --ease: cubic-bezier(.25,.1,.25,1);
+  --radius-sm: 10px; --radius-md: 18px; --radius-lg: 20px; --radius-full: 980px;
+  --shadow-1: 0 1px 3px rgb(0 0 0 / .08); --shadow-2: 0 -8px 32px rgb(0 0 0 / .10);
+  --shadow-pop: 0 12px 40px rgb(0 0 0 / .14), 0 2px 8px rgb(0 0 0 / .06);
+  --header-h: 52px;
+  --duration-fast: 150ms; --duration-menu: 180ms; --duration-base: 300ms; --ease: cubic-bezier(.25,.1,.25,1);
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --color-bg: #000000; --color-surface: #1c1c1e; --color-surface-2: #161617; --color-glass: rgb(22 22 23 / .72);
-  --color-text: #f5f5f7; --color-text-muted: #a1a1a6; --color-border: #424245;
-  --color-accent: #2997ff; --color-on-accent: #000000; --color-accent-soft: #0b2a4a;
-  --color-success: #30d158; --color-warning: #ff9f0a; --color-danger: #ff453a; --color-focus: #2997ff;
-  --shadow-1: 0 2px 12px rgb(0 0 0 / .6); --shadow-2: 0 -8px 32px rgb(0 0 0 / .6);
+  --color-bg: #000000; --color-surface: #2c2c2e; --color-surface-2: #1c1c1e;
+  --color-glass: rgb(0 0 0 / .72); --color-popover: rgb(44 44 46 / .94);
+  --color-text: #f5f5f7; --color-text-muted: #a1a1a6;
+  --color-hairline: rgb(255 255 255 / .12); --color-border: rgb(255 255 255 / .12); --color-fill: rgb(255 255 255 / .1);
+  --color-accent: #0a84ff; --color-accent-fill: #0071e3; --color-accent-text: #0a84ff;
+  --color-on-accent: #ffffff; --color-accent-soft: #0a2a4d;
+  --color-grouped-bg: #000000; --color-grouped-cell: #1c1c1e; --color-sheet-card: #2c2c2e;
+  --color-success: #30d158; --color-warning: #ff9f0a; --color-danger: #ff453a; --color-focus: #0a84ff;
+  --shadow-1: 0 1px 3px rgb(0 0 0 / .6); --shadow-2: 0 -8px 32px rgb(0 0 0 / .6);
+  --shadow-pop: 0 12px 40px rgb(0 0 0 / .6);
 } }
+:root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] {
-  --color-bg: #000000; --color-surface: #1c1c1e; --color-surface-2: #161617; --color-glass: rgb(22 22 23 / .72);
-  --color-text: #f5f5f7; --color-text-muted: #a1a1a6; --color-border: #424245;
-  --color-accent: #2997ff; --color-on-accent: #000000; --color-accent-soft: #0b2a4a;
-  --color-success: #30d158; --color-warning: #ff9f0a; --color-danger: #ff453a; --color-focus: #2997ff;
-  --shadow-1: 0 2px 12px rgb(0 0 0 / .6); --shadow-2: 0 -8px 32px rgb(0 0 0 / .6);
+  color-scheme: dark;
+  --color-bg: #000000; --color-surface: #2c2c2e; --color-surface-2: #1c1c1e;
+  --color-glass: rgb(0 0 0 / .72); --color-popover: rgb(44 44 46 / .94);
+  --color-text: #f5f5f7; --color-text-muted: #a1a1a6;
+  --color-hairline: rgb(255 255 255 / .12); --color-border: rgb(255 255 255 / .12); --color-fill: rgb(255 255 255 / .1);
+  --color-accent: #0a84ff; --color-accent-fill: #0071e3; --color-accent-text: #0a84ff;
+  --color-on-accent: #ffffff; --color-accent-soft: #0a2a4d;
+  --color-grouped-bg: #000000; --color-grouped-cell: #1c1c1e; --color-sheet-card: #2c2c2e;
+  --color-success: #30d158; --color-warning: #ff9f0a; --color-danger: #ff453a; --color-focus: #0a84ff;
+  --shadow-1: 0 1px 3px rgb(0 0 0 / .6); --shadow-2: 0 -8px 32px rgb(0 0 0 / .6);
+  --shadow-pop: 0 12px 40px rgb(0 0 0 / .6);
 }
-@media (prefers-reduced-motion: reduce) { :root { --duration-fast: 0ms; --duration-base: 0ms; } }
+@media (prefers-reduced-motion: reduce) { :root { --duration-fast: 0ms; --duration-menu: 0ms; --duration-base: 0ms; } }

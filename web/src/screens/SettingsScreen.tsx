@@ -1,11 +1,18 @@
-// Settings (GH-40, DS-shopy-settings): addresses (CRUD, default, 422 field errors), cards (Stripe
-// Payment Element via SetupIntent, primary, remove), preferences (sizes, brands), passkeys.
-// Server strings render as React text (PATTERN-009).
-import { type FormEvent, useEffect, useRef, useState } from 'react'
+// Settings (GH-40, DS-shopy-settings; GH-59 cards and sheets): an overview of four cards, each
+// opening a sheet: addresses (CRUD, default, 422 field errors), cards (Stripe Payment Element via
+// SetupIntent, primary, remove), preferences (sizes, brands), security (passkeys); then
+// Appearance and Voice replies. Server strings render as React text (PATTERN-009).
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import type { AddressInput, Api, CategorySlug, PaymentMethod, Passkey, Preferences, SavedAddress } from '../lib/api.ts'
 import { ApiError } from '../lib/http.ts'
 import type { StripeClient } from '../lib/stripe.ts'
 import { WebAuthnCancelled, register } from '../lib/webauthn/index.ts'
+import { Sheet } from '../components/Sheet.tsx'
+import { Banner, Card, Chip, IconButton, Pill, Tag } from '../components/ui.tsx'
+import { CardIcon, ChevronIcon, FaceIdIcon, PencilIcon, PinIcon, PlusIcon, SlidersIcon, TrashIcon } from '../components/icons.tsx'
+import { getTheme, setTheme, type Theme } from '../lib/theme.ts'
+import { getVoiceReplies, setVoiceReplies } from '../lib/voiceReplies.ts'
+import { Header } from './Header.tsx'
 import './SettingsScreen.css'
 
 export type SettingsScreenProps = { api: Api; stripe: StripeClient; navigate: (path: string, replace?: boolean) => void }
@@ -86,35 +93,61 @@ function SaveButton({ busy, label, type = 'submit', onClick }: { busy: boolean; 
 
 function Confirm(props: { id: string; title: string; text: string; keep: string; onKeep: () => void; onRemove: () => void }) {
   return (
-    <div className="confirm-inline" role="alertdialog" aria-modal="false" aria-labelledby={`${props.id}-t`} aria-describedby={`${props.id}-d`}>
-      <p id={`${props.id}-t`}>
-        <strong>{props.title}</strong>
-      </p>
-      <p id={`${props.id}-d`} className="hint">
+    <Sheet title={props.title} role="alertdialog" describedBy={`${props.id}-d`} onClose={props.onKeep}>
+      <p id={`${props.id}-d`} className="sheet-text">
         {props.text}
       </p>
-      <div className="actions row">
-        <button type="button" className="secondary-btn" onClick={props.onKeep}>
-          {props.keep}
-        </button>
-        <button type="button" className="danger-btn" onClick={props.onRemove}>
+      <div className="actions">
+        <Pill variant="danger" onClick={props.onRemove}>
           Remove
-        </button>
+        </Pill>
+        <Pill onClick={props.onKeep}>{props.keep}</Pill>
       </div>
-    </div>
+    </Sheet>
   )
 }
 
-function AddRow({ label, onClick, disabled, expanded }: { label: string; onClick: () => void; disabled?: boolean; expanded?: boolean }) {
-  return (
-    <button type="button" className="add-row" onClick={onClick} disabled={disabled} aria-expanded={expanded}>
-      <span className="plus" aria-hidden="true">
-        +
-      </span>
-      {label}
-    </button>
-  )
+type Section = 'addresses' | 'cards' | 'prefs' | 'security'
+
+const THEMES: { value: Theme; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+]
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`
 }
+
+function summaries(data: Loaded): Record<Section, string> {
+  const def = data.addresses.find((a) => a.is_default)
+  const primary = data.cards.find((c) => c.is_primary)
+  const sizes = Object.keys(data.prefs.sizes).length
+  const brands = data.prefs.preferred_brands.length
+  return {
+    addresses:
+      data.addresses.length === 0
+        ? 'No addresses yet'
+        : def
+          ? `Default: ${def.label || def.street}${data.addresses.length > 1 ? ` · ${data.addresses.length} saved` : ''}`
+          : plural(data.addresses.length, 'address', 'addresses'),
+    cards:
+      data.cards.length === 0
+        ? 'No cards yet'
+        : primary
+          ? `${brandName(primary.brand)} ending ${primary.last4}${data.cards.length > 1 ? ` · ${data.cards.length} saved` : ''}`
+          : plural(data.cards.length, 'card', 'cards'),
+    prefs: sizes + brands === 0 ? 'No sizes or brands yet' : `${plural(sizes, 'size', 'sizes')} · ${plural(brands, 'brand', 'brands')}`,
+    security: data.passkeys.length === 0 ? 'Face ID is not set up' : `Face ID · ${plural(data.passkeys.length, 'passkey', 'passkeys')}`,
+  }
+}
+
+const SECTIONS: { id: Section; title: string; icon: ReactNode }[] = [
+  { id: 'addresses', title: 'Addresses', icon: <PinIcon /> },
+  { id: 'cards', title: 'Cards', icon: <CardIcon /> },
+  { id: 'prefs', title: 'Preferences', icon: <SlidersIcon /> },
+  { id: 'security', title: 'Security', icon: <FaceIdIcon /> },
+]
 
 export function SettingsScreen({ api, stripe, navigate }: SettingsScreenProps) {
   const [data, setData] = useState<Loaded | null>(null)
@@ -140,32 +173,24 @@ export function SettingsScreen({ api, stripe, navigate }: SettingsScreenProps) {
 
   const update = (patch: Partial<Loaded>) => setData((d) => (d ? { ...d, ...patch } : d))
   const done = () => setSaved(true)
+  const [open, setOpen] = useState<Section | null>(null)
+  const [theme, setThemeState] = useState<Theme>(getTheme)
+  const [voiceReplies, setVoiceState] = useState(getVoiceReplies)
+
+  const savedBanner = saved && (
+    <Banner tone="success" role="status">
+      <p>Saved.</p>
+    </Banner>
+  )
+  const sum = data ? summaries(data) : null
+  const section = SECTIONS.find((x) => x.id === open)
 
   return (
     <div className="shell settings-shell">
-      <nav className="nav" aria-label="Main">
-        <button type="button" className="back" onClick={() => navigate('/app')}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="m15 18-6-6 6-6" />
-          </svg>
-          Assistant
-        </button>
-        <span className="wordmark">Settings</span>
-        <span className="nav-spacer" aria-hidden="true" />
-      </nav>
-      <main data-testid="settings-screen" className="settings">
+      <Header navigate={navigate} />
+      <main data-testid="settings-screen" className="settings inner">
         <h1>Settings</h1>
-        {saved && (
-          <div className="alert success" role="status">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="8" cy="8" r="6.5" />
-              <path d="m5 8.2 2 2 4-4.2" />
-            </svg>
-            <div>
-              <p>Saved.</p>
-            </div>
-          </div>
-        )}
+        {!open && savedBanner}
         {loadError && (
           <ErrorAlert>
             <p>{LOAD_ERROR}</p>
@@ -174,15 +199,71 @@ export function SettingsScreen({ api, stripe, navigate }: SettingsScreenProps) {
             </button>
           </ErrorAlert>
         )}
-        {data && (
-          <>
-            <Addresses api={api} addresses={data.addresses} onChange={(addresses) => update({ addresses })} onSaved={done} />
-            <Cards api={api} stripe={stripe} cards={data.cards} onChange={(cards) => update({ cards })} onSaved={done} />
-            <PreferencesSection api={api} prefs={data.prefs} onSaved={(prefs) => (update({ prefs }), done())} />
-            <Passkeys api={api} passkeys={data.passkeys} onChange={(passkeys) => update({ passkeys })} onSaved={done} />
-          </>
+        {data && sum && (
+          <ul className="overview">
+            {SECTIONS.map((x) => (
+              <li key={x.id}>
+                <Card className="overview-card" onClick={() => (setSaved(false), setOpen(x.id))}>
+                  <span className="overview-icon" aria-hidden="true">
+                    {x.icon}
+                  </span>
+                  <span className="overview-text">
+                    <span className="overview-title">{x.title}</span>
+                    <span className="overview-sub">{sum[x.id]}</span>
+                  </span>
+                  <span className="overview-chevron" aria-hidden="true">
+                    <ChevronIcon />
+                  </span>
+                </Card>
+              </li>
+            ))}
+          </ul>
         )}
+        <div className="ui-card settings-extra">
+          <fieldset className="extra-row stacked">
+            <legend className="extra-title">Appearance</legend>
+            <div className="ui-segmented">
+              {THEMES.map((t) => (
+                <label key={t.value}>
+                  <input
+                    type="radio"
+                    name="settings-theme"
+                    value={t.value}
+                    checked={theme === t.value}
+                    onChange={() => (setTheme(t.value), setThemeState(t.value))}
+                  />
+                  <span>{t.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="extra-row">
+            <span className="extra-text">
+              <span className="extra-title" id="voice-replies-label">
+                Voice replies
+              </span>
+              <span className="overview-sub">The assistant reads its replies aloud.</span>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              className="ui-switch"
+              aria-checked={voiceReplies}
+              aria-labelledby="voice-replies-label"
+              onClick={() => (setVoiceReplies(!voiceReplies), setVoiceState(!voiceReplies))}
+            />
+          </div>
+        </div>
       </main>
+      {data && section && (
+        <Sheet title={section.title} onClose={() => (setOpen(null), setSaved(false))}>
+          {savedBanner}
+          {open === 'addresses' && <Addresses api={api} addresses={data.addresses} onChange={(addresses) => update({ addresses })} onSaved={done} />}
+          {open === 'cards' && <Cards api={api} stripe={stripe} cards={data.cards} onChange={(cards) => update({ cards })} onSaved={done} />}
+          {open === 'prefs' && <PreferencesSection api={api} prefs={data.prefs} onSaved={(prefs) => (update({ prefs }), done())} />}
+          {open === 'security' && <Passkeys api={api} passkeys={data.passkeys} onChange={(passkeys) => update({ passkeys })} onSaved={done} />}
+        </Sheet>
+      )}
     </div>
   )
 }
@@ -200,44 +281,40 @@ function Addresses(props: {
 
   return (
     <>
-      <section aria-labelledby="addr-title">
-        <h2 className="section-title" id="addr-title">
-          Delivery addresses
-        </h2>
-        <div className="group-wrap">
-          {addresses.length === 0 ? (
-            <p className="hint empty">No addresses yet. Add one so the assistant can deliver your orders.</p>
-          ) : (
-            <ul className="group">
-              {addresses.map((a) => {
-                const name = a.label || a.street
-                return (
-                  <li key={a.id}>
-                    <div className="main">
-                      <div className="title">
-                        {name}
-                        {a.is_default && <span className="badge">Default</span>}
-                      </div>
-                      <div className="sub">
-                        {a.full_name} · {a.phone}
-                        <br />
-                        {a.street}
-                        <br />
-                        {a.city}, {a.county} {a.postal_code}
-                      </div>
-                    </div>
-                    <button type="button" className="row-btn" aria-label={`Edit ${name} address`} onClick={() => setEditing(a)}>
-                      Edit
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-          <AddRow label="Add address" expanded={editing === 'new'} onClick={() => setEditing('new')} />
-        </div>
-        <p className="hint below">The default address is used for every order unless you tell the assistant another one.</p>
-      </section>
+      <p className="sheet-text">The default address is used for every order unless you tell the assistant another one.</p>
+      {addresses.length === 0 ? (
+        <p className="sheet-text">No addresses yet. Add one so the assistant can deliver your orders.</p>
+      ) : (
+        <ul className="item-list">
+          {addresses.map((a) => {
+            const name = a.label || a.street
+            return (
+              <li key={a.id} className="ui-card item">
+                <div className="main">
+                  <div className="title">
+                    {name}
+                    {a.is_default && <Tag>Default</Tag>}
+                  </div>
+                  <div className="sub">
+                    {a.full_name} · {a.phone}
+                    <br />
+                    {a.street}
+                    <br />
+                    {a.city}, {a.county} {a.postal_code}
+                  </div>
+                </div>
+                <IconButton label={`Edit ${name} address`} onClick={() => setEditing(a)}>
+                  <PencilIcon />
+                </IconButton>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <Pill variant="primary" className="add-pill" aria-expanded={editing === 'new'} onClick={() => setEditing('new')}>
+        <PlusIcon />
+        Add address
+      </Pill>
       {editing && (
         <AddressForm
           key={editing === 'new' ? 'new' : editing.id}
@@ -363,10 +440,7 @@ function AddressForm(props: {
 
   const byName = Object.fromEntries(FIELDS.map((f) => [f.name, f])) as Record<keyof AddressInput, (typeof FIELDS)[number]>
   return (
-    <section aria-labelledby="addr-form-title">
-      <h2 className="section-title" id="addr-form-title">
-        {address ? 'Edit address' : 'New address'}
-      </h2>
+    <Sheet title={address ? 'Edit address' : 'New address'} onClose={onCancel}>
       <form className="settings-form" onSubmit={submit} noValidate>
         {error && (
           <ErrorAlert>
@@ -386,29 +460,26 @@ function AddressForm(props: {
           <input type="checkbox" checked={makeDefault} disabled={address?.is_default} onChange={(e) => setMakeDefault(e.target.checked)} />
           Make this my default address
         </label>
-        <div className="actions row">
-          <button type="button" className="secondary-btn" onClick={onCancel}>
-            Cancel
-          </button>
+        <div className="actions">
           <SaveButton busy={busy} label="Save address" />
-        </div>
-        {address &&
-          (confirming ? (
-            <Confirm
-              id="addr-del"
-              title="Remove this address?"
-              text="The assistant won’t deliver to it any more."
-              keep="Keep address"
-              onKeep={() => setConfirming(false)}
-              onRemove={() => void remove()}
-            />
-          ) : (
-            <button type="button" className="link-btn danger" onClick={() => setConfirming(true)}>
+          {address && (
+            <Pill className="danger-text" onClick={() => setConfirming(true)}>
               Remove address
-            </button>
-          ))}
+            </Pill>
+          )}
+        </div>
       </form>
-    </section>
+      {address && confirming && (
+        <Confirm
+          id="addr-del"
+          title="Remove this address?"
+          text="The assistant won’t deliver to it any more."
+          keep="Keep address"
+          onKeep={() => setConfirming(false)}
+          onRemove={() => void remove()}
+        />
+      )}
+    </Sheet>
   )
 }
 
@@ -447,77 +518,63 @@ function Cards(props: { api: Api; stripe: StripeClient; cards: PaymentMethod[]; 
 
   return (
     <>
-      <section aria-labelledby="cards-title">
-        <h2 className="section-title" id="cards-title">
-          Cards
-        </h2>
-        {error && (
-          <ErrorAlert>
-            <p>{error}</p>
-          </ErrorAlert>
-        )}
-        <div className="group-wrap">
-          {cards.length === 0 ? (
-            <p className="hint empty">No cards yet. Add one to pay for orders.</p>
-          ) : (
-            <ul className="group">
-              {cards.map((c) => {
-                const name = brandName(c.brand)
-                return (
-                  <li key={c.id}>
-                    <span className="card-icon" aria-hidden="true">
-                      {brandShort(c.brand)}
-                    </span>
-                    <div className="main">
-                      <div className="title">
-                        {name} •••• {c.last4}
-                        {c.is_primary && <span className="badge">Primary</span>}
-                      </div>
-                      <div className="sub">
-                        Expires {String(c.exp_month).padStart(2, '0')}/{String(c.exp_year % 100).padStart(2, '0')}
-                      </div>
-                    </div>
-                    {!c.is_primary && (
-                      <button
-                        type="button"
-                        className="row-btn"
-                        aria-label={`Make ${name} ending ${c.last4} primary`}
-                        onClick={() => void makePrimary(c.id)}
-                      >
-                        Make primary
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="row-btn danger"
-                      aria-label={`Remove ${name} ending ${c.last4}`}
-                      onClick={() => setConfirmId(c.id)}
-                    >
-                      Remove
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-          <AddRow label="Add card" disabled={!stripe.available} expanded={adding} onClick={() => setAdding(true)} />
-        </div>
-        {confirmId !== null && (
-          <Confirm
-            id="card-del"
-            title="Remove this card?"
-            text="You can add it again later."
-            keep="Keep card"
-            onKeep={() => setConfirmId(null)}
-            onRemove={() => void remove(confirmId)}
-          />
-        )}
-        <p className="hint below">
-          {stripe.available
-            ? 'The confirmation sheet always shows which card will be charged. Cards are never added by voice.'
-            : 'Adding cards is unavailable right now: payments are not configured.'}
-        </p>
-      </section>
+      {error && (
+        <ErrorAlert>
+          <p>{error}</p>
+        </ErrorAlert>
+      )}
+      {cards.length === 0 ? (
+        <p className="sheet-text">No cards yet. Add one to pay for orders.</p>
+      ) : (
+        <ul className="item-list">
+          {cards.map((c) => {
+            const name = brandName(c.brand)
+            return (
+              <li key={c.id} className="ui-card item">
+                <span className="card-icon" aria-hidden="true">
+                  {brandShort(c.brand)}
+                </span>
+                <div className="main">
+                  <div className="title">
+                    {name} •••• {c.last4}
+                    {c.is_primary && <Tag>Primary</Tag>}
+                  </div>
+                  <div className="sub">
+                    Expires {String(c.exp_month).padStart(2, '0')}/{String(c.exp_year % 100).padStart(2, '0')}
+                  </div>
+                  {!c.is_primary && (
+                    <Pill className="small make-primary" aria-label={`Make ${name} ending ${c.last4} primary`} onClick={() => void makePrimary(c.id)}>
+                      Make primary
+                    </Pill>
+                  )}
+                </div>
+                <IconButton label={`Remove ${name} ending ${c.last4}`} tone="danger" onClick={() => setConfirmId(c.id)}>
+                  <TrashIcon />
+                </IconButton>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <Pill variant="primary" className="add-pill" disabled={!stripe.available} aria-expanded={adding} onClick={() => setAdding(true)}>
+        <PlusIcon />
+        Add card
+      </Pill>
+      <p className="sheet-text">
+        {stripe.available
+          ? 'The confirmation sheet always shows which card will be charged. Cards are never added by voice.'
+          : 'Adding cards is unavailable right now: payments are not configured.'}
+      </p>
+      {confirmId !== null && (
+        <Confirm
+          id="card-del"
+          title="Remove this card?"
+          text="You can add it again later."
+          keep="Keep card"
+          onKeep={() => setConfirmId(null)}
+          onRemove={() => void remove(confirmId)}
+        />
+      )}
       {adding && stripe.available && (
         <CardForm
           api={api}
@@ -586,24 +643,16 @@ function CardForm(props: { api: Api; stripe: StripeClient; onCancel: () => void;
   }
 
   return (
-    <section aria-labelledby="new-card-title">
-      <h2 className="section-title" id="new-card-title">
-        Add card
-      </h2>
+    <Sheet title="Add card" onClose={onCancel}>
       {error && (
         <ErrorAlert>
           <p>{error}</p>
         </ErrorAlert>
       )}
       <div className="payment-element" ref={host} aria-busy={!ready || undefined} />
-      <div className="actions row">
-        <button type="button" className="secondary-btn" onClick={onCancel}>
-          Cancel
-        </button>
-        <SaveButton busy={busy} label="Save card" type="button" onClick={() => void save()} />
-      </div>
+      <SaveButton busy={busy} label="Save card" type="button" onClick={() => void save()} />
       <p className="lock">Test mode · payments by Stripe</p>
-    </section>
+    </Sheet>
   )
 }
 
@@ -654,88 +703,73 @@ function PreferencesSection(props: { api: Api; prefs: Preferences; onSaved: (p: 
 
   const sizes = CATEGORIES.filter(([slug]) => prefs.sizes[slug])
   return (
-    <section aria-labelledby="prefs-title">
-      <h2 className="section-title" id="prefs-title">
-        Preferences
-      </h2>
-      <p className="hint lead-hint">The assistant uses these only when they matter for what you ask.</p>
-      <form className="settings-form" onSubmit={submit}>
-        {error && (
-          <ErrorAlert>
-            <p>{error}</p>
-          </ErrorAlert>
+    <form className="settings-form" onSubmit={submit}>
+      <p className="sheet-text">The assistant uses these only when they matter for what you ask.</p>
+      {error && (
+        <ErrorAlert>
+          <p>{error}</p>
+        </ErrorAlert>
+      )}
+      <fieldset>
+        <legend className="legend">Sizes</legend>
+        {sizes.length > 0 && (
+          <ul className="ui-chips">
+            {sizes.map(([slug, label]) => (
+              <Chip key={slug} removeLabel={`Remove size ${label}: ${prefs.sizes[slug]}`} onRemove={() => removeSize(slug)}>
+                {`${label}: ${prefs.sizes[slug]}`}
+              </Chip>
+            ))}
+          </ul>
         )}
-        <fieldset>
-          <legend className="legend">Sizes</legend>
-          {sizes.length > 0 && (
-            <ul className="chips">
-              {sizes.map(([slug, label]) => (
-                <li className="chip" key={slug}>
-                  {`${label}: ${prefs.sizes[slug]}`}
-                  <button type="button" aria-label={`Remove size ${label}: ${prefs.sizes[slug]}`} onClick={() => removeSize(slug)}>
-                    <XIcon />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="two">
-            <div className="field">
-              <label htmlFor="p-size-kind">Size for</label>
-              <select id="p-size-kind" value={sizeFor} onChange={(e) => setSizeFor(e.target.value as CategorySlug)}>
-                {CATEGORIES.map(([slug, label]) => (
-                  <option key={slug} value={slug}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="p-size">Size</label>
-              <input id="p-size" placeholder="e.g. M" value={size} onChange={(e) => setSize(e.target.value)} />
-            </div>
-          </div>
-          <button type="button" className="secondary-btn" onClick={addSize}>
-            Add size
-          </button>
-        </fieldset>
-        <fieldset>
-          <legend className="legend">Favourite brands</legend>
-          {prefs.preferred_brands.length > 0 && (
-            <ul className="chips">
-              {prefs.preferred_brands.map((b) => (
-                <li className="chip" key={b}>
-                  {b}
-                  <button
-                    type="button"
-                    aria-label={`Remove brand ${b}`}
-                    onClick={() => setPrefs((p) => ({ ...p, preferred_brands: p.preferred_brands.filter((x) => x !== b) }))}
-                  >
-                    <XIcon />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="field">
-            <label htmlFor="p-brand">Add a brand</label>
-            <input id="p-brand" autoComplete="off" placeholder="e.g. Ariel" value={brand} onChange={(e) => setBrand(e.target.value)} />
-          </div>
-          <button type="button" className="secondary-btn" onClick={addBrand}>
-            Add brand
-          </button>
-        </fieldset>
+        <div className="add-inline">
+          <label htmlFor="p-size-kind" className="visually-hidden">
+            Size for
+          </label>
+          <select id="p-size-kind" value={sizeFor} onChange={(e) => setSizeFor(e.target.value as CategorySlug)}>
+            {CATEGORIES.map(([slug, label]) => (
+              <option key={slug} value={slug}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <label htmlFor="p-size" className="visually-hidden">
+            Size
+          </label>
+          <input id="p-size" className="short" placeholder="Size" value={size} onChange={(e) => setSize(e.target.value)} />
+          <IconButton label="Add size" tone="accent" onClick={addSize}>
+            <PlusIcon />
+          </IconButton>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend className="legend">Favourite brands</legend>
+        {prefs.preferred_brands.length > 0 && (
+          <ul className="ui-chips">
+            {prefs.preferred_brands.map((b) => (
+              <Chip
+                key={b}
+                removeLabel={`Remove brand ${b}`}
+                onRemove={() => setPrefs((p) => ({ ...p, preferred_brands: p.preferred_brands.filter((x) => x !== b) }))}
+              >
+                {b}
+              </Chip>
+            ))}
+          </ul>
+        )}
+        <div className="add-inline">
+          <label htmlFor="p-brand" className="visually-hidden">
+            Add a brand
+          </label>
+          <input id="p-brand" autoComplete="off" placeholder="Add a brand, e.g. Ariel" value={brand} onChange={(e) => setBrand(e.target.value)} />
+          <IconButton label="Add brand" tone="accent" onClick={addBrand}>
+            <PlusIcon />
+          </IconButton>
+        </div>
+      </fieldset>
+      <div className="sticky-save">
         <SaveButton busy={busy} label="Save preferences" />
-      </form>
-    </section>
-  )
-}
-
-function XIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-      <path d="m4 4 8 8M12 4l-8 8" />
-    </svg>
+      </div>
+    </form>
   )
 }
 
@@ -782,44 +816,47 @@ function Passkeys(props: { api: Api; passkeys: Passkey[]; onChange: (p: Passkey[
   }
 
   return (
-    <section aria-labelledby="pass-title">
-      <h2 className="section-title" id="pass-title">
-        Passkeys (Face ID)
-      </h2>
+    <>
+      <p className="sheet-text">A passkey confirms every order with Face ID.</p>
       {error && (
         <ErrorAlert>
           <p>{error}</p>
         </ErrorAlert>
       )}
-      <div className="group-wrap">
-        {passkeys.length > 0 && (
-          <ul className="group">
-            {passkeys.map((p) => {
-              const added = day(p.created_at)
-              return (
-                <li key={p.id}>
-                  <span className="card-icon" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M2 7V4a2 2 0 0 1 2-2h3M17 2h3a2 2 0 0 1 2 2v3M22 17v3a2 2 0 0 1-2 2h-3M7 22H4a2 2 0 0 1-2-2v-3" />
-                      <path d="M8 9v1.5M16 9v1.5M12 9v4h-1M9 16c1.7 1.3 4.3 1.3 6 0" />
-                    </svg>
-                  </span>
-                  <div className="main">
-                    <div className="title">Passkey</div>
-                    <div className="sub">
-                      Added {added} · {p.last_used_at ? `last used ${day(p.last_used_at)}` : 'never used'}
-                    </div>
+      {only && (
+        <Banner tone="warning">
+          <p>
+            <strong>This is your only passkey</strong>Without it you can’t place orders. Add another passkey before you remove this one.
+          </p>
+        </Banner>
+      )}
+      {passkeys.length > 0 && (
+        <ul className="item-list">
+          {passkeys.map((p) => {
+            const added = day(p.created_at)
+            return (
+              <li key={p.id} className="ui-card item">
+                <span className="item-icon" aria-hidden="true">
+                  <FaceIdIcon />
+                </span>
+                <div className="main">
+                  <div className="title">Passkey</div>
+                  <div className="sub">
+                    Added {added} · {p.last_used_at ? `last used ${day(p.last_used_at)}` : 'never used'}
                   </div>
-                  <button type="button" className="row-btn danger" aria-label={`Remove passkey added ${added}`} onClick={() => setConfirmId(p.id)}>
-                    Remove
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        <AddRow label={busy ? 'Waiting for Face ID…' : 'Add a passkey'} disabled={busy} onClick={() => void add()} />
-      </div>
+                </div>
+                <IconButton label={`Remove passkey added ${added}`} tone="danger" onClick={() => setConfirmId(p.id)}>
+                  <TrashIcon />
+                </IconButton>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <Pill variant="primary" className="add-pill" disabled={busy} onClick={() => void add()}>
+        {!busy && <PlusIcon />}
+        {busy ? 'Waiting for Face ID…' : 'Add a passkey'}
+      </Pill>
       {confirmId !== null &&
         (only ? (
           <Confirm
@@ -840,21 +877,6 @@ function Passkeys(props: { api: Api; passkeys: Passkey[]; onChange: (p: Passkey[
             onRemove={() => void remove(confirmId)}
           />
         ))}
-      {only && confirmId === null && (
-        <div className="alert warning">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M8 1.8 15 14H1z" />
-            <path d="M8 6v3.5M8 11.5v.3" />
-          </svg>
-          <div>
-            <p>
-              <strong>This is your only passkey</strong>Without it you can’t place orders. Add another passkey before you
-              remove this one.
-            </p>
-          </div>
-        </div>
-      )}
-      <p className="hint below">A passkey confirms every order.</p>
-    </section>
+    </>
   )
 }

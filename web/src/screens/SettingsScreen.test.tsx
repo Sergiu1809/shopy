@@ -50,6 +50,10 @@ function renderSettings(api = fakeApi(), stripe = noStripe) {
   return api
 }
 
+// GH-59: each section lives in a sheet opened from its overview card.
+const openSection = async (name: string) =>
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }))
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -58,18 +62,24 @@ afterEach(() => {
 test('lists addresses, cards, preferences and passkeys', async () => {
   renderSettings()
   expect(screen.getByTestId('settings-screen')).toBeDefined()
+  await openSection('Addresses')
   expect(await screen.findByRole('button', { name: 'Edit Home address' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Edit Office address' })).toBeDefined()
+  await openSection('Cards')
   expect(screen.getByText(/•••• 4242/)).toBeDefined()
   expect(screen.getByText('Expires 12/28')).toBeDefined()
+  await openSection('Preferences')
   expect(screen.getByText('Clothing: M')).toBeDefined()
   expect(screen.getByText('Ariel')).toBeDefined()
+  await openSection('Security')
   expect(screen.getByText('This is your only passkey')).toBeDefined()
 })
 
 test('empty lists show the empty hints', async () => {
   renderSettings(fakeApi({ listAddresses: vi.fn(async () => []), listPaymentMethods: vi.fn(async () => []) }))
+  await openSection('Addresses')
   expect(await screen.findByText('No addresses yet. Add one so the assistant can deliver your orders.')).toBeDefined()
+  await openSection('Cards')
   expect(screen.getByText('No cards yet. Add one to pay for orders.')).toBeDefined()
 })
 
@@ -77,11 +87,13 @@ test('a load error shows try again, which reloads', async () => {
   const listAddresses = vi.fn().mockRejectedValueOnce(new ApiError(0, 'network', 'x')).mockResolvedValue([home])
   renderSettings(fakeApi({ listAddresses }))
   fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+  await openSection('Addresses')
   expect(await screen.findByRole('button', { name: 'Edit Home address' })).toBeDefined()
 })
 
 test('adds an address', async () => {
   const api = renderSettings()
+  await openSection('Addresses')
   fireEvent.click(await screen.findByRole('button', { name: 'Add address' }))
   fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Ana Pop' } })
   fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '0700000002' } })
@@ -106,6 +118,7 @@ test('a 422 marks the fields and focuses the first invalid one', async () => {
     ])
   })
   renderSettings(fakeApi({ createAddress }))
+  await openSection('Addresses')
   fireEvent.click(await screen.findByRole('button', { name: 'Add address' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save address' }))
   expect(await screen.findByText('Enter a phone number.')).toBeDefined()
@@ -117,6 +130,7 @@ test('a 422 marks the fields and focuses the first invalid one', async () => {
 
 test('edits an address and makes it default', async () => {
   const api = renderSettings()
+  await openSection('Addresses')
   fireEvent.click(await screen.findByRole('button', { name: 'Edit Office address' }))
   expect((screen.getByLabelText('Full name') as HTMLInputElement).value).toBe('Ana Pop')
   fireEvent.change(screen.getByLabelText('City'), { target: { value: 'Turda' } })
@@ -128,6 +142,7 @@ test('edits an address and makes it default', async () => {
 
 test('makes a card primary and removes one after confirming', async () => {
   const api = renderSettings()
+  await openSection('Cards')
   fireEvent.click(await screen.findByRole('button', { name: 'Make Mastercard ending 4444 primary' }))
   await waitFor(() => expect(api.setPrimaryPaymentMethod).toHaveBeenCalledWith(6))
   fireEvent.click(await screen.findByRole('button', { name: 'Remove Visa ending 4242' }))
@@ -138,7 +153,9 @@ test('makes a card primary and removes one after confirming', async () => {
 
 test('without a Stripe key the card form is unavailable', async () => {
   renderSettings()
+  await openSection('Addresses')
   await screen.findByRole('button', { name: 'Edit Home address' })
+  await openSection('Cards')
   expect(screen.getByText(/Adding cards is unavailable/)).toBeDefined()
 })
 
@@ -151,6 +168,7 @@ test('adds a card through the Payment Element', async () => {
   }
   const stripe = createStripeClient({ publishableKey: 'pk_test_x', loader: async () => fake })
   const api = renderSettings(fakeApi(), stripe)
+  await openSection('Cards')
   fireEvent.click(await screen.findByRole('button', { name: 'Add card' }))
   await waitFor(() => expect(mount).toHaveBeenCalled())
   expect(api.createSetupIntent).toHaveBeenCalled()
@@ -167,6 +185,7 @@ test('a card error shows the alert', async () => {
   }
   const stripe = createStripeClient({ publishableKey: 'pk_test_x', loader: async () => fake })
   renderSettings(fakeApi(), stripe)
+  await openSection('Cards')
   fireEvent.click(await screen.findByRole('button', { name: 'Add card' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Save card' }))
   expect(
@@ -176,6 +195,7 @@ test('a card error shows the alert', async () => {
 
 test('saves preferences with an added size and brand, and a removed one', async () => {
   const api = renderSettings()
+  await openSection('Preferences')
   await screen.findByText('Ariel')
   fireEvent.click(screen.getByRole('button', { name: 'Remove brand Ariel' }))
   fireEvent.change(screen.getByLabelText('Add a brand'), { target: { value: 'Philips' } })
@@ -191,6 +211,7 @@ test('saves preferences with an added size and brand, and a removed one', async 
 
 test('removing the only passkey asks first', async () => {
   const api = renderSettings()
+  await openSection('Security')
   fireEvent.click(await screen.findByRole('button', { name: /Remove passkey/ }))
   const dialog = await screen.findByRole('alertdialog')
   expect(within(dialog).getByText('Remove your only passkey?')).toBeDefined()
@@ -211,8 +232,20 @@ test('adds a passkey', async () => {
     value: { create: vi.fn(async () => ({ toJSON: () => ({ id: 'n' }) })), get: vi.fn() },
   })
   const api = renderSettings()
+  await openSection('Security')
   fireEvent.click(await screen.findByRole('button', { name: 'Add a passkey' }))
   await waitFor(() => expect(api.passkeyRegisterVerify).toHaveBeenCalledWith({ id: 'n' }))
   await waitFor(() => expect(screen.queryByText('This is your only passkey')).toBeNull())
   Object.defineProperty(navigator, 'credentials', { configurable: true, value: undefined })
+})
+
+test('the Voice replies switch persists the choice the assistant reads', async () => {
+  localStorage.clear()
+  renderSettings()
+  const toggle = await screen.findByRole('switch', { name: 'Voice replies' })
+  expect(toggle.getAttribute('aria-checked')).toBe('true')
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute('aria-checked')).toBe('false')
+  expect(localStorage.getItem('shopy.voiceReplies')).toBe('off')
+  localStorage.clear()
 })

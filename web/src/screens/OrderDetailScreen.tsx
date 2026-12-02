@@ -1,11 +1,13 @@
-// One order (DS-shopy-order-detail): GET /me/orders/{id}; 404 for a missing or foreign order.
-// No cancel button: the voice hint names the phrase (D-017). Server strings are React text (PATTERN-009).
+// One order (DS-shopy-order-detail, GH-59): GET /me/orders/{id}; 404 for a missing or foreign order.
+// Shown in a sheet over the orders list. No cancel button: the voice hint names the phrase (D-017).
+// Server strings are React text (PATTERN-009).
 import { useCallback, useEffect, useState } from 'react'
 import type { Api, OrderDetail } from '../lib/api.ts'
 import { formatPrice } from '../lib/format.ts'
 import { ApiError } from '../lib/http.ts'
 import { addressLabel, cardLabel } from './ConfirmSheet.tsx'
-import { formatDay, StatusBadge } from './OrdersScreen.tsx'
+import { Banner } from '../components/ui.tsx'
+import { formatDay, OrdersScreen, StatusBadge } from './OrdersScreen.tsx'
 import './OrdersScreen.css'
 
 export type OrderDetailScreenProps = { api: Api; orderId: number; navigate: (path: string, replace?: boolean) => void }
@@ -16,22 +18,24 @@ function StatusNotice({ order, navigate }: { order: OrderDetail; navigate: Order
   switch (order.status) {
     case 'PLACED':
       return (
-        <div className="alert info">
+        <Banner>
           <strong>To cancel, ask the assistant</strong>
-          <p lang="ro">{`Say “anulează comanda ${order.id}”. You can cancel until the order ships.`}</p>
-        </div>
+          <p>
+            Say <span lang="ro">{`„Anulează comanda #${order.id}”`}</span> to the assistant. You can cancel until the order ships.
+          </p>
+        </Banner>
       )
     case 'PLACING':
       return <p className="muted">Your payment is being processed. This page updates when it finishes.</p>
     case 'PAYMENT_FAILED':
       return (
-        <div className="alert" role="alert">
+        <Banner tone="danger" role="alert">
           <strong>The payment didn’t go through</strong>
           <p>Nothing was shipped and the items were released. Check your card in Settings, then ask the assistant to order again.</p>
           <button type="button" className="link-btn" onClick={() => navigate('/settings')}>
             Open Settings
           </button>
-        </div>
+        </Banner>
       )
     case 'SHIPPED':
     case 'DELIVERED':
@@ -43,7 +47,13 @@ function StatusNotice({ order, navigate }: { order: OrderDetail; navigate: Order
   }
 }
 
+/** /orders/:id: the orders list with this order's sheet open. */
 export function OrderDetailScreen({ api, orderId, navigate }: OrderDetailScreenProps) {
+  return <OrdersScreen api={api} navigate={navigate} openId={orderId} />
+}
+
+/** The order sheet's content. */
+export function OrderDetail({ api, orderId, navigate }: OrderDetailScreenProps) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' })
 
   const fetchOrder = useCallback(() => {
@@ -57,14 +67,7 @@ export function OrderDetailScreen({ api, orderId, navigate }: OrderDetailScreenP
   useEffect(fetchOrder, [fetchOrder])
 
   return (
-    <main data-testid="order-detail-screen" className="orders">
-      <nav className="crumbs" aria-label="Breadcrumb">
-        <button type="button" className="link-btn" onClick={() => navigate('/orders')}>
-          Orders
-        </button>
-        <span aria-hidden="true"> / </span>
-        <span>{`#${orderId}`}</span>
-      </nav>
+    <div className="order-detail">
       {load.kind === 'loading' && (
         <p className="muted" role="status">
           Loading order…
@@ -89,8 +92,7 @@ export function OrderDetailScreen({ api, orderId, navigate }: OrderDetailScreenP
       )}
       {load.kind === 'ok' && (
         <>
-          <h1>{`Order #${load.order.id}`}</h1>
-          <p className="muted">
+          <p className="muted order-meta">
             {`Placed on ${formatDay(load.order.placed_at ?? load.order.created_at)} · `}
             <StatusBadge status={load.order.status} />
           </p>
@@ -104,7 +106,7 @@ export function OrderDetailScreen({ api, orderId, navigate }: OrderDetailScreenP
                     {item.name}
                   </span>
                   <span className="each">{`${item.quantity} × ${formatPrice(item.unit_price_minor)}`}</span>
-                  <span>{formatPrice(item.quantity * item.unit_price_minor)}</span>
+                  <span className="price">{formatPrice(item.quantity * item.unit_price_minor)}</span>
                 </li>
               ))}
             </ul>
@@ -120,7 +122,7 @@ export function OrderDetailScreen({ api, orderId, navigate }: OrderDetailScreenP
           <section className="detail-section">
             <dl className="detail-kv">
               <dt>Deliver to</dt>
-              <dd lang="ro">{`${addressLabel(load.order.address)} · ${load.order.address.phone}`}</dd>
+              <dd className="detail-address" lang="ro">{`${addressLabel(load.order.address)} · ${load.order.address.phone}`}</dd>
               {load.order.payment_method && (
                 <>
                   <dt>Paid with</dt>
@@ -133,6 +135,6 @@ export function OrderDetailScreen({ api, orderId, navigate }: OrderDetailScreenP
           </section>
         </>
       )}
-    </main>
+    </div>
   )
 }

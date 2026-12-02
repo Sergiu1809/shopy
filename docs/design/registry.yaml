@@ -18,7 +18,15 @@ designs:
     brief: "§9.5 Assistant (home)"
     mocks:
       - docs/design/mocks/DS-shopy-assistant-cart.html
-    notes: "Phone mock (390 px), light/dark, provisional tokens (Q-008). GH-8. Built in GH-23 (text input only; mic, settings, cart and Add to cart hidden until P4/P5; Thinking, limit, error, image placeholders composed from mock components, gate B B2 (b)). GH-39 adds the cart drawer (second mock, approved; the entry stays implemented because the rest of the screen is built): nav cart button with count plus Orders and Settings icons; bottom sheet on the phone, 400 px right-hand drawer on desktop; empty, one, many, long names, updating, update failed, missing address or card, missing passkey, item removed with an Undo bar; amounts in RON (D-025). Cart mock Confirmed by the developer 2026-11-30 (GH-39 gate C). Orders and Settings icons stay in the top bar."
+    notes: "Phone mock (390 px), light/dark, provisional tokens (Q-008). GH-8. Built in GH-23 (text input only; mic, settings, cart and Add to cart hidden until P4/P5; Thinking, limit, error, image placeholders composed from mock components, gate B B2 (b)). GH-39 adds the cart drawer (second mock, approved; the entry stays implemented because the rest of the screen is built): nav cart button with count plus Orders and Settings icons; bottom sheet on the phone, 400 px right-hand drawer on desktop; empty, one, many, long names, updating, update failed, missing address or card, missing passkey, item removed with an Undo bar; amounts in RON (D-025). Cart mock Confirmed by the developer 2026-11-30 (GH-39 gate C). Orders and Settings icons stay in the top bar. GH-56 (redesign step 1, developer spec 2026-12-01, confirmed): nav replaced by the shared header and menu (DS-shopy-header); empty state with four Romanian suggestion chips; floating pill composer with round icon buttons (voice replies, mic or Stop, send), pulsing mic, keyboard and safe-area insets; accent-fill user bubbles; 20 px cards; tabular prices. Screenshots: docs/agents/tasks/GH-56/screenshots/. GH-58: cart drawer restyled (cell colour, grabber, filled close button, tabular amounts). GH-59: the cart drawer runs on the shared Sheet component (swipe down, focus trap); the Face ID notice is a Banner."
+  - id: DS-shopy-header
+    kind: component
+    name: Header and menu popover
+    status: implemented
+    mock: null
+    source: web/src/screens/Header.tsx
+    brief: "§9.5"
+    notes: "GH-56, the developer's spec of 2026-12-01 (confirmed; DESIGN.md, Step-1 design). Sticky wordmark header with one round menu button; popover with Assistant, New chat and Cart (assistant screen only), Orders, Settings and the Appearance switch (System/Light/Dark, localStorage shopy.theme, data-theme on html). Used by the assistant, Settings, Orders and Order detail screens. Solid surface popover (backdrop blur nested inside the blurred header did not render legibly)."
   - id: DS-shopy-settings
     kind: screen
     name: Settings (addresses, cards)
@@ -26,7 +34,7 @@ designs:
     mock: docs/design/mocks/DS-shopy-settings.html
     source: null
     brief: "§9.5 Settings"
-    notes: "GH-8 addresses and cards; GH-39 adds preferences (sizes, brands), passkeys (last-passkey warning and remove confirmation), input outlines in --color-text-muted (3:1), list rows on --color-surface (accent on --color-surface-2 is below AA), the Stripe Payment Element as a marked placeholder, 422, empty, saving and error states. Fake data only (test card 4242). Confirmed by the developer 2026-11-30 (GH-39 gate C)."
+    notes: "GH-8 addresses and cards; GH-39 adds preferences (sizes, brands), passkeys (last-passkey warning and remove confirmation), input outlines in --color-text-muted (3:1), list rows on --color-surface (accent on --color-surface-2 is below AA), the Stripe Payment Element as a marked placeholder, 422, empty, saving and error states. Fake data only (test card 4242). Confirmed by the developer 2026-11-30 (GH-39 gate C). GH-58 (redesign step 2, developer spec 2026-12-01): back chevron and 34 px large title instead of breadcrumbs, iOS grouped cells (--color-grouped-bg/-cell), 20 px cards without borders, soft tinted status pills, pill buttons with .97 press (DESIGN.md, Step-2 design). GH-59 (redesign step 3, developer spec 2026-12-01): replaces the GH-58 grouped-list look; see DESIGN.md, Step-3 design."
   - id: DS-shopy-auth-login
     kind: screen
     name: Log in
@@ -66,7 +74,7 @@ designs:
     mock: docs/design/mocks/DS-shopy-orders.html
     source: null
     brief: "§9.5 Orders"
-    notes: "Phone 390 px and desktop 720 px column, light/dark. Status badges with icon and text (Placing, Placed, Payment failed, Shipped, Cancelled); empty, loading, error, many. No cancel button (voice only). GH-39. Confirmed by the developer 2026-11-30 (GH-39 gate C)."
+    notes: "Phone 390 px and desktop 720 px column, light/dark. Status badges with icon and text (Placing, Placed, Payment failed, Shipped, Cancelled); empty, loading, error, many. No cancel button (voice only). GH-39. Confirmed by the developer 2026-11-30 (GH-39 gate C). GH-58 (redesign step 2, developer spec 2026-12-01): back chevron and 34 px large title instead of breadcrumbs, iOS grouped cells (--color-grouped-bg/-cell), 20 px cards without borders, soft tinted status pills, pill buttons with .97 press (DESIGN.md, Step-2 design). GH-59 (redesign step 3, developer spec 2026-12-01): replaces the GH-58 grouped-list look; see DESIGN.md, Step-3 design."
   - id: DS-shopy-order-detail
     kind: screen
     name: Order detail
@@ -74,4 +82,4 @@ designs:
     mock: docs/design/mocks/DS-shopy-order-detail.html
     source: null
     brief: "§9.5 Orders; §12.7-§12.9"
-    notes: "Phone 390 px and desktop 720 px column, light/dark. Per status (placed, placing, payment failed, shipped, cancelled), status timeline, items and totals, address, card, delivery estimate placeholder (Q-002), To cancel ask the assistant, loading, 404, error. GH-39. Confirmed by the developer 2026-11-30 (GH-39 gate C)."
+    notes: "Phone 390 px and desktop 720 px column, light/dark. Per status (placed, placing, payment failed, shipped, cancelled), status timeline, items and totals, address, card, delivery estimate placeholder (Q-002), To cancel ask the assistant, loading, 404, error. GH-39. Confirmed by the developer 2026-11-30 (GH-39 gate C). GH-58 (redesign step 2, developer spec 2026-12-01): back chevron and 34 px large title instead of breadcrumbs, iOS grouped cells (--color-grouped-bg/-cell), 20 px cards without borders, soft tinted status pills, pill buttons with .97 press (DESIGN.md, Step-2 design). GH-59 (redesign step 3, developer spec 2026-12-01): replaces the GH-58 grouped-list look; see DESIGN.md, Step-3 design."
