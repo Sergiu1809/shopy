@@ -192,5 +192,14 @@ def test_head_operation_check(migrated_url: str) -> None:
     )
     assert row.definition == (
         "CHECK ((operation = ANY (ARRAY['embedding'::text, 'llm_input'::text,"
-        " 'llm_output'::text, 'stt'::text])))"
+        " 'llm_output'::text, 'stt'::text, 'tts'::text])))"
     )
+
+
+def test_non_latin_transcript_counts_as_empty() -> None:
+    from app.voice.stt import looks_foreign
+
+    assert looks_foreign("Продолжение следует")
+    assert looks_foreign("ご視聴ありがとうございました")
+    assert not looks_foreign("Vreau un hanorac negru, mărimea L.")
+    assert not looks_foreign("  ")

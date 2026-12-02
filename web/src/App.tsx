@@ -74,6 +74,7 @@ function App({ session: given }: { session?: AuthSession }) {
         getToken: () => session.getAccessToken(),
         refreshToken: () => session.refresh(),
         onEvent,
+        resume: true,
       }),
     [session],
   )

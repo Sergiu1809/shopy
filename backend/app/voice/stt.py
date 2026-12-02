@@ -7,6 +7,7 @@ seconds, rounded up). The audio is never stored or logged.
 
 import math
 import os
+import unicodedata
 from collections.abc import Mapping
 from decimal import Decimal
 from typing import Protocol
@@ -42,6 +43,25 @@ class SttProvider(Protocol):
     async def transcribe(self, audio: bytes, mime_type: str) -> str: ...
 
 
+# Steers the model to Romanian and the store's words; it also lowers invented text
+# from near-silence or echo (developer report, 2026-12-01).
+STT_PROMPT = (
+    "Conversație în limba română cu asistentul unui magazin online. Cuvinte "
+    "frecvente: hanorac, tricou, adidași, geacă, mărimea S, M, L, XL, XXL, culoare, "
+    "negru, coș, comandă, da, nu, Nike, Adidas, Under Armour, The North Face, Puma, "
+    "fleece, CeraVe, Garnier, Philips, Samsung, Xiaomi, JBL, IKEA."
+)
+
+
+def looks_foreign(text: str) -> bool:
+    """True when most letters are not Latin (a Romanian utterance never is)."""
+    letters = [c for c in text if c.isalpha()]
+    if not letters:
+        return False
+    other = sum(1 for c in letters if "LATIN" not in unicodedata.name(c, ""))
+    return other * 3 > len(letters)
+
+
 class OpenAISttProvider:
     provider = "openai"
 
@@ -57,13 +77,16 @@ class OpenAISttProvider:
         name = f"utterance.{_EXTENSIONS.get(mime_type, 'bin')}"
         try:
             result = await self._client.audio.transcriptions.create(
-                model=self.model, file=(name, audio, mime_type), language="ro"
+                model=self.model,
+                file=(name, audio, mime_type),
+                language="ro",
+                prompt=STT_PROMPT,
             )
         except openai.APIError as exc:
             status = getattr(exc, "status_code", None)
             suffix = f" ({status})" if status is not None else ""
             raise SttError(f"openai {type(exc).__name__}{suffix}") from None
-        return result.text
+        return "" if looks_foreign(result.text) else result.text
 
 
 async def metered_transcribe(

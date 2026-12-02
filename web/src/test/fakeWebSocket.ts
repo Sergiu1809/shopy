@@ -29,9 +29,9 @@ export class FakeWebSocket {
     return ws
   }
 
-  send(data: string) {
+  send(data: string | ArrayBuffer) {
     if (this.readyState !== FakeWebSocket.OPEN) throw new Error('send before open')
-    this.sent.push(JSON.parse(data))
+    this.sent.push(typeof data === 'string' ? JSON.parse(data) : data)
   }
 
   close() {

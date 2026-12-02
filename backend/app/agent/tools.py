@@ -199,7 +199,9 @@ _DESCRIPTIONS: dict[str, tuple[type[_Arguments], str]] = {
     ),
     "show_images": (
         ShowImagesArguments,
-        "List a product's images so the app can show them to the customer.",
+        "List a product's images so the app can show them to the customer. Each"
+        " image's alt_text describes what the picture shows: describe a picture"
+        " only from it.",
     ),
     "add_to_cart": (
         CartItemArguments,

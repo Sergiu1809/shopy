@@ -10,6 +10,7 @@ from app.api import (
     admin,
     assistant,
     auth,
+    images,
     me,
     orders,
     payment_methods,
@@ -68,6 +69,7 @@ app.include_router(addresses.router)
 app.include_router(payment_methods.router)
 app.include_router(admin.router)
 app.include_router(products.router)
+app.include_router(images.router)
 app.include_router(assistant.router)
 app.include_router(webhooks.router)
 app.include_router(webauthn.router)

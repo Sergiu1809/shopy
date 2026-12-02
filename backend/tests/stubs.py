@@ -331,3 +331,27 @@ class StubSttProvider:
         if self.fail_with is not None:
             raise self.fail_with
         return self.text
+
+
+class StubTtsProvider:
+    """GH-52: records each text; returns b"mp3:" + text; `hang` blocks forever after
+    `hang_after` calls (set `started` first)."""
+
+    provider: str = "azure"
+    mime_type: str = "audio/mpeg"
+
+    def __init__(self, *, hang_after: int | None = None) -> None:
+        import asyncio
+
+        self.calls: list[str] = []
+        self.hang_after = hang_after
+        self.hanging = asyncio.Event()
+
+    async def synthesize(self, text: str) -> bytes:
+        import asyncio
+
+        if self.hang_after is not None and len(self.calls) >= self.hang_after:
+            self.hanging.set()
+            await asyncio.Event().wait()
+        self.calls.append(text)
+        return b"mp3:" + text.encode()

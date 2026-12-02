@@ -50,6 +50,14 @@ class SessionStart(_Message):
     type: Literal["session.start"]
     v: Version
     access_token: AccessToken
+    resume: bool = False  # D-026: continue the last conversation, if recent
+
+
+class ConversationNew(_Message):
+    """D-026: end this conversation and start an empty one (the New chat button)."""
+
+    type: Literal["conversation.new"]
+    v: Version
 
 
 class TextUtterance(_Message):
@@ -57,6 +65,7 @@ class TextUtterance(_Message):
     v: Version
     turn_id: TurnId
     text: UtteranceText
+    speak: bool = False  # GH-52: also send the reply as agent.audio.chunk
 
 
 class AudioUtterance(_Message):
@@ -67,6 +76,7 @@ class AudioUtterance(_Message):
     turn_id: TurnId
     mime_type: Literal["audio/mp4", "audio/webm"]
     duration_ms: Annotated[int, Field(ge=1, le=MAX_AUDIO_MS)]
+    speak: bool = False  # GH-52
 
 
 class TurnCancel(_Message):
@@ -75,7 +85,9 @@ class TurnCancel(_Message):
     turn_id: TurnId
 
 
-ClientMessage = SessionStart | TextUtterance | AudioUtterance | TurnCancel
+ClientMessage = (
+    SessionStart | TextUtterance | AudioUtterance | TurnCancel | ConversationNew
+)
 CLIENT_MESSAGE: TypeAdapter[ClientMessage] = TypeAdapter(
     Annotated[ClientMessage, Field(discriminator="type")]
 )
@@ -118,6 +130,21 @@ def error_event(code: ErrorCode, turn_id: str | None = None) -> dict[str, Any]:
 
 def text_delta(turn_id: str, text: str) -> dict[str, Any]:
     return event("agent.text.delta", turn_id, text=text)
+
+
+def audio_chunk(
+    turn_id: str, seq: int, mime_type: str, audio: str, text: str
+) -> dict[str, Any]:
+    """GH-52: one spoken sentence, base64, in `seq` order; `text` is the sentence as
+    shown on screen (before normalization), so the client can reveal it as it plays."""
+    return event(
+        "agent.audio.chunk",
+        turn_id,
+        seq=seq,
+        mime_type=mime_type,
+        audio=audio,
+        text=text,
+    )
 
 
 def transcript_final(turn_id: str, text: str) -> dict[str, Any]:

@@ -454,7 +454,7 @@ Authorization: Bearer <access token>
 
 ### `GET /products/{id}/images`
 The product's images ordered by `position`, then id; an empty list when it has none.
-No URL and no storage key yet: how the app gets the bytes is open (Q-019).
+No URL and no storage key: the app loads `GET /images/{id}` (Q-019).
 
 ```http
 GET /products/12/images
@@ -465,6 +465,12 @@ Authorization: Bearer <access token>
 {"product_id": 12, "images": [{"id": 5, "alt_text": "Față", "position": 1},
                               {"id": 6, "alt_text": null, "position": 2}]}
 ```
+
+### `GET /images/{id}`
+The image bytes from object storage (GH-53), no auth (an `<img>` sends no token), with
+its content type (`image/svg+xml` for the seed images) and `Cache-Control: public,
+max-age=86400`. An unknown id, another store's image or a missing object is a 404
+`not_found`.
 
 ## Admin · products
 
@@ -767,15 +773,26 @@ phases.
 
 | `type` | Fields | Rules |
 |---|---|---|
-| `session.start` | `access_token` (1–2048 characters) | once per socket; a second one gets `error session_already_started` |
-| `text.utterance` | `turn_id` (UUID string, sent back as written), `text` (1–500 characters after trimming) | one turn at a time: while a turn runs, `error turn_in_progress` |
-| `audio.utterance` | `turn_id`, `mime_type` (`audio/mp4` or `audio/webm`), `duration_ms` (1–30000) | GH-51: exactly one binary frame (the audio, 1 byte–1 MiB) follows; a text frame, a disconnect or nothing within 10 s instead → `error invalid_message` (with the `turn_id`) and no turn; the audio is never stored |
+| `session.start` | `access_token` (1–2048 characters), `resume` (optional bool, default false; D-026) | once per socket; a second one gets `error session_already_started`; `resume: true` continues the user's latest conversation if it was active within 24 h (else a new one) and the server answers `conversation.history` |
+| `conversation.new` | none | D-026 (New chat): stops the running turn, ends this conversation and starts an empty one (new cart); the server answers `conversation.history` with no messages |
+| `text.utterance` | `turn_id` (UUID string, sent back as written), `text` (1–500 characters after trimming), `speak` (optional bool, default false; GH-52) | one turn at a time: while a turn runs, `error turn_in_progress`; `speak: true` asks for `agent.audio.chunk` |
+| `audio.utterance` | `turn_id`, `mime_type` (`audio/mp4` or `audio/webm`), `duration_ms` (1–30000), `speak` (optional bool) | GH-51: exactly one binary frame (the audio, 1 byte–1 MiB) follows; a text frame, a disconnect or nothing within 10 s instead → `error invalid_message` (with the `turn_id`) and no turn; the audio is never stored |
 | `turn.cancel` | `turn_id` | stops the running turn; an unknown or finished `turn_id` is ignored |
 
 ```json
 {"type": "text.utterance", "v": 1, "turn_id": "0b6a3c1e-2f4d-4a5b-8c7d-9e0f1a2b3c4d", "text": "Vreau un hanorac negru"}
 {"type": "audio.utterance", "v": 1, "turn_id": "0b6a3c1e-2f4d-4a5b-8c7d-9e0f1a2b3c4d", "mime_type": "audio/mp4", "duration_ms": 2500}
 {"type": "turn.cancel", "v": 1, "turn_id": "0b6a3c1e-2f4d-4a5b-8c7d-9e0f1a2b3c4d"}
+{"type": "conversation.new", "v": 1}
+```
+
+`conversation.history` (D-026; no `turn_id`), right after `session.start {resume: true}`
+and after `conversation.new`: the texts to show again, oldest first; each user text
+followed by the assistant text sent (the turns that completed), also the model's
+history. No cards, images, cart or open proposal are restored.
+
+```json
+{"type": "conversation.history", "v": 1, "messages": [{"role": "user", "text": "Vreau un hanorac"}, {"role": "assistant", "text": "Ce mărime porți?"}]}
 ```
 
 Every frame (other than the audio after an `audio.utterance` header) is checked in this order: a binary frame or more than 4096 bytes of UTF-8
@@ -801,6 +818,7 @@ transcribes, then sends `transcript.final` before everything above.
 |---|---|---|
 | `transcript.final` | `turn_id`, `text` | GH-51: what the customer said (trimmed, at most 500 characters); the turn then runs as a text turn |
 | `agent.text.delta` | `turn_id`, `text` | the approved reply, whole (one event per turn in P3) |
+| `agent.audio.chunk` | `turn_id`, `seq`, `mime_type` (`audio/mpeg`), `audio` (base64), `text` (the sentence as shown, before normalization) | GH-52: only when the utterance had `speak: true` and Azure TTS is configured; one per sentence of the delta before it, `seq` from 0, in order; none after `turn.cancel` |
 | `ui.show_products` | `turn_id`, `products` | product cards, read from the database when sent, in the reply's order (1–3; a product deleted meanwhile is left out, and no event is sent when none is left) |
 | `ui.show_images` | `turn_id`, `product_id`, `images` | images the assistant asked to show; no URL yet (Q-019) |
 | `ui.cart_updated` | `turn_id`, `cart` | the cart after a turn that changed it, read when sent: `lines` (`variant_id`, `product_id`, `name`, `brand`, `attributes`, `quantity`, `unit_price_minor`, `line_total_minor`), `subtotal_minor`, `shipping_minor`, `total_minor` |

@@ -1,3 +1,4 @@
+import { API_URL } from '../lib/config.ts'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Api } from '../lib/api.ts'
@@ -88,6 +89,14 @@ describe('assistant screen', () => {
 
     expect(screen.getByRole('img', { name: 'Față' })).toBeDefined()
     expect(screen.getByRole('img', { name: 'Product image' })).toBeDefined()
+  })
+
+  test('GH-53: an image tile loads the image by id from the api', async () => {
+    renderScreen()
+    const ws = await sendText('Arată-mi poza')
+    server(ws, { type: 'ui.show_images', product_id: 12, images: [{ id: 5, alt_text: 'Față', position: 1 }] })
+    const img = screen.getByRole('img', { name: 'Față' }) as HTMLImageElement
+    expect(img.getAttribute('src')).toBe(`${API_URL}/images/5`)
   })
 
   test('test 19: an XSS string in the reply and a product name renders as text', async () => {
@@ -190,5 +199,30 @@ describe('assistant screen: cart, orders, settings and the confirmation sheet (G
     expect(screen.getByRole('dialog', { name: 'Confirm your order' })).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('resumed conversation (D-026)', () => {
+  test('renders restored messages; New chat clears them and sends conversation.new', async () => {
+    renderScreen()
+    const ws = FakeWebSocket.last()
+    ws.open()
+    await flush()
+    act(() =>
+      ws.receive({
+        type: 'conversation.history',
+        v: 1,
+        messages: [
+          { role: 'user', text: 'Vreau un hanorac' },
+          { role: 'assistant', text: 'Ce mărime porți?' },
+        ],
+      }),
+    )
+    expect(screen.getByText('Vreau un hanorac')).toBeDefined()
+    expect(screen.getByText('Ce mărime porți?')).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    expect(ws.sent.at(-1)).toEqual({ type: 'conversation.new', v: 1 })
+    expect(screen.queryByText('Vreau un hanorac')).toBeNull()
   })
 })

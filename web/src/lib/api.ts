@@ -81,6 +81,8 @@ export type Api = {
   proposalWebauthnVerify(proposalId: number, assertion: WebAuthnJSON): Promise<VerifyResult>
   listOrders(): Promise<OrderSummary[]>
   getOrder(id: number): Promise<OrderDetail>
+  // Optional so test fakes need not implement it (demo: product card photo).
+  getProductImages?(productId: number): Promise<{ product_id: number; images: { id: number; alt_text: string | null; position: number }[] }>
 }
 
 // Re-exported so screens import their types from one place.
@@ -125,5 +127,6 @@ export function createApi(
     proposalWebauthnVerify: (proposalId, assertion) => call('POST', `/proposals/${proposalId}/webauthn/verify`, assertion),
     listOrders: () => call('GET', '/me/orders'),
     getOrder: (id) => call('GET', `/me/orders/${id}`),
+    getProductImages: (productId) => call('GET', `/products/${productId}/images`),
   }
 }

@@ -79,6 +79,13 @@ class ReviewIn(_Model):
     fixture: Literal["prompt_injection", "xss"] | None = None
 
 
+class ImageIn(_Model):
+    """One image file under `seed/images/` and the text the agent describes it from."""
+
+    file: Annotated[StrictStr, StringConstraints(pattern=r"^[a-z0-9-]+\.svg$")]
+    alt_text: Text
+
+
 class ProductIn(_Model):
     brand: Text
     name: Text
@@ -87,6 +94,7 @@ class ProductIn(_Model):
     variants: Annotated[list[VariantIn], Field(min_length=1)]
     reviews: Annotated[list[ReviewIn], Field(min_length=3, max_length=15)]
     fixture: Literal["out_of_stock", "missing_attribute"] | None = None
+    images: list[ImageIn] = []
 
 
 class CategoryIn(_Model):

@@ -25,7 +25,7 @@ class UsageLedger(Base):
         # provider has
         # no CHECK (A2).
         CheckConstraint(
-            "operation IN ('embedding', 'llm_input', 'llm_output', 'stt')",
+            "operation IN ('embedding', 'llm_input', 'llm_output', 'stt', 'tts')",
             name="operation",
         ),
     )
@@ -37,7 +37,7 @@ class UsageLedger(Base):
     )
     provider: Mapped[str] = mapped_column(Text)
     operation: Mapped[str] = mapped_column(Text)
-    # Tokens (embedding, LLM input or output) or audio seconds (stt).
+    # Tokens (embedding, LLM input or output) or audio seconds (stt), characters (tts).
     units: Mapped[int] = mapped_column(BigInteger)
     # EUR, fractions of a cent (B3).
     estimated_cost_eur: Mapped[Decimal] = mapped_column(Numeric(12, 8))

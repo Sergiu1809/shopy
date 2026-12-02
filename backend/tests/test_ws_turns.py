@@ -770,3 +770,55 @@ async def test_ended_at_on_a_server_side_close(
 
     assert (await conversation(sm)).ended_at is not None
     assert llm.unfinished == 1
+
+
+# --- resume and new chat (D-026) ------------------------------------------------------
+
+
+async def test_reconnect_resumes_the_conversation(
+    base_app: FastAPI, sm: Sessionmaker, customer: int, clients: list[WsClient]
+) -> None:
+    from tests.ws import connect, start, token_for
+
+    first_reply = "Cu ce te pot ajuta?"
+    llm = StubLlmProvider(final(first_reply), final("Altceva?"), final("Bun."))
+    base_app.dependency_overrides[get_assistant_runtime] = lambda: make_runtime(
+        sm, llm, StubEmbeddingProvider()
+    )
+    try:
+        first = await connect(base_app)
+        clients.append(first)
+        await first.send_json({**start(token_for(customer)), "resume": True})
+        assert await first.receive_json() == {
+            "type": "conversation.history",
+            "v": 1,
+            "messages": [],
+        }
+        await first.send_json(utterance(UTTERANCE))
+        await first.receive_until("agent.turn.done")
+        await first.close()
+
+        second = await connect(base_app)
+        clients.append(second)
+        await second.send_json({**start(token_for(customer)), "resume": True})
+        assert (await second.receive_json())["messages"] == [
+            {"role": "user", "text": UTTERANCE},
+            {"role": "assistant", "text": first_reply},
+        ]
+        await second.send_json(utterance("Și altul?", TURN_ID_2))
+        await second.receive_until("agent.turn.done")
+        assert [m["content"] for m in llm.calls[1].messages] == [
+            UTTERANCE,
+            first_reply,
+            "Și altul?",
+        ]
+        assert len(await rows(sm, "SELECT id FROM conversations")) == 1
+
+        await second.send_json({"type": "conversation.new", "v": 1})
+        assert (await second.receive_json())["messages"] == []
+        await second.send_json(utterance("Salut", TURN_ID))
+        await second.receive_until("agent.turn.done")
+        assert [m["content"] for m in llm.calls[2].messages] == ["Salut"]
+        assert len(await rows(sm, "SELECT id FROM conversations")) == 2
+    finally:
+        base_app.dependency_overrides.pop(get_assistant_runtime, None)

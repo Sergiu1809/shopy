@@ -57,6 +57,8 @@ export type { ProposalChange }
 type Base = { v: 1 }
 export type ServerEvent =
   | (Base & { type: 'agent.text.delta'; turn_id: string; text: string })
+  | (Base & { type: 'transcript.final'; turn_id: string; text: string })
+  | (Base & { type: 'agent.audio.chunk'; turn_id: string; seq: number; mime_type: string; audio: string; text?: string })
   | (Base & { type: 'ui.show_products'; turn_id: string; products: ProductCard[] })
   | (Base & { type: 'ui.show_images'; turn_id: string; product_id: number; images: ProductImage[] })
   | (Base & { type: 'limit.reached'; turn_id: string; text: string })
@@ -71,10 +73,13 @@ export type ServerEvent =
   | (Base & { type: 'proposal.expired'; turn_id: string; proposal_id: number })
   | (Base & { type: 'order.placed'; order_id: number; status: string; total_minor: number; turn_id?: undefined })
   | (Base & { type: 'order.payment_failed'; order_id: number; turn_id?: undefined })
+  | (Base & { type: 'conversation.history'; messages: { role: 'user' | 'assistant'; text: string }[]; turn_id?: undefined })
   | (Base & { type: 'order.cancelled'; order_id: number; status: string; total_minor: number; turn_id?: undefined })
 
 const KNOWN = new Set<string>([
   'agent.text.delta',
+  'transcript.final',
+  'agent.audio.chunk',
   'ui.show_products',
   'ui.show_images',
   'limit.reached',
@@ -90,6 +95,7 @@ const KNOWN = new Set<string>([
   'order.placed',
   'order.payment_failed',
   'order.cancelled',
+  'conversation.history',
 ])
 
 /** The event, or null for bad JSON, another version or an unknown type (ignored). */

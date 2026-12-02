@@ -1,5 +1,5 @@
 """`WS /ws/assistant`: the text assistant, protocol v1 (GH-26 B1, B3, B6–B8, N7–N10,
-A17–A24; C-002, D-018, D-019, D-020, PATTERN-004, PATTERN-006, PATTERN-007).
+A17–A24; C-002, D-026, D-019, D-020, PATTERN-004, PATTERN-006, PATTERN-007).
 
 Connect: the `Origin` header must equal `APP_ORIGIN`, else the handshake is refused
 with close code 4403 (a dependency, before accept). After accept, a successful
@@ -8,7 +8,10 @@ the socket closes with 4401; a bad token or an unknown user closes it with 4401 
 once. The token is checked once: the session may outlive it. Any role.
 
 A session: one `conversations` row (channel `text`, `ended_at` set on any close) and
-one in-memory `AgentSession` (D-018). One turn at a time, run as a task so that
+one in-memory `AgentSession`; `session.start {resume: true}` reopens the last
+conversation active within 24 h with its history and sends `conversation.history`;
+`conversation.new` starts an empty one (D-026).
+One turn at a time, run as a task so that
 `turn.cancel` can stop it. A turn checks the caps once, stores the utterance, then
 consumes `run_turn` (GH-21): a `tool` row per tool that ran, the `assistant` row
 with the text sent, then the events (nothing before the guard passed, PATTERN-004).
@@ -20,6 +23,7 @@ Every row is its own committed write, finished even when the turn is cancelled.
 """
 
 import asyncio
+import base64
 import json
 import logging
 import os
@@ -39,6 +43,7 @@ from app.agent.conversation import (
     Role,
     add_message,
     end_conversation,
+    resume_conversation,
     start_conversation,
 )
 from app.agent.llm import AnthropicLlmProvider, LlmProvider
@@ -72,13 +77,16 @@ from app.schemas.assistant import (
     PROTOCOL_VERSION,
     AudioUtterance,
     ClientMessage,
+    ConversationNew,
     ErrorCode,
     SessionStart,
     TextUtterance,
     TurnCancel,
     TurnStatus,
+    audio_chunk,
     cart_updated,
     error_event,
+    event,
     limit_reached,
     proposal_created,
     proposal_status,
@@ -91,6 +99,13 @@ from app.schemas.assistant import (
 from app.search import QueryEmbeddingCache
 from app.usage.ledger import ConfigError
 from app.voice.stt import OpenAISttProvider, SttProvider, metered_transcribe
+from app.voice.tts import (
+    TtsProvider,
+    display_sentences,
+    metered_synthesize,
+    normalize,
+    provider_from_env,
+)
 
 logger = logging.getLogger("app.assistant")
 
@@ -149,6 +164,7 @@ class AssistantRuntime:
     embeddings: EmbeddingProvider | None  # likewise
     env: Mapping[str, str]
     stt: SttProvider | None = None  # GH-51: None while the key or STT_MODEL is unset
+    tts: TtsProvider | None = None  # GH-52: None while the Azure key or region is unset
 
 
 def runtime_from_env(
@@ -170,7 +186,12 @@ def runtime_from_env(
     if openai_key and stt_model:
         stt = OpenAISttProvider(api_key=openai_key, model=stt_model)
     return AssistantRuntime(
-        sessionmaker=sessionmaker, llm=llm, embeddings=embeddings, env=env, stt=stt
+        sessionmaker=sessionmaker,
+        llm=llm,
+        embeddings=embeddings,
+        env=env,
+        stt=stt,
+        tts=provider_from_env(env),
     )
 
 
@@ -243,6 +264,9 @@ class _Turn:
     turn_id: str
     task: asyncio.Task[None] | None = None
     ended: bool = False  # its agent.turn.done was sent (or is being sent)
+    speak: bool = False  # GH-52: the client asked for audio
+    started: float = field(default_factory=time.perf_counter)
+    first_audio: bool = False
 
 
 @dataclass(eq=False)  # hashed by identity: kept in _LIVE (GH-37)
@@ -276,6 +300,8 @@ class _Connection:
                         await self._start_turn(message, audio)
                 elif isinstance(message, TurnCancel):
                     await self._cancel_turn(message.turn_id)
+                elif isinstance(message, ConversationNew):
+                    await self._new_conversation()
         finally:
             await self._shutdown()
 
@@ -347,13 +373,15 @@ class _Connection:
             if message is None:
                 return False
             if not isinstance(message, SessionStart):
-                await self._send(error_event("no_session", message.turn_id))
+                await self._send(
+                    error_event("no_session", getattr(message, "turn_id", None))
+                )
                 continue
             user_id = await self._authenticate(message.access_token)
             if user_id is None:
                 await self._close(CLOSE_UNAUTHORIZED)
                 return False
-            await self._start_session(user_id)
+            await self._start_session(user_id, message.resume)
             return True
 
     async def _authenticate(self, token: str) -> int | None:
@@ -366,13 +394,51 @@ class _Connection:
             user = await db.get(User, user_id)
         return None if user is None else user.id
 
-    async def _start_session(self, user_id: int) -> None:
+    async def _start_session(self, user_id: int, resume: bool = False) -> None:
         runtime = self.runtime
         self.user_id = user_id
-        self.conversation_id = await _finished(
-            start_conversation(runtime.sessionmaker, user_id)
-        )
         _LIVE.setdefault(user_id, set()).add(self)
+        history: list[dict[str, Any]] = []
+        resumed = (
+            await _finished(resume_conversation(runtime.sessionmaker, user_id))
+            if resume
+            else None
+        )
+        if resumed is None:
+            self.conversation_id = await _finished(
+                start_conversation(runtime.sessionmaker, user_id)
+            )
+        else:
+            self.conversation_id, history = resumed
+        if resume:  # D-026: the texts to show again; none for a new one
+            await self._send(
+                event(
+                    "conversation.history",
+                    messages=[
+                        {"role": m["role"], "text": m["content"]} for m in history
+                    ],
+                )
+            )
+        await self._make_agent(history)
+
+    async def _new_conversation(self) -> None:
+        """D-026: stop the running turn, end this conversation, start an empty one
+        (and so an empty cart, GH-35)."""
+        assert self.user_id is not None and self.conversation_id is not None
+        turn = self.turn
+        if turn is not None and turn.task is not None and not turn.task.done():
+            await self._cancel_turn(turn.turn_id)
+        sm = self.runtime.sessionmaker
+        await _finished(end_conversation(sm, self.conversation_id))
+        self.conversation_id = await _finished(start_conversation(sm, self.user_id))
+        self.agent = None
+        await self._send(event("conversation.history", messages=[]))
+        await self._make_agent([])
+
+    async def _make_agent(self, history: list[dict[str, Any]]) -> None:
+        runtime = self.runtime
+        user_id = self.user_id
+        assert user_id is not None
         if runtime.llm is None or runtime.embeddings is None:
             return  # every utterance gets assistant_unavailable (A24)
         try:
@@ -388,7 +454,10 @@ class _Connection:
             logger.error("assistant unavailable: no store exists")
             return
         self.agent = AgentSession(
-            user_id=user_id, conversation_id=self.conversation_id, tools=tools
+            user_id=user_id,
+            conversation_id=self.conversation_id,
+            tools=tools,
+            history=history,
         )
 
     async def _shutdown(self) -> None:
@@ -416,7 +485,7 @@ class _Connection:
         if self.turn is not None and not self.turn.ended:
             await self._send(error_event("turn_in_progress", message.turn_id))
             return
-        turn = _Turn(message.turn_id)
+        turn = _Turn(message.turn_id, speak=message.speak)
         turn.task = asyncio.create_task(self._run_turn(turn, message, audio))
         self.turn = turn
 
@@ -569,6 +638,38 @@ class _Connection:
             async for item in events:
                 await self._handle(turn, item)
 
+    async def _speak(self, turn: _Turn, text: str) -> None:
+        """GH-52: guarded text only, sentence by sentence, in order. Any failure
+        leaves the reply text-only; a cancel stops it (it runs in the turn task)."""
+        tts = self.runtime.tts
+        if not turn.speak or tts is None:
+            return
+        assert self.user_id is not None
+        try:
+            for seq, (shown, sentence) in enumerate(display_sentences(text)):
+                audio = await metered_synthesize(
+                    self.runtime.sessionmaker,
+                    provider=tts,
+                    user_id=self.user_id,
+                    text=normalize(sentence),
+                    env=self.runtime.env,
+                )
+                if audio is None:
+                    return
+                if not turn.first_audio:
+                    turn.first_audio = True
+                    logger.info(
+                        "latency stage=first_audio ms=%d turn_id=%s",
+                        round((time.perf_counter() - turn.started) * 1000),
+                        turn.turn_id,
+                    )
+                encoded = base64.b64encode(audio).decode()
+                await self._send(
+                    audio_chunk(turn.turn_id, seq, tts.mime_type, encoded, shown)
+                )
+        except Exception as exc:
+            logger.error("tts failed turn_id=%s: %s", turn.turn_id, type(exc).__name__)
+
     async def _handle(self, turn: _Turn, item: TurnEvent) -> None:
         assert self.agent is not None
         store_id = self.agent.tools.store_id
@@ -580,6 +681,7 @@ class _Connection:
         elif isinstance(item, Speech):
             await self._store("assistant", item.text)
             await self._send(text_delta(turn.turn_id, item.text))
+            await self._speak(turn, item.text)
         elif isinstance(item, ShowProducts):
             # Card data read now, not from the tool result (D-010, B6).
             async with self.runtime.sessionmaker() as db:

@@ -92,7 +92,7 @@ class SessionKnowledge:
 
 @dataclass
 class AgentSession:
-    """One assistant session, in memory only (D-018): a reconnect is a new one."""
+    """One assistant session, in memory; a resumed one rebuilds `history` (D-026)."""
 
     user_id: int
     conversation_id: int | None  # None in the eval runner (logs only)
