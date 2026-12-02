@@ -21,10 +21,12 @@ from app.models.base import Base
 class UsageLedger(Base):
     __tablename__ = "usage_ledger"
     __table_args__ = (
-        # Widened by hand in 0004 (Alembic does not compare CHECKs); provider has
+        # Widened by hand in 0004 and 0011 (Alembic does not compare CHECKs);
+        # provider has
         # no CHECK (A2).
         CheckConstraint(
-            "operation IN ('embedding', 'llm_input', 'llm_output')", name="operation"
+            "operation IN ('embedding', 'llm_input', 'llm_output', 'stt')",
+            name="operation",
         ),
     )
 
@@ -35,7 +37,7 @@ class UsageLedger(Base):
     )
     provider: Mapped[str] = mapped_column(Text)
     operation: Mapped[str] = mapped_column(Text)
-    # Tokens: embedding input, LLM input or LLM output.
+    # Tokens (embedding, LLM input or output) or audio seconds (stt).
     units: Mapped[int] = mapped_column(BigInteger)
     # EUR, fractions of a cent (B3).
     estimated_cost_eur: Mapped[Decimal] = mapped_column(Numeric(12, 8))

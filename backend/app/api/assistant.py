@@ -23,6 +23,7 @@ import asyncio
 import json
 import logging
 import os
+import time
 from collections.abc import AsyncGenerator, Coroutine, Mapping
 from contextlib import aclosing
 from dataclasses import dataclass, field
@@ -65,8 +66,11 @@ from app.orders.cart import CheckoutError, read_cart
 from app.orders.proposals import proposal_view
 from app.schemas.assistant import (
     CLIENT_MESSAGE,
+    MAX_AUDIO_BYTES,
     MAX_FRAME_BYTES,
+    MAX_UTTERANCE_CHARS,
     PROTOCOL_VERSION,
+    AudioUtterance,
     ClientMessage,
     ErrorCode,
     SessionStart,
@@ -81,14 +85,17 @@ from app.schemas.assistant import (
     show_images,
     show_products,
     text_delta,
+    transcript_final,
     turn_done,
 )
 from app.search import QueryEmbeddingCache
 from app.usage.ledger import ConfigError
+from app.voice.stt import OpenAISttProvider, SttProvider, metered_transcribe
 
 logger = logging.getLogger("app.assistant")
 
 SESSION_START_TIMEOUT_S = 10.0  # from accept to a successful session.start (B3)
+AUDIO_FRAME_TIMEOUT_S = 10.0  # from an audio.utterance header to its binary frame
 CLOSE_UNAUTHORIZED = 4401
 CLOSE_FORBIDDEN_ORIGIN = 4403
 
@@ -141,6 +148,7 @@ class AssistantRuntime:
     llm: LlmProvider | None  # None while the key or the model is unset
     embeddings: EmbeddingProvider | None  # likewise
     env: Mapping[str, str]
+    stt: SttProvider | None = None  # GH-51: None while the key or STT_MODEL is unset
 
 
 def runtime_from_env(
@@ -157,8 +165,12 @@ def runtime_from_env(
     embedding_model = env.get("EMBEDDING_MODEL", "").strip()
     if openai_key and embedding_model:
         embeddings = OpenAIEmbeddingProvider(api_key=openai_key, model=embedding_model)
+    stt: SttProvider | None = None
+    stt_model = env.get("STT_MODEL", "").strip()
+    if openai_key and stt_model:
+        stt = OpenAISttProvider(api_key=openai_key, model=stt_model)
     return AssistantRuntime(
-        sessionmaker=sessionmaker, llm=llm, embeddings=embeddings, env=env
+        sessionmaker=sessionmaker, llm=llm, embeddings=embeddings, env=env, stt=stt
     )
 
 
@@ -256,6 +268,12 @@ class _Connection:
                     await self._send(error_event("session_already_started"))
                 elif isinstance(message, TextUtterance):
                     await self._start_turn(message)
+                elif isinstance(message, AudioUtterance):
+                    audio = await self._next_audio(message)
+                    if self.closed:
+                        return
+                    if audio is not None:
+                        await self._start_turn(message, audio)
                 elif isinstance(message, TurnCancel):
                     await self._cancel_turn(message.turn_id)
         finally:
@@ -276,6 +294,23 @@ class _Connection:
                 await self._send(error_event(parsed))
                 continue
             return parsed
+
+    async def _next_audio(self, header: AudioUtterance) -> bytes | None:
+        """The binary frame after an audio.utterance header (GH-51, C-002); None
+        (after `invalid_message`) for anything else. Never logged (D-020)."""
+        try:
+            async with asyncio.timeout(AUDIO_FRAME_TIMEOUT_S):
+                frame = await self.websocket.receive()
+        except TimeoutError:
+            frame = {}
+        if frame.get("type") == "websocket.disconnect":
+            self.closed = True
+            return None
+        audio = frame.get("bytes")
+        if isinstance(audio, bytes) and 0 < len(audio) <= MAX_AUDIO_BYTES:
+            return audio
+        await self._send(error_event("invalid_message", header.turn_id))
+        return None
 
     async def _send(self, event: dict[str, Any]) -> None:
         text = json.dumps(event, ensure_ascii=False)
@@ -375,12 +410,14 @@ class _Connection:
 
     # --- turns (N8, N10) --------------------------------------------------------------
 
-    async def _start_turn(self, message: TextUtterance) -> None:
+    async def _start_turn(
+        self, message: TextUtterance | AudioUtterance, audio: bytes | None = None
+    ) -> None:
         if self.turn is not None and not self.turn.ended:
             await self._send(error_event("turn_in_progress", message.turn_id))
             return
         turn = _Turn(message.turn_id)
-        turn.task = asyncio.create_task(self._run_turn(turn, message.text))
+        turn.task = asyncio.create_task(self._run_turn(turn, message, audio))
         self.turn = turn
 
     async def _cancel_turn(self, turn_id: str) -> None:
@@ -399,7 +436,11 @@ class _Connection:
         await self._send(turn_done(turn.turn_id, status))
 
     async def _store(
-        self, role: Role, content: str, tool_name: str | None = None
+        self,
+        role: Role,
+        content: str,
+        tool_name: str | None = None,
+        transcript_audio_ms: int | None = None,
     ) -> None:
         assert self.conversation_id is not None
         await _finished(
@@ -409,6 +450,7 @@ class _Connection:
                 role,
                 content,
                 tool_name,
+                transcript_audio_ms,
             )
         )
 
@@ -421,9 +463,18 @@ class _Connection:
         await self._send(error_event("assistant_unavailable", turn.turn_id))
         await self._end(turn, "error")
 
-    async def _run_turn(self, turn: _Turn, text: str) -> None:
+    async def _run_turn(
+        self,
+        turn: _Turn,
+        message: TextUtterance | AudioUtterance,
+        audio: bytes | None,
+    ) -> None:
         try:
-            await self._play_turn(turn, text)
+            if isinstance(message, AudioUtterance):
+                assert audio is not None
+                await self._play_voice_turn(turn, message, audio)
+            else:
+                await self._play_turn(turn, message.text)
         except Exception:
             logger.exception(
                 "assistant turn failed conversation_id=%s turn_id=%s",
@@ -452,10 +503,67 @@ class _Connection:
         if not configured or self.agent is None or runtime.llm is None:
             await self._unavailable(turn)
             return
+        await self._run_agent(turn, text)
 
+    async def _play_voice_turn(
+        self, turn: _Turn, header: AudioUtterance, audio: bytes
+    ) -> None:
+        """Caps → STT → transcript.final → the text turn (GH-51). At a cap no user
+        row is stored (there is no transcript); the audio is never stored."""
+        runtime = self.runtime
+        assert self.user_id is not None
+        try:
+            limit = await check_utterance_caps(
+                runtime.sessionmaker, user_id=self.user_id, env=runtime.env
+            )
+        except ConfigError as exc:
+            logger.error("assistant unavailable: %s", exc)
+            await self._unavailable(turn)
+            return
+        if limit is not None:
+            await self._limit(turn, limit.text)
+            return
+        if runtime.stt is None or self.agent is None or runtime.llm is None:
+            await self._unavailable(turn)
+            return
+        started = time.perf_counter()
+        try:
+            result = await metered_transcribe(
+                runtime.sessionmaker,
+                provider=runtime.stt,
+                user_id=self.user_id,
+                audio=audio,
+                mime_type=header.mime_type,
+                duration_ms=header.duration_ms,
+                env=runtime.env,
+            )
+        except ConfigError as exc:
+            logger.error("assistant unavailable: %s", exc)
+            await self._unavailable(turn)
+            return
+        logger.info(
+            "latency stage=stt ms=%d turn_id=%s",
+            round((time.perf_counter() - started) * 1000),
+            turn.turn_id,
+        )
+        if not isinstance(result, str):
+            await self._limit(turn, result.text)
+            return
+        text = result.strip()[:MAX_UTTERANCE_CHARS]
+        if not text:
+            await self._send(error_event("empty_transcript", turn.turn_id))
+            await self._end(turn, "error")
+            return
+        await self._send(transcript_final(turn.turn_id, text))
+        await self._store("user", text, transcript_audio_ms=header.duration_ms)
+        await self._run_agent(turn, text)
+
+    async def _run_agent(self, turn: _Turn, text: str) -> None:
+        llm = self.runtime.llm
+        assert self.agent is not None and llm is not None
         stream = cast(
             AsyncGenerator[TurnEvent, None],
-            run_turn(self.agent, text, turn_id=turn.turn_id, llm=runtime.llm),
+            run_turn(self.agent, text, turn_id=turn.turn_id, llm=llm),
         )
         async with aclosing(stream) as events:
             async for item in events:

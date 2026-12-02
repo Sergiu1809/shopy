@@ -769,14 +769,16 @@ phases.
 |---|---|---|
 | `session.start` | `access_token` (1–2048 characters) | once per socket; a second one gets `error session_already_started` |
 | `text.utterance` | `turn_id` (UUID string, sent back as written), `text` (1–500 characters after trimming) | one turn at a time: while a turn runs, `error turn_in_progress` |
+| `audio.utterance` | `turn_id`, `mime_type` (`audio/mp4` or `audio/webm`), `duration_ms` (1–30000) | GH-51: exactly one binary frame (the audio, 1 byte–1 MiB) follows; a text frame, a disconnect or nothing within 10 s instead → `error invalid_message` (with the `turn_id`) and no turn; the audio is never stored |
 | `turn.cancel` | `turn_id` | stops the running turn; an unknown or finished `turn_id` is ignored |
 
 ```json
 {"type": "text.utterance", "v": 1, "turn_id": "0b6a3c1e-2f4d-4a5b-8c7d-9e0f1a2b3c4d", "text": "Vreau un hanorac negru"}
+{"type": "audio.utterance", "v": 1, "turn_id": "0b6a3c1e-2f4d-4a5b-8c7d-9e0f1a2b3c4d", "mime_type": "audio/mp4", "duration_ms": 2500}
 {"type": "turn.cancel", "v": 1, "turn_id": "0b6a3c1e-2f4d-4a5b-8c7d-9e0f1a2b3c4d"}
 ```
 
-Every frame is checked in this order: a binary frame or more than 4096 bytes of UTF-8
+Every frame (other than the audio after an `audio.utterance` header) is checked in this order: a binary frame or more than 4096 bytes of UTF-8
 → `invalid_message`; not a JSON object → `invalid_message`; `v` missing or not the
 integer 1 → `unsupported_version`; an unknown `type`, an unknown or missing field, a
 wrong type or length → `invalid_message`. Errors never repeat the input and the
@@ -792,10 +794,12 @@ is the proposal's summary, word for word. A turn that answered an open proposal
 (GH-36) sends its fixed Romanian text as the delta, then one `proposal.*` or
 `confirmation.required` event (none after a cancel), then `agent.turn.done`. A refusal or the safe reply ("Nu pot confirma informația
 asta…") is a delta without `ui.*` events. Every turn ends with exactly one
-`agent.turn.done`.
+`agent.turn.done`. A voice turn (GH-51) first checks the daily limits, then
+transcribes, then sends `transcript.final` before everything above.
 
 | `type` | Fields | When |
 |---|---|---|
+| `transcript.final` | `turn_id`, `text` | GH-51: what the customer said (trimmed, at most 500 characters); the turn then runs as a text turn |
 | `agent.text.delta` | `turn_id`, `text` | the approved reply, whole (one event per turn in P3) |
 | `ui.show_products` | `turn_id`, `products` | product cards, read from the database when sent, in the reply's order (1–3; a product deleted meanwhile is left out, and no event is sent when none is left) |
 | `ui.show_images` | `turn_id`, `product_id`, `images` | images the assistant asked to show; no URL yet (Q-019) |
@@ -845,6 +849,7 @@ asta…") is a delta without `ui.*` events. Every turn ends with exactly one
 | `session_already_started` | `The session has already started.` | a second `session.start` |
 | `turn_in_progress` | `A turn is already in progress.` | an utterance while a turn runs (with its `turn_id`) |
 | `assistant_unavailable` | `The assistant is unavailable right now.` | the LLM, search or embeddings failed or are not configured; followed by `agent.turn.done` with `status: "error"` |
+| `empty_transcript` | `Nothing was heard; please try again.` | speech to text heard nothing; followed by `agent.turn.done` with `status: "error"` |
 
 ### Order events
 Sent outside any turn (no `turn_id`) to every open session of the order's owner:

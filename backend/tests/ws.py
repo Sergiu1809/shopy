@@ -196,8 +196,11 @@ def make_runtime(
     llm: LlmProvider | None,
     embeddings: EmbeddingProvider | None,
     env: Mapping[str, str] = LLM_ENV,
+    stt: Any = None,
 ) -> AssistantRuntime:
-    return AssistantRuntime(sessionmaker=sm, llm=llm, embeddings=embeddings, env=env)
+    return AssistantRuntime(
+        sessionmaker=sm, llm=llm, embeddings=embeddings, env=env, stt=stt
+    )
 
 
 @contextmanager
@@ -238,6 +241,19 @@ def start(token: str) -> dict[str, Any]:
 
 def utterance(text: str, turn_id: str = TURN_ID) -> dict[str, Any]:
     return {"type": "text.utterance", "v": 1, "turn_id": turn_id, "text": text}
+
+
+def audio_utterance(
+    turn_id: str = TURN_ID, mime_type: str = "audio/mp4", duration_ms: int = 2500
+) -> dict[str, Any]:
+    """GH-51: the header; the audio follows as one binary frame."""
+    return {
+        "type": "audio.utterance",
+        "v": 1,
+        "turn_id": turn_id,
+        "mime_type": mime_type,
+        "duration_ms": duration_ms,
+    }
 
 
 def cancel(turn_id: str = TURN_ID) -> dict[str, Any]:

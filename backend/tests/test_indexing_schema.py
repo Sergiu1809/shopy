@@ -191,7 +191,7 @@ async def test_embedding_operation_is_accepted(session: AsyncSession) -> None:
     await insert_ledger(session, operation="embedding")
 
 
-@pytest.mark.parametrize("operation", ["llm", "stt", "tts", "Embedding"])
+@pytest.mark.parametrize("operation", ["llm", "tts", "Embedding"])
 async def test_other_operations_are_refused_until_p3(
     session: AsyncSession, operation: str
 ) -> None:
