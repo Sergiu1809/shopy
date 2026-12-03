@@ -9,7 +9,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: true,
-    allowedHosts: ['.trycloudflare.com'],
+    allowedHosts: ['.trycloudflare.com', '.lhr.life', '.localhost.run'],
     proxy: {
       '/api': {
         target: 'http://api:8000',
