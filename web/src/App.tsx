@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { createApi } from './lib/api.ts'
 import { createAuthSession, type AuthSession } from './lib/auth/session.ts'
+import { LOGOUT_EVENT } from './screens/Header.tsx'
 import { WS_URL } from './lib/config.ts'
 import { onboardingSkipped, skipOnboarding } from './lib/onboarding.ts'
 import { useRoute } from './lib/router.ts'
@@ -37,6 +38,13 @@ function App({ session: given }: { session?: AuthSession }) {
       live = false
     }
   }, [session])
+
+  // Log out from the header menu (GH-60): end the session, then the route guard sends to /login.
+  useEffect(() => {
+    const out = () => void (session.logout?.() ?? Promise.resolve()).then(() => navigate('/login', true))
+    window.addEventListener(LOGOUT_EVENT, out)
+    return () => window.removeEventListener(LOGOUT_EVENT, out)
+  }, [session, navigate])
 
   useEffect(() => {
     if (!restored) return

@@ -21,6 +21,9 @@ const THEMES: { value: Theme; label: string }[] = [
   { value: 'dark', label: 'Dark' },
 ]
 
+// App listens for it and ends the session (GH-60).
+export const LOGOUT_EVENT = 'shopy:logout'
+
 export function Header({ navigate, onNewChat, newChatDisabled, cart }: Props) {
   const [open, setOpen] = useState(false)
   const [theme, setThemeState] = useState<Theme>(getTheme)
@@ -168,6 +171,18 @@ export function Header({ navigate, onNewChat, newChatDisabled, cart }: Props) {
                   <li>
                     <button type="button" className="menu-item" onClick={() => go('/settings')}>
                       Settings
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      className="menu-item"
+                      onClick={() => {
+                        setOpen(false)
+                        window.dispatchEvent(new Event(LOGOUT_EVENT))
+                      }}
+                    >
+                      Log out
                     </button>
                   </li>
                 </>
