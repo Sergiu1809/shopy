@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { Header } from './Header.tsx'
+import { Header, LOGOUT_EVENT } from './Header.tsx'
 
 beforeEach(() => {
   localStorage.clear()
@@ -41,5 +41,17 @@ describe('header menu (GH-56)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'System' }))
     expect(localStorage.getItem('shopy.theme')).toBeNull()
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
+  })
+})
+
+describe('log out (GH-60)', () => {
+  test('the menu sends the log-out event', () => {
+    const heard = vi.fn()
+    window.addEventListener(LOGOUT_EVENT, heard)
+    render(<Header navigate={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /menu/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    expect(heard).toHaveBeenCalledOnce()
+    window.removeEventListener(LOGOUT_EVENT, heard)
   })
 })

@@ -15,6 +15,8 @@ export type AuthSession = {
   getAccessToken(): Promise<string>
   isSignedIn(): boolean
   subscribe(listener: () => void): () => void
+  // Optional so test fakes need not implement it.
+  logout?(): Promise<void>
 }
 
 export function createAuthSession(
@@ -89,6 +91,18 @@ export function createAuthSession(
       return refresh()
     },
     isSignedIn: () => token !== null,
+    async logout() {
+      // The server revokes the refresh cookie (POST /auth/logout, always 204); the app
+      // forgets its access token whatever the network says.
+      try {
+        await fetchImpl(`${apiUrl}/auth/logout`, { method: 'POST', credentials: 'include' })
+      } catch {
+        // offline: the local session still ends
+      }
+      token = null
+      expiresAt = 0
+      notify()
+    },
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
